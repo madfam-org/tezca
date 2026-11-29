@@ -54,7 +54,7 @@ below any of them.
 
 | Package | Floor | Why |
 |---|---|---|
-| `next` (`apps/web`, `apps/admin`) | 16.3.8 | GHSA-vcvr-r3jv-pc5j, a critical RCE in `next/og` `ImageResponse` (`>=16.2.0 <16.3.6`). `apps/web` serves a dynamic `next/og` route, `/leyes/[id]/opengraph-image`. Bumped in #258. |
+| `next` (`apps/web`, `apps/admin`) | 16.4.5 | Seven medium advisories published 2026-11-16 to 2026-11-19, each fixed in 16.4.5: GHSA-f3mh-rxg3-f5g2, GHSA-7qx7-33qx-rqx2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf, GHSA-vc7v-qv4w-wrv8, GHSA-mfr8-8qww-v76h (cookie exposure on Edge routes, image-optimizer SVG bypass, cross-client response injection, and `use cache` / Cache Components cache disclosure and poisoning). Earlier floors: 16.4.1 (GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, 2026-10-22) and 16.3.8 (GHSA-vcvr-r3jv-pc5j, a critical RCE in `next/og` `ImageResponse`; `apps/web` serves a dynamic `next/og` route, `/leyes/[id]/opengraph-image`; #258). |
 | `axios` (root `package-lock.json`) | 1.20.0 | High-severity npm audit findings on 1.19.0. Bumped in #259. |
 | `PyJWT` | 2.15.1 (`^2.15.1` in `pyproject.toml`) | pip-audit findings on 2.13.0. Bumped in #259. |
 | `urllib3` | 2.8.0 (`>=2.8,<3` in `pyproject.toml`) | pip-audit findings on 2.7.0. Bumped in #259. |

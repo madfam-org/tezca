@@ -44,8 +44,11 @@ gap or incident link.
 ## Security baseline and deploy triggers (2026-09-30)
 
 - Dependency security floors, enforced by `tests/test_dependency_floors.py`:
-  next 16.4.1 in `apps/web` and `apps/admin` (GHSA-2464-fhr4-w9xw and
-  GHSA-673q-mjm6-r5xr, 2026-10-22; raised from 16.3.8 for GHSA-vcvr-r3jv-pc5j, a critical
+  next 16.4.5 in `apps/web` and `apps/admin` (GHSA-f3mh-rxg3-f5g2,
+  GHSA-7qx7-33qx-rqx2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj,
+  GHSA-vvgp-ww4w-46vf, GHSA-vc7v-qv4w-wrv8 and GHSA-mfr8-8qww-v76h, 2026-11-16..19;
+  raised from 16.4.1 for GHSA-2464-fhr4-w9xw and GHSA-673q-mjm6-r5xr,
+  2026-10-22, and from 16.3.8 for GHSA-vcvr-r3jv-pc5j, a critical
   RCE in `next/og` ImageResponse; the dynamic `/leyes/[id]/opengraph-image`
   route was the exposed surface), axios 1.20.0, PyJWT 2.15.1 (`^2.15.1` in
   `pyproject.toml`), urllib3 2.8.0 (`>=2.8,<3`) and WeasyPrint 70.0 (`^70.0`);
