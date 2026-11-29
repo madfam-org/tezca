@@ -1,13 +1,19 @@
 /**
  * Law inventory for the public sitemap.
  *
- * The law list comes from the paginated `/laws/` endpoint (30,000+ laws,
- * 200 per page). That endpoint is rate limited for anonymous callers by the
- * API itself (`TieredRateThrottle`, `RATE_LIMITS["anon"]` in
- * `apps/api/tier_permissions.py`: 10 requests a minute and 100 an hour per
- * client), so one complete read takes more than an hour and can never fit in
- * one HTTP request. The inventory is therefore read in the background and
- * kept in memory:
+ * Each refresh first asks `/law-index/` (`apps/api/law_index_views.py`): every
+ * law id with its `updated_at`, in one cached response, under its own per-IP
+ * limit instead of the tier limits. One request completes the inventory and
+ * gives each law page a real `lastModified`.
+ *
+ * If that request fails (an API without the endpoint, an error, a malformed
+ * body, its own 429), the refresh logs a warning and falls back to the
+ * paginated `/laws/` endpoint (30,000+ laws, 200 per page). That endpoint is
+ * rate limited for anonymous callers by the API itself (`TieredRateThrottle`,
+ * `RATE_LIMITS["anon"]` in `apps/api/tier_permissions.py`: 10 requests a
+ * minute and 100 an hour per client), so one complete paged read takes more
+ * than an hour and can never fit in one HTTP request. The inventory is
+ * therefore read in the background and kept in memory:
  *
  * - pages are read one at a time (never more than one request in flight);
  * - a `429` is not an error: the reader waits for `Retry-After` (capped at
@@ -53,6 +59,17 @@ interface LawListPage {
   results?: Array<{ id: string }>;
 }
 
+/** `/law-index/`: `laws` holds `[official_id, updated_at | null]` pairs. */
+interface LawIndexBody {
+  count?: unknown;
+  laws?: unknown;
+}
+
+interface IndexRead {
+  ids: string[];
+  updatedAt: Map<string, string>;
+}
+
 export class SitemapInventoryError extends Error {
   constructor(message: string) {
     super(message);
@@ -76,6 +93,11 @@ interface Deps {
 
 export interface LawInventory {
   ids: string[];
+  /**
+   * Last update (ISO 8601) per law id, when the inventory came from
+   * `/law-index/`; empty after a paged read, which carries no dates.
+   */
+  updatedAt: ReadonlyMap<string, string>;
   /** False on a cold start: `ids` holds only the laws read so far. */
   complete: boolean;
   /** True when a complete copy older than `CACHE_TTL_MS` is being served. */
@@ -148,6 +170,51 @@ async function fetchPage(url: string, deadline: number, deps: Deps): Promise<Law
   }
 }
 
+/**
+ * One request to `/law-index/`. Resolves null, with a warning, on any failure:
+ * the caller then falls back to the paged read. Never waits on a 429.
+ */
+async function fetchLawIndex(apiUrl: string, deps: Deps): Promise<IndexRead | null> {
+  const url = `${apiUrl}/law-index/`;
+  let reason: string;
+  try {
+    const res = await deps.fetchImpl(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const parsed = parseLawIndex((await res.json()) as LawIndexBody);
+      if (parsed) return parsed;
+      reason = 'malformed or empty body';
+    } else {
+      reason = `HTTP ${res.status}`;
+    }
+  } catch (err) {
+    reason = err instanceof Error ? err.message : String(err);
+  }
+  console.warn(`[sitemap] law index unavailable (${url}: ${reason}); reading /laws/ page by page`);
+  return null;
+}
+
+function parseLawIndex(body: LawIndexBody): IndexRead | null {
+  if (!body || !Array.isArray(body.laws) || body.laws.length === 0) return null;
+  const ids: string[] = [];
+  const updatedAt = new Map<string, string>();
+  for (const entry of body.laws) {
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string' || !entry[0]) return null;
+    const [id, stamp] = entry as [string, unknown];
+    ids.push(id);
+    if (typeof stamp === 'string' && Number.isFinite(Date.parse(stamp))) updatedAt.set(id, stamp);
+  }
+  if (typeof body.count === 'number' && body.count !== ids.length) {
+    console.warn(`[sitemap] law index reported count=${body.count} but listed ${ids.length} laws`);
+  }
+  return { ids, updatedAt };
+}
+
+const NO_DATES: ReadonlyMap<string, string> = new Map();
+
 interface Progress {
   count: number;
   pageCount: number;
@@ -156,12 +223,18 @@ interface Progress {
   startedAt: number;
 }
 
-let complete: { ids: string[]; at: number } | null = null;
+interface CompleteCopy {
+  ids: string[];
+  updatedAt: ReadonlyMap<string, string>;
+  at: number;
+}
+
+let complete: CompleteCopy | null = null;
 let progress: Progress | null = null;
 let refreshing: Promise<void> | null = null;
 let generation = 0;
 
-function completeCopy(): { ids: string[]; at: number } | null {
+function completeCopy(): CompleteCopy | null {
   return complete;
 }
 
@@ -177,6 +250,15 @@ async function refreshInventory(apiUrl: string, deps: Deps): Promise<void> {
   const gen = generation;
   const deadline = deps.now() + REFRESH_DEADLINE_MS;
   const pageUrl = (page: number) => `${apiUrl}/laws/?page_size=${LAW_PAGE_SIZE}&page=${page}`;
+
+  const index = await fetchLawIndex(apiUrl, deps);
+  if (gen !== generation) return;
+  if (index) {
+    complete = { ids: index.ids, updatedAt: index.updatedAt, at: deps.now() };
+    progress = null;
+    console.info(`[sitemap] law inventory complete from /law-index/: ${index.ids.length} laws`);
+    return;
+  }
 
   // Resume a recent interrupted read; restart one older than the cache TTL.
   if (!progress || deps.now() - progress.startedAt >= CACHE_TTL_MS) {
@@ -209,7 +291,7 @@ async function refreshInventory(apiUrl: string, deps: Deps): Promise<void> {
       `[sitemap] law list reported count=${run.count} but returned ${run.ids.size} unique ids`,
     );
   }
-  complete = { ids: [...run.ids], at: deps.now() };
+  complete = { ids: [...run.ids], updatedAt: NO_DATES, at: deps.now() };
   progress = null;
   console.info(`[sitemap] law inventory complete: ${complete.ids.length} laws`);
 }
@@ -253,19 +335,19 @@ export async function getLawInventory(
 ): Promise<LawInventory> {
   const deps = resolveDeps(options);
   if (complete && deps.now() - complete.at < CACHE_TTL_MS) {
-    return { ids: complete.ids, complete: true, stale: false };
+    return { ids: complete.ids, updatedAt: complete.updatedAt, complete: true, stale: false };
   }
 
   const run = startRefresh(apiUrl, deps);
   if (complete) {
     console.warn('[sitemap] serving a law inventory older than 24 h while it refreshes');
-    return { ids: complete.ids, complete: true, stale: true };
+    return { ids: complete.ids, updatedAt: complete.updatedAt, complete: true, stale: true };
   }
 
   const settled = await settlesWithin(run, REQUEST_BUDGET_MS);
   // Re-read the module state: the refresh may have completed while we waited.
   const done = completeCopy();
-  if (done) return { ids: done.ids, complete: true, stale: false };
+  if (done) return { ids: done.ids, updatedAt: done.updatedAt, complete: true, stale: false };
 
   const partial = progress ? [...progress.ids] : [];
   console.error(
@@ -273,7 +355,7 @@ export async function getLawInventory(
       `${progress?.count ?? 'an unknown number of'} laws; ` +
       (settled ? 'the refresh failed and restarts on the next request' : 'the refresh continues in the background'),
   );
-  return { ids: partial, complete: false, stale: false };
+  return { ids: partial, updatedAt: NO_DATES, complete: false, stale: false };
 }
 
 /** Throw above the per-file URL limit; warn as it approaches it. */

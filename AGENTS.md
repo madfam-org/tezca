@@ -311,6 +311,8 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
 
+`GET /api/v1/law-index/` (every law id, one response) replaces this throttle with its own: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
+
 ### Tier-Based Access Control
 
 6-tier hierarchy defined in `apps/api/tier_permissions.py` (single source of truth):
@@ -554,7 +556,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/crm_sync.py` | CRM webhook dispatch — sends interest.created and newsletter.subscribed events to phynd-crm (no-ops when CRM_WEBHOOK_URL not set) |
 | `apps/indigo/settings.py` | Django settings, Celery Beat schedule |
 | `apps/web/lib/config.ts` | API_BASE_URL, INTERNAL_API_URL |
-| `apps/web/lib/sitemap-laws.ts` | Law inventory for `/sitemap.xml` (rendered per request). Reads `/laws/` in the background, one page at a time, waiting out `429 Retry-After` (capped at 65 s): the API's anonymous limit (10/min, 100/h per client) makes a full read of 30,000+ laws take over an hour. A request waits at most 15 s; before the first complete read (new pod) it lists the laws read so far and logs an error with the missing count, never a 5xx. The complete list is kept in memory 24 h, then served stale while it refreshes |
+| `apps/api/law_index_views.py` | `GET /api/v1/law-index/`: every law id with its `updated_at` (UTC) in one response, `[official_id, updated_at]` pairs ordered by id. The rendered body is cached 1 h (`law-index:v1`); the tier throttle is replaced by its own limit, 30 requests an hour per client IP (`LawIndexThrottle`). Tests: `tests/api/test_law_index_views.py` |
+| `apps/web/lib/sitemap-laws.ts` | Law inventory for `/sitemap.xml` (rendered per request). Each refresh first asks `/law-index/` (one request; its dates become each law page's `lastModified`). If that fails it falls back to reading `/laws/` in the background, one page at a time, waiting out `429 Retry-After` (capped at 65 s): the API's anonymous limit (10/min, 100/h per client) makes a full read of 30,000+ laws take over an hour. A request waits at most 15 s; before the first complete read (new pod) it lists the laws read so far and logs an error with the missing count, never a 5xx. The complete list is kept in memory 24 h, then served stale while it refreshes |
 | `apps/web/lib/auth-token.ts` | Shared Janua auth token retrieval utility |
 | `apps/web/components/providers/AuthContext.tsx` | Janua JWT auth state |
 | `apps/web/components/TierGate.tsx` | Tier-gating upgrade prompts (4 variants, i18n, countdown) |
