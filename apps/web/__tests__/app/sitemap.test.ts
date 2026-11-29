@@ -7,6 +7,7 @@ describe('app/sitemap', () => {
     resetLawInventory();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
     resetLawInventory();
@@ -30,6 +31,28 @@ describe('app/sitemap', () => {
     expect(urls).toContain('https://tezca.mx/leyes');
     expect(urls).toContain('https://tezca.mx/leyes/cpeum');
     expect(urls).toContain(`https://tezca.mx/leyes/${encodeURIComponent('ley federal/del trabajo')}`);
+  });
+
+  it('takes each law page\'s lastModified from /law-index/', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        count: 2,
+        generated_at: '2026-11-27T10:00:00Z',
+        laws: [
+          ['cpeum', '2026-11-20T08:15:00Z'],
+          ['lft', null],
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const entries = await sitemap();
+    const byUrl = new Map(entries.map((entry) => [entry.url, entry]));
+    expect(byUrl.get('https://tezca.mx/leyes/cpeum')?.lastModified).toEqual(
+      new Date('2026-11-20T08:15:00Z'),
+    );
+    expect(byUrl.get('https://tezca.mx/leyes/lft')?.lastModified).toBeInstanceOf(Date);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(/\/law-index\/$/);
   });
 
   // fetch is stubbed, no host is called.

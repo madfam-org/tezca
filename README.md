@@ -83,7 +83,7 @@ All numbers sourced from `data/universe_registry.json` with links to official so
 - ✅ **Search-Within-Law** - Elasticsearch-powered article search with highlighted snippets
 - ✅ **Keyboard Shortcuts** - j/k article navigation, / search, b bookmark, ? help panel
 - ✅ **Recently Viewed** - Homepage section showing last 10 visited laws (localStorage)
-- ✅ **SEO Foundation** - robots.txt, OG metadata, trilingual 404 page, and a sitemap of the static, category, state and law pages. `/sitemap.xml` renders per request; the law list is read in-cluster in the background (`apps/web/lib/sitemap-laws.ts`) because the API's anonymous rate limit makes a full read take over an hour, so a freshly started web pod lists only the laws read so far, and says so in its logs, until that read completes
+- ✅ **SEO Foundation** - robots.txt, OG metadata, trilingual 404 page, and a sitemap of the static, category, state and law pages. `/sitemap.xml` renders per request; the law list is read in-cluster in one request to `/api/v1/law-index/` (`apps/web/lib/sitemap-laws.ts`). If that request fails, the reader falls back to paging `/laws/`, which the API's anonymous rate limit stretches over an hour; until that read completes a freshly started web pod lists only the laws read so far, and says so in its logs
 - ✅ **URL-Synced Search** - Pagination, filters, and query persisted in URL (shareable/bookmarkable)
 - ✅ **Faceted Search** - ES aggregations (by tier, category, status, law_type, state) with live filter counts
 - ✅ **Browse Pages** - Browse by Category (/categorias/) and State (/estados/) with API-backed counts

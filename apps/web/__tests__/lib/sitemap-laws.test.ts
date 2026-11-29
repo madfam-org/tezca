@@ -27,14 +27,27 @@ function fakeResponse(status: number, body: unknown, headers: Record<string, str
   } as unknown as Response;
 }
 
+/** What `/law-index/` answers: the full index, a status, a bad body, or a network error. */
+type IndexAnswer = 'ok' | 'malformed' | 'network' | number;
+
+const stampOf = (i: number) => `2026-11-${String((i % 28) + 1).padStart(2, '0')}T08:00:00Z`;
+
 /**
- * A fake `/laws/` endpoint holding `total` laws, ids law-0 … law-(total-1).
- * `hiccups[page]` lists the answers that page gives, in order, before a 200.
- * Records every requested page and the most requests ever in flight at once.
+ * A fake API holding `total` laws, ids law-0 … law-(total-1): the paginated
+ * `/laws/` endpoint and `/law-index/`. `hiccups[page]` lists the answers that
+ * page gives, in order, before a 200. `index` is what `/law-index/` answers
+ * (404 by default, an API without the endpoint, so the paged read runs).
+ * Records every requested page, the index calls, and the most requests ever in
+ * flight at once.
  */
-function lawApi(total: number, hiccups: Record<number, Hiccup[]> = {}) {
+function lawApi(
+  total: number,
+  hiccups: Record<number, Hiccup[]> = {},
+  index: IndexAnswer = 404,
+) {
   const queue = Object.fromEntries(Object.entries(hiccups).map(([k, v]) => [k, [...v]]));
   const pages: number[] = [];
+  let indexCalls = 0;
   let inFlight = 0;
   let maxInFlight = 0;
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
@@ -43,6 +56,14 @@ function lawApi(total: number, hiccups: Record<number, Hiccup[]> = {}) {
     try {
       await Promise.resolve();
       const url = new URL(String(input));
+      if (url.pathname.endsWith('/law-index/')) {
+        indexCalls++;
+        if (index === 'network') throw new TypeError('fetch failed');
+        if (typeof index === 'number') return fakeResponse(index, { detail: 'no index' });
+        if (index === 'malformed') return fakeResponse(200, { count: 1, results: [{ id: 'x' }] });
+        const laws = Array.from({ length: total }, (_, i) => [`law-${i}`, stampOf(i)]);
+        return fakeResponse(200, { count: total, generated_at: stampOf(0), laws });
+      }
       const page = Number(url.searchParams.get('page'));
       const size = Number(url.searchParams.get('page_size'));
       pages.push(page);
@@ -66,6 +87,9 @@ function lawApi(total: number, hiccups: Record<number, Hiccup[]> = {}) {
   return {
     fetchImpl,
     pages,
+    get indexCalls() {
+      return indexCalls;
+    },
     get maxInFlight() {
       return maxInFlight;
     },
@@ -189,7 +213,7 @@ describe('getLawInventory', () => {
     const pending = getLawInventory(API, { fetchImpl: api.fetchImpl });
     await vi.advanceTimersByTimeAsync(4_000); // backoff 1 s + 3 s, then the refresh gives up
     const inventory = await pending;
-    expect(inventory).toEqual({ ids: [], complete: false, stale: false });
+    expect(inventory).toMatchObject({ ids: [], complete: false, stale: false });
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining('law inventory refresh failed'),
       expect.anything(),
@@ -250,11 +274,76 @@ describe('getLawInventory', () => {
   it('treats an empty inventory as a failed refresh', async () => {
     const api = lawApi(0);
     const inventory = await getLawInventory(API, { fetchImpl: api.fetchImpl });
-    expect(inventory).toEqual({ ids: [], complete: false, stale: false });
+    expect(inventory).toMatchObject({ ids: [], complete: false, stale: false });
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining('law inventory refresh failed'),
       expect.objectContaining({ message: expect.stringMatching(/no laws/) }),
     );
+  });
+});
+
+describe('getLawInventory from /law-index/', () => {
+  it('reads the whole inventory, with update times, in one request', async () => {
+    const total = LAW_PAGE_SIZE * 150 + 79; // 30,079 laws: ~151 pages through /laws/
+    const api = lawApi(total, {}, 'ok');
+    const inventory = await getLawInventory(API, { fetchImpl: api.fetchImpl });
+    expect(inventory).toMatchObject({ complete: true, stale: false });
+    expect(inventory.ids).toHaveLength(total);
+    expect(inventory.updatedAt.get('law-0')).toBe(stampOf(0));
+    expect(inventory.updatedAt.get(`law-${total - 1}`)).toBe(stampOf(total - 1));
+    expect(api.indexCalls).toBe(1);
+    expect(api.pages).toEqual([]);
+    expect(api.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(api.fetchImpl).toHaveBeenCalledWith(`${API}/law-index/`, expect.anything());
+  });
+
+  it('serves the index from memory until it expires', async () => {
+    const api = lawApi(3, {}, 'ok');
+    await getLawInventory(API, { fetchImpl: api.fetchImpl });
+    await getLawInventory(API, { fetchImpl: api.fetchImpl });
+    expect(api.indexCalls).toBe(1);
+  });
+
+  it.each<[string, IndexAnswer]>([
+    ['is missing (404)', 404],
+    ['fails (500)', 500],
+    ['is rate limited (429)', 429],
+    ['answers a malformed body', 'malformed'],
+    ['is unreachable', 'network'],
+  ])('falls back to the paged read when the index %s', async (_label, answer) => {
+    const api = lawApi(LAW_PAGE_SIZE + 5, {}, answer);
+    const inventory = await getLawInventory(API, { fetchImpl: api.fetchImpl });
+    expect(inventory).toMatchObject({ complete: true, stale: false });
+    expect(inventory.ids).toHaveLength(LAW_PAGE_SIZE + 5);
+    expect(inventory.updatedAt.size).toBe(0);
+    expect(api.indexCalls).toBe(1);
+    expect(api.pages).toEqual([1, 2]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('law index unavailable'),
+    );
+  });
+
+  it('does not wait out a 429 on the index', async () => {
+    const api = lawApi(3, {}, 429);
+    await getLawInventory(API, { fetchImpl: api.fetchImpl });
+    expect(api.pages).toEqual([1]);
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringContaining('retrying in'));
+  });
+
+  it('asks the index again on the next refresh after a fallback', async () => {
+    const paged = lawApi(3);
+    await getLawInventory(API, { fetchImpl: paged.fetchImpl });
+
+    vi.setSystemTime(Date.now() + CACHE_TTL_MS + 1);
+    const indexed = lawApi(4, {}, 'ok');
+    const stale = await getLawInventory(API, { fetchImpl: indexed.fetchImpl });
+    expect(stale).toMatchObject({ complete: true, stale: true });
+    await vi.advanceTimersByTimeAsync(0);
+    const fresh = await getLawInventory(API, { fetchImpl: indexed.fetchImpl });
+    expect(fresh).toMatchObject({ complete: true, stale: false });
+    expect(fresh.ids).toHaveLength(4);
+    expect(fresh.updatedAt.size).toBe(4);
+    expect(indexed.pages).toEqual([]);
   });
 });
 

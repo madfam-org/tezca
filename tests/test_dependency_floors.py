@@ -59,9 +59,12 @@ YANKED = {
 }
 
 NODE_FLOORS = {
-    # 16.4.1: GHSA-2464-fhr4-w9xw (image optimizer RCE) and GHSA-673q-mjm6-r5xr
-    # (`use cache` RCE), 2026-10-22. 16.3.8 was the GHSA-vcvr-r3jv-pc5j floor.
-    "next": "16.4.1",
+    # 16.4.5: seven medium advisories published 2026-11-16..19, all fixed in
+    # 16.4.5 (GHSA-f3mh-rxg3-f5g2, GHSA-7qx7-33qx-rqx2, GHSA-pc58-hwjq-p385,
+    # GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf, GHSA-vc7v-qv4w-wrv8,
+    # GHSA-mfr8-8qww-v76h). 16.4.1 was the GHSA-2464-fhr4-w9xw /
+    # GHSA-673q-mjm6-r5xr floor (2026-10-22), 16.3.8 the GHSA-vcvr-r3jv-pc5j one.
+    "next": "16.4.5",
     "axios": "1.20.0",
 }
 

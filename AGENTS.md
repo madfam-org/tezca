@@ -71,8 +71,8 @@ Tezca (tezca.mx) is Mexico's open law platform. 30,000+ laws and 3.5M+ Elasticse
 
 | Directory | Stack | Purpose |
 |-----------|-------|---------|
-| `apps/web` | Next.js 16 (16.3.8 floor), React 19, Tailwind 4 | Public site (tezca.mx) |
-| `apps/admin` | Next.js 16 (16.3.8 floor), React 19 | Internal admin panel |
+| `apps/web` | Next.js 16 (16.4.5 floor), React 19, Tailwind 4 | Public site (tezca.mx) |
+| `apps/admin` | Next.js 16 (16.4.5 floor), React 19 | Internal admin panel |
 | `apps/api` | Django 5, DRF | REST API |
 | `apps/indigo` | Django settings, WSGI, Celery | Django project root |
 | `apps/parsers` | Python | Law text parsing pipeline |
@@ -310,6 +310,8 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | academic | `pro`, `premium` | 60 | 2,000 |
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
+
+`GET /api/v1/law-index/` (every law id, one response) replaces this throttle with its own: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
 
 ### Tier-Based Access Control
 
@@ -554,7 +556,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/crm_sync.py` | CRM webhook dispatch — sends interest.created and newsletter.subscribed events to phynd-crm (no-ops when CRM_WEBHOOK_URL not set) |
 | `apps/indigo/settings.py` | Django settings, Celery Beat schedule |
 | `apps/web/lib/config.ts` | API_BASE_URL, INTERNAL_API_URL |
-| `apps/web/lib/sitemap-laws.ts` | Law inventory for `/sitemap.xml` (rendered per request). Reads `/laws/` in the background, one page at a time, waiting out `429 Retry-After` (capped at 65 s): the API's anonymous limit (10/min, 100/h per client) makes a full read of 30,000+ laws take over an hour. A request waits at most 15 s; before the first complete read (new pod) it lists the laws read so far and logs an error with the missing count, never a 5xx. The complete list is kept in memory 24 h, then served stale while it refreshes |
+| `apps/api/law_index_views.py` | `GET /api/v1/law-index/`: every law id with its `updated_at` (UTC) in one response, `[official_id, updated_at]` pairs ordered by id. The rendered body is cached 1 h (`law-index:v1`); the tier throttle is replaced by its own limit, 30 requests an hour per client IP (`LawIndexThrottle`). Tests: `tests/api/test_law_index_views.py` |
+| `apps/web/lib/sitemap-laws.ts` | Law inventory for `/sitemap.xml` (rendered per request). Each refresh first asks `/law-index/` (one request; its dates become each law page's `lastModified`). If that fails it falls back to reading `/laws/` in the background, one page at a time, waiting out `429 Retry-After` (capped at 65 s): the API's anonymous limit (10/min, 100/h per client) makes a full read of 30,000+ laws take over an hour. A request waits at most 15 s; before the first complete read (new pod) it lists the laws read so far and logs an error with the missing count, never a 5xx. The complete list is kept in memory 24 h, then served stale while it refreshes |
 | `apps/web/lib/auth-token.ts` | Shared Janua auth token retrieval utility |
 | `apps/web/components/providers/AuthContext.tsx` | Janua JWT auth state |
 | `apps/web/components/TierGate.tsx` | Tier-gating upgrade prompts (4 variants, i18n, countdown) |
@@ -681,7 +684,7 @@ type Lang = 'es' | 'en' | 'nah';
 - MCP server publishes to PyPI on `mcp-v*` tags via OIDC trusted publisher
 - Deploy workflows push digest commits that can race with subsequent pushes -- use `git pull --rebase` before pushing
 - `deploy-web.yml` / `deploy-admin.yml` do NOT trigger on the root `package-lock.json`. A fix that only changes the root lockfile merges without shipping; dispatch both workflows by hand (`deploy_ack=production`, `reason` >= 12 chars). `deploy-api.yml` does trigger on `pyproject.toml` / `poetry.lock`. Command and rationale: `SECURITY.md` → "Security baseline"
-- Dependency security floors (next 16.3.8, axios 1.20.0, PyJWT 2.15.1, urllib3 2.8.0, WeasyPrint 70.0, plus the MCP server `uv.lock` floors) are pinned by `tests/test_dependency_floors.py`; raise a floor with the bump, never lower it
+- Dependency security floors (next 16.4.5, axios 1.20.0, PyJWT 2.15.1, urllib3 2.8.0, WeasyPrint 70.0, plus the MCP server `uv.lock` floors) are pinned by `tests/test_dependency_floors.py`; raise a floor with the bump, never lower it
 - R2 storage tests use `pytest.mark.skipif(not _has_boto3)` -- they skip in CI where boto3 is not installed
 - WeasyPrint and the other optional deps are not installed in CI. The PDF export success path is tested with WeasyPrint replaced (`tests/api/test_export_pdf_render.py`). Real rendering is a manual check (`docs/guides/TESTING_STRATEGY.md`). The full skip inventory and the one known flaky test are in the same doc
 - MCP server `/health` is registered with `@mcp.custom_route("/health", methods=["GET"])` in `packages/mcp-server/main.py`. Starlette 1.0 removed `@app.route`. `tests/test_app.py` imports `main` so an import-time break fails CI. `/mcp` answers 421 to any `Host` other than `127.0.0.1`/`localhost`/`[::1]` (FastMCP DNS-rebinding protection; see `packages/mcp-server/README.md`). The MCP Dockerfile installs from `uv.lock` with `uv sync --locked`

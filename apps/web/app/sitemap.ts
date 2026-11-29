@@ -23,6 +23,11 @@ const CATEGORIES = [
   'Otras',
 ];
 
+/** A law's last update; now when the inventory carries no date for it. */
+function lastModifiedOf(stamp: string | undefined): Date {
+  return stamp ? new Date(stamp) : new Date();
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Static routes
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -106,15 +111,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ];
 
-  // Dynamic law routes, read in-cluster (INTERNAL_API_URL). Before the first
-  // complete read finishes (a new pod: the API's anonymous rate limit makes a
-  // full read take over an hour) this lists the laws read so far, and
-  // getLawInventory logs an error with the missing count; it does not throw,
-  // so the static routes are always published.
-  const { ids: lawIds } = await getLawInventory(INTERNAL_API_URL);
+  // Dynamic law routes, read in-cluster (INTERNAL_API_URL): one request to
+  // /law-index/, which also gives each law its last update. If that fails the
+  // inventory is read page by page from /laws/, which the API's anonymous rate
+  // limit stretches over an hour; until it completes this lists the laws read
+  // so far, and getLawInventory logs an error with the missing count. It does
+  // not throw, so the static routes are always published.
+  const { ids: lawIds, updatedAt } = await getLawInventory(INTERNAL_API_URL);
   const lawRoutes: MetadataRoute.Sitemap = lawIds.map((id) => ({
     url: `${BASE_URL}/leyes/${encodeURIComponent(id)}`,
-    lastModified: new Date(),
+    lastModified: lastModifiedOf(updatedAt.get(id)),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }));
