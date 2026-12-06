@@ -12,6 +12,15 @@ import { ecosystemLink, isOwnHost } from '@/lib/ecosystem-links';
 const navigation = vi.hoisted(() => ({ pathname: '/' as string | null }));
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
+// Since owner ruling CS-3 (2026-12-06) the real landing list is empty, so the
+// real gate renders the banner nowhere; __tests__/lib/ecosystem-banner-surfaces.test.ts
+// pins that. These tests stand in one allowed path (`/`) so the mount's own
+// behaviour (the Forgesight host, UTM tagging) stays tested for the day a
+// single-offer placement is ruled.
+vi.mock('@/lib/ecosystem-banner-surfaces', () => ({
+    isEcosystemBannerSurface: (pathname: string | null | undefined) => pathname === '/',
+}));
+
 // Stand-in for the published 0.1.4 package: same defaults (including the
 // retired Forgesight host the wrapper must replace), and it renders `href`
 // verbatim from each platform's `url`, as the real banner does.
@@ -44,7 +53,7 @@ describe('EcosystemBannerClient', () => {
         navigation.pathname = '/';
     });
 
-    it('renders the banner on a landing page', () => {
+    it('renders the banner on a path the gate allows', () => {
         render(<EcosystemBannerClient />);
         expect(screen.getByTestId('ecosystem-banner')).toBeInTheDocument();
     });
