@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { EcosystemBannerClient } from '@/components/EcosystemBannerClient';
 import {
     ECOSYSTEM_BANNER_PLATFORMS,
@@ -7,6 +7,10 @@ import {
     tagEcosystemPlatforms,
 } from '@/lib/ecosystem-banner-platforms';
 import { ecosystemLink, isOwnHost } from '@/lib/ecosystem-links';
+
+// The mount asks the pathname; each test sets it (default: the landing page).
+const navigation = vi.hoisted(() => ({ pathname: '/' as string | null }));
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
 // Stand-in for the published 0.1.4 package: same defaults (including the
 // retired Forgesight host the wrapper must replace), and it renders `href`
@@ -36,9 +40,22 @@ vi.mock('@madfam/ecosystem-banner', () => ({
 }));
 
 describe('EcosystemBannerClient', () => {
-    it('renders the banner', () => {
+    beforeEach(() => {
+        navigation.pathname = '/';
+    });
+
+    it('renders the banner on a landing page', () => {
         render(<EcosystemBannerClient />);
         expect(screen.getByTestId('ecosystem-banner')).toBeInTheDocument();
+    });
+
+    it('renders nothing inside the app (standing rule 2026-12-06)', () => {
+        for (const appPath of ['/login', '/cuenta', '/cuenta/billing', '/admin', '/busqueda', '/leyes/123', null]) {
+            navigation.pathname = appPath;
+            const { container, unmount } = render(<EcosystemBannerClient />);
+            expect(container).toBeEmptyDOMElement();
+            unmount();
+        }
     });
 
     it('links Forgesight to forgesight.app, never the retired forgesight.quest', () => {
