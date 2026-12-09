@@ -4,8 +4,8 @@
   "service": "tezca-api",
   "owner": "madfam-org/tezca",
   "coverage": "partial",
-  "source_revision": "895909c2939064fcb48cdf7fa244b345e696686f",
-  "observed_at": "2026-12-09T13:15:05Z",
+  "source_revision": "58f95046b9e1af09bdb5fa96698b23db62be2073",
+  "observed_at": "2026-12-09T18:17:04Z",
   "capabilities": [
     {
       "id": "legal-search",
@@ -13,7 +13,7 @@
       "job": "Encontrar artículos de ley por texto y jurisdicción.",
       "audience": "public",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/busqueda/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/busqueda/page.tsx",
       "surfaces": [
         {
           "kind": "browser",
@@ -21,7 +21,7 @@
           "action": "read",
           "access": "anonymous",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/busqueda/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/busqueda/page.tsx"
         },
         {
           "kind": "api",
@@ -29,7 +29,7 @@
           "action": "read",
           "access": "tier_dependent",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/api/search_views.py"
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/search_views.py"
         },
         {
           "kind": "mcp",
@@ -37,7 +37,7 @@
           "action": "read",
           "access": "anonymous_upstream",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/packages/mcp-server/tools/search.py"
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/packages/mcp-server/tools/search.py"
         }
       ],
       "offers": []
@@ -48,7 +48,7 @@
       "job": "Explorar relaciones entre leyes mexicanas.",
       "audience": "authenticated",
       "lifecycle": "implemented",
-      "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/grafo/page.tsx",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/grafo/page.tsx",
       "surfaces": [
         {
           "kind": "browser",
@@ -56,7 +56,45 @@
           "action": "read",
           "access": "tier_dependent",
           "observed": "source_reviewed",
-          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/grafo/page.tsx"
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/grafo/page.tsx"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "law-alert-preferences",
+      "label": "Suscripciones a cambios de leyes",
+      "job": "Consultar las alertas de actualización asociadas a la cuenta.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/cuenta/alertas/page.tsx",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://tezca.mx/cuenta/alertas",
+          "action": "read",
+          "access": "authenticated",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/web/app/cuenta/alertas/page.tsx"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "latex-law-export",
+      "label": "Exportación de leyes a LaTeX",
+      "job": "Descargar el texto de una ley en el formato de composición académica admitido por el nivel de acceso.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/laws/{law_id}/export/latex/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py"
         }
       ],
       "offers": []
