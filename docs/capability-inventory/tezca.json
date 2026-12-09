@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "product": "tezca",
+  "service": "tezca-api",
+  "owner": "madfam-org/tezca",
+  "coverage": "partial",
+  "source_revision": "895909c2939064fcb48cdf7fa244b345e696686f",
+  "observed_at": "2026-12-09T13:15:05Z",
+  "capabilities": [
+    {
+      "id": "legal-search",
+      "label": "Búsqueda de legislación mexicana",
+      "job": "Encontrar artículos de ley por texto y jurisdicción.",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/busqueda/page.tsx",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://tezca.mx/busqueda",
+          "action": "read",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/busqueda/page.tsx"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/search/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/api/search_views.py"
+        },
+        {
+          "kind": "mcp",
+          "entry": "search_laws",
+          "action": "read",
+          "access": "anonymous_upstream",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/packages/mcp-server/tools/search.py"
+        }
+      ],
+      "offers": []
+    },
+    {
+      "id": "law-reference-graph",
+      "label": "Grafo de referencias legales",
+      "job": "Explorar relaciones entre leyes mexicanas.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/grafo/page.tsx",
+      "surfaces": [
+        {
+          "kind": "browser",
+          "entry": "https://tezca.mx/grafo",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/895909c2939064fcb48cdf7fa244b345e696686f/apps/web/app/grafo/page.tsx"
+        }
+      ],
+      "offers": []
+    }
+  ]
+}
