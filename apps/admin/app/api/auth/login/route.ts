@@ -1,3 +1,4 @@
+import { writeSessionCookie } from "@/lib/session-cookie";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { SignJWT } from "jose";
@@ -147,13 +148,9 @@ export async function POST(request: Request) {
         .sign(secret);
 
     const cookieStore = await cookies();
-    cookieStore.set("janua-session", sessionJwt, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
+    if (!writeSessionCookie(cookieStore, sessionJwt)) {
+        return NextResponse.json({ error: "Session exceeds supported size" }, { status: 502 });
+    }
 
     // Return tokens for client-side SDK hydration
     return NextResponse.json({
