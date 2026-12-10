@@ -5,7 +5,7 @@
   "owner": "madfam-org/tezca",
   "coverage": "partial",
   "source_revision": "58f95046b9e1af09bdb5fa96698b23db62be2073",
-  "observed_at": "2026-12-09T18:17:04Z",
+  "observed_at": "2026-12-10T04:34:04Z",
   "capabilities": [
     {
       "id": "legal-search",
@@ -40,7 +40,22 @@
           "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/packages/mcp-server/tools/search.py"
         }
       ],
-      "offers": []
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured",
+          "limit": 50,
+          "unit": "results_per_page"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured",
+          "limit": 100,
+          "unit": "results_per_page"
+        }
+      ]
     },
     {
       "id": "law-reference-graph",
@@ -97,7 +112,235 @@
           "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py"
         }
       ],
+      "offers": [
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
+    },
+    {
+      "id": "law-document-export",
+      "label": "Exportación de leyes en TXT, PDF y JSON",
+      "job": "Descargar una ley para leerla o procesarla fuera de Tezca.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/laws/{law_id}/export/txt/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/laws/{law_id}/export/pdf/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py"
+        },
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/laws/{law_id}/export/json/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/export_views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
+    },
+    {
+      "id": "personal-api-keys",
+      "label": "Claves personales de API",
+      "job": "Consultar o crear una clave de API con los permisos del nivel de la cuenta.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/user_apikey_views.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/user/apikeys/",
+          "action": "read",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/user_apikey_views.py"
+        },
+        {
+          "kind": "api",
+          "entry": "POST /api/v1/user/apikeys/",
+          "action": "create",
+          "access": "tier_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/user_apikey_views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
+    },
+    {
+      "id": "bulk-articles",
+      "label": "Descarga masiva de artículos",
+      "job": "Recorrer el conjunto de artículos con paginación por cursor y una clave con el permiso bulk.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/bulk_views.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/bulk/articles/",
+          "action": "read",
+          "access": "scoped_api_key",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/bulk_views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
+    },
+    {
+      "id": "admin-search-analytics",
+      "label": "Estadísticas de búsqueda para administradores",
+      "job": "Revisar consultas y búsquedas sin resultados con acceso administrativo.",
+      "audience": "operator",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/urls.py#L154-L159",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/admin/analytics/search/",
+          "action": "read",
+          "access": "admin",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/analytics_views.py"
+        }
+      ],
       "offers": []
+    },
+    {
+      "id": "legal-chat",
+      "label": "Preguntas sobre legislación",
+      "job": "Consultar artículos con el asistente cuando el entorno tenga el chat habilitado y una conexión con Selva.",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/chat/views.py",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/v1/chat/preguntar/",
+          "action": "query",
+          "access": "tier_and_configuration_dependent",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/chat/views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured",
+          "limit": 30,
+          "unit": "messages_per_day"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured",
+          "limit": 100,
+          "unit": "messages_per_day"
+        }
+      ]
+    },
+    {
+      "id": "legal-annotations",
+      "label": "Anotaciones personales",
+      "job": "Consultar las anotaciones de la cuenta sobre textos legales.",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/annotation_views.py",
+      "audience": "authenticated",
+      "lifecycle": "implemented",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "GET /api/v1/user/annotations/",
+          "action": "read",
+          "access": "authenticated",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/annotation_views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
+    },
+    {
+      "id": "newsletter-subscription",
+      "label": "Suscripción al boletín",
+      "job": "Elegir los temas del boletín que se reciben por correo.",
+      "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/newsletter_views.py",
+      "audience": "public",
+      "lifecycle": "implemented",
+      "surfaces": [
+        {
+          "kind": "api",
+          "entry": "POST /api/v1/newsletter/subscribe/",
+          "action": "subscribe",
+          "access": "anonymous",
+          "observed": "source_reviewed",
+          "evidence_url": "https://github.com/madfam-org/tezca/blob/58f95046b9e1af09bdb5fa96698b23db62be2073/apps/api/newsletter_views.py"
+        }
+      ],
+      "offers": [
+        {
+          "sku": "tezca__essentials",
+          "product_tier": "essentials",
+          "entitlement": "configured"
+        },
+        {
+          "sku": "tezca__academic",
+          "product_tier": "academic",
+          "entitlement": "configured"
+        }
+      ]
     }
   ]
 }
