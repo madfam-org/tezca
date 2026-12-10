@@ -63,6 +63,12 @@ def _env(entries: list[dict]) -> dict[str, str | None]:
     return {e["name"]: e.get("value") for e in entries}
 
 
+def test_admin_uses_the_public_janua_issuer_for_server_requests() -> None:
+    """The namespace allows HTTPS egress to the issuer used for browser SSO."""
+    admin_env = _env(_container("tezca-admin")["env"])
+    assert "JANUA_INTERNAL_URL" not in admin_env
+
+
 @pytest.mark.parametrize("app", sorted(APPS))
 def test_heap_cap_is_set_and_proportionate(app: str) -> None:
     container = _container(app)

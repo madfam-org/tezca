@@ -49,8 +49,7 @@ spec:
                 secretKeyRef:
                   name: tezca-secrets
                   key: JANUA_SECRET_KEY
-            - name: JANUA_INTERNAL_URL
-              value: "http://janua-api.janua.svc.cluster.local:80"
+            # Server-side sign-in uses the same HTTPS Janua issuer as browser SSO.
             # Explicit V8 old-space cap: 160 MB = 62.5% of the 256Mi limit,
             # the same ratio as tezca-web (see tezca-web-deployment.yaml).
             # Guarded by tests/test_web_runtime_manifests.py.
