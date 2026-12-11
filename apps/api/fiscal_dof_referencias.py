@@ -8,12 +8,12 @@ publicada no se sobrescribe.
 
 Leído el **2026-11-20** y el **2026-11-21** de ``nota_detalle``, de forma
 directa y sin fuentes secundarias; el aviso de la UDI del 25-11-2026, el
-**2026-11-26**, del mismo modo.
+**2026-11-26**, y el del 10-12-2026, el **2026-12-10**, del mismo modo.
 
 Lo que NO está aquí
 -------------------
 * Los avisos de la UDI anteriores al del 10-11-2026 ni posteriores al del
-  25-11-2026. Cada aviso cubre unos quince días; publicar el siguiente es un
+  10-12-2026. Cada aviso cubre unos quince días; publicar el siguiente es un
   paso de operación, con su propio ``codigo``.
 * Tasas de retención de ejercicios anteriores a 2026: nadie en este repo leyó
   esas Leyes de Ingresos.
@@ -97,7 +97,41 @@ UDI_AVISO_2026_11_25 = {
     ],
 }
 
-UDI_AVISOS = [UDI_AVISO_2026_11_10, UDI_AVISO_2026_11_25]
+# Banco de México, «Valor de la unidad de inversión», DOF 10-12-2026: «da a
+# conocer el valor en pesos de la Unidad de Inversión, para los días del 11 al
+# 25 de diciembre de 2026». Quince días, quince valores, tal como vienen.
+UDI_AVISO_2026_12_10 = {
+    "dof_date": "2026-12-10",
+    "dof_codigo": "5807260",
+    "source_citation": (
+        "Banco de México, Valor de la unidad de inversión, DOF 10-12-2026 "
+        "(días del 11 al 25 de diciembre de 2026)"
+    ),
+    "notes": (
+        "Verificado el 2026-12-10 contra el texto del DOF (lectura directa de "
+        "nota_detalle), sin fuentes secundarias. Provenance='published': la cita "
+        "y el codigo identifican el documento exacto."
+    ),
+    "values": [
+        ("2026-12-11", "8.981336"),
+        ("2026-12-12", "8.981870"),
+        ("2026-12-13", "8.982403"),
+        ("2026-12-14", "8.982937"),
+        ("2026-12-15", "8.983470"),
+        ("2026-12-16", "8.984004"),
+        ("2026-12-17", "8.984537"),
+        ("2026-12-18", "8.985071"),
+        ("2026-12-19", "8.985604"),
+        ("2026-12-20", "8.986138"),
+        ("2026-12-21", "8.986672"),
+        ("2026-12-22", "8.987205"),
+        ("2026-12-23", "8.987739"),
+        ("2026-12-24", "8.988273"),
+        ("2026-12-25", "8.988807"),
+    ],
+}
+
+UDI_AVISOS = [UDI_AVISO_2026_11_10, UDI_AVISO_2026_11_25, UDI_AVISO_2026_12_10]
 
 
 def udi_rows():
