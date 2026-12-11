@@ -134,19 +134,42 @@ Break-glass fallback only if the Enclii form fails for Tezca (madfam-org/enclii#
    and the same for `cff`, `lgsm`.
 
 5. **LISR now**: save the 2027 version without serving it, then re-index the
-   version in force from its existing XML:
+   version in force from its existing XML. Three separate runs, each read
+   before the next; never paste them as one block (a dry run and the write it
+   previews are never run back to back).
+
+   5a. Save the 2027 version and read the versions (`--name tezca-ingest-lisr`):
 
    ```
    python manage.py shell -c "from apps.scraper.scheduling.tasks import ingest_law; print(ingest_law(law_id='lisr', index=False))"
-   python manage.py shell -c "from apps.api.models import Law; l = Law.objects.get(official_id='lisr'); print([(str(v.publication_date), str(v.valid_from), str(v.valid_to), v.xml_file_path) for v in l.versions.all()]); print('in force:', l.version_in_force().publication_date)"
-   python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id='lisr', dry_run=True))"
-   python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id='lisr'))"
    ```
 
-   The second command must list a 2026-11-13 version with `valid_from`
-   2027-01-01 and XML `…mx-fed-lisr-v2-2027-01-01.xml`, the prior version
-   with `valid_to` 2027-01-01, and print `in force:` the prior version's
-   date. If it prints 2026-11-13, stop: do not run the re-index.
+   then (`--name tezca-lisr-versions`, read-only):
+
+   ```
+   python manage.py shell -c "from apps.api.models import Law; l = Law.objects.get(official_id='lisr'); print([(str(v.publication_date), str(v.valid_from), str(v.valid_to), v.xml_file_path) for v in l.versions.all()]); print('in force:', l.version_in_force().publication_date)"
+   ```
+
+   It must list a 2026-11-13 version with `valid_from` 2027-01-01 and XML
+   `…mx-fed-lisr-v2-2027-01-01.xml`, the prior version with `valid_to`
+   2027-01-01, and print `in force:` the prior version's date. If it prints
+   2026-11-13, stop here: do not run 5b or 5c.
+
+   5b. Dry run (`--name tezca-reindex-dry-lisr`):
+
+   ```
+   python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id='lisr', dry_run=True))"
+   ```
+
+   It indexes the version in force from its existing XML, so the count is
+   that legacy parse's, not step 6's 262. Read it and the ids it names; if it
+   names the 2027 XML, stop.
+
+   5c. Only after reading 5b, re-index (`--name tezca-reindex-lisr`):
+
+   ```
+   python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id='lisr'))"
+   ```
 
 6. **LISR on or after 2027-01-01** (calendar it): the same `reindex_law`
    dry run (expect 262 = 242 + 20 transitorios) and then `reindex_law`
