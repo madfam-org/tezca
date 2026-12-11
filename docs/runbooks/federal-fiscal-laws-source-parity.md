@@ -193,6 +193,49 @@ Break-glass fallback only if the Enclii form fails for Tezca (madfam-org/enclii#
    curl -s "https://api.tezca.mx/api/v1/laws/liva/" | python3 -c "import sys, json; d = json.load(sys.stdin); print(d['name'], '|', d['short_name'], '|', d['category'], '|', d['status'])"
    ```
 
+## Run of 2026-12-11 (operator request: «Re-ingest and re-index whatever is necessary»)
+
+Steps 1 to 5 and 7 were run on 2026-12-11 against the API image of `6fdae35`.
+
+| Law | Re-ingest | Dry run | Re-index | Post-verify against the official PDF |
+| --- | --- | --- | --- | --- |
+| `liva` | completed, grade A | 164 | 164, pruned 24 stale docs | **OK**: 80 official, 80 served, 80 matched |
+| `cff` | completed, grade A | 580 | 580, pruned 23 | **OK**: 421 / 421 / 421 |
+| `lgsm` | completed, grade B | 305 | 305, pruned 10 | **OK**: 277 / 277 / 277 |
+| `lisr` | 2027 version saved (`valid_from` 2027-01-01, its own XML); in force stays DOF 2013-12-11 | 251 | 251 | Differs, as expected before 2027: 242 official, 239 served, 213 matched |
+
+LISR until step 6: missing `78-A`…`78-F` (they exist from 2027); mismatched 59–71,
+74, 206, 209 (the reform), 76, 149, 215 (legacy-parse cuts), and four not on this
+runbook's expected list, 90, 113-G, 142, 151 (similarity 0.76 to 0.87; not
+investigated); three legacy duplicate ids are still served, `2-dup1`, `3-dup1`
+(decree text) and `7-dup1`. Step 6 on or after 2027-01-01 replaces all of it.
+
+What the run found, and how each step was actually run:
+
+- **The Chamber's site refuses the cluster.** From a job pod and from the worker,
+  `www.diputados.gob.mx` times out on connect, while other HTTPS hosts answer and
+  the same URL answers from outside the cluster. Egress is not the cause. Every
+  download step therefore needs the PDF pre-placed.
+- **Pre-placing through storage, no pod shell for the heavy work.** The four PDFs
+  were downloaded outside the cluster, checksummed, and put in the documents bucket
+  under `ops-staging/<date>/<law_id>.pdf` (one small `storage.put` through the
+  worker, break-glass). Each Enclii job then started with
+  `get_storage_backend().get('ops-staging/<date>/<law_id>.pdf')` written to
+  `/app/data/raw/pdfs/<law_id>.pdf`, followed by the step's command, and
+  `check_source_parity` took `--source` instead of `--source-url`. The staging keys
+  were deleted afterwards.
+- **Do not run `check_source_parity` or an ingest inside the worker pod.** The CFF
+  comparison run there exceeded the container's 2 Gi and the worker restarted once
+  (exit 137). In a job pod the same command completes.
+- **`enclii jobs run-once --network-identity service` works for Tezca** (first use;
+  see the note at the top of `corpus-mechanism-fixes-reindex.md`).
+- **A fresh pod could not find a just-ingested XML.** The pipeline records a new
+  version's file as `/app/data/federal/…`; from another pod that became the storage
+  key `app/data/federal/…`, so `index_laws` printed «File not found» and indexed 0.
+  Worked around in this run by fetching the XML to that path first; fixed in
+  `apps/api/utils/paths.py` (`_storage_key`). Without the fix, step 6 would have
+  failed the same way for `mx-fed-lisr-v2-2027-01-01.xml`.
+
 ## Open items (not done by this branch)
 
 - **Duplicate law `iva`.** `api.tezca.mx/api/v1/laws/iva/` is a second Law for
