@@ -43,7 +43,10 @@
             "priority": 1,
             "tier": "fiscal",
             "status": "active",
-            "category": "fiscal"
+            "category": "fiscal",
+            "reforms_in_force": {
+                "2026-11-13": "2027-01-01"
+            }
         },
         {
             "id": "iva",
@@ -2041,16 +2044,19 @@
         },
         {
             "id": "liva",
-            "name": "LEY del Impuesto al Valor Agregado \t\t\t\t \t\t\t\tDOF 29/12/1978",
+            "name": "Ley del Impuesto al Valor Agregado",
+            "short_name": "Ley del IVA",
+            "type": "ley",
+            "slug": "liva",
+            "expected_articles": 80,
+            "publication_date": "1978-12-29",
+            "source": "chamber",
             "url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LIVA.pdf",
             "remote_path": "pdf/LIVA.pdf",
-            "priority": 3,
-            "status": "discovered",
-            "tier": "general",
-            "category": "uncategorized",
-            "short_name": "LEY del Impuesto al Valor Agregado \t\t\t\t \t\t\t\tDOF 29...",
-            "publication_date": "1978-12-29",
-            "slug": "liva"
+            "priority": 1,
+            "tier": "fiscal",
+            "status": "active",
+            "category": "fiscal"
         },
         {
             "id": "lieps",

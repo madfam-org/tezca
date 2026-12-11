@@ -275,15 +275,21 @@ class TestIndexLawsCommand:
 
     # ── Defect 2: newest LawVersion must be indexed ─────────────────────────
 
-    def test_indexes_newest_version_not_oldest(self, command):
-        """index_law must index the NEWEST version. LawVersion.Meta.ordering is
-        ["-publication_date"] (descending), so the queryset's .first() is the
-        newest. Regression: the code used .last() and indexed the OLDEST
-        (superseded) version.
+    def test_indexes_version_in_force_not_oldest_nor_future(self, command):
+        """index_law must index the version IN FORCE (``Law.version_in_force``).
+
+        Regression 1: the code used .last() and indexed the OLDEST
+        (superseded) version. Regression 2: .first() — the newest by DOF
+        publication date — served a reform published but not yet in force
+        (LISR DOF 13-11-2026, in force 01-01-2027).
         """
-        newest_version = MagicMock()
-        newest_version.xml_file_path = "path/to/newest.xml"
-        newest_version.publication_date.isoformat.return_value = "2025-03-20"
+        in_force_version = MagicMock()
+        in_force_version.xml_file_path = "path/to/in-force.xml"
+        in_force_version.publication_date.isoformat.return_value = "2025-03-20"
+
+        future_version = MagicMock()
+        future_version.xml_file_path = "path/to/future.xml"
+        future_version.publication_date.isoformat.return_value = "2026-11-13"
 
         oldest_version = MagicMock()
         oldest_version.xml_file_path = "path/to/oldest.xml"
@@ -301,9 +307,10 @@ class TestIndexLawsCommand:
         mock_law.law_type = "legislative"
         mock_law.short_name = None
 
-        # Simulate the Meta.ordering=["-publication_date"] queryset:
-        #   .first() → newest, .last() → oldest.
-        mock_law.versions.first.return_value = newest_version
+        # Meta.ordering=["-publication_date"]: .first() → newest (here a
+        # reform not yet in force), .last() → oldest.
+        mock_law.version_in_force.return_value = in_force_version
+        mock_law.versions.first.return_value = future_version
         mock_law.versions.last.return_value = oldest_version
 
         mock_es = MagicMock()
@@ -322,9 +329,8 @@ class TestIndexLawsCommand:
 
             command.index_law(mock_law, mock_es, dry_run=False)
 
-        # The file that was read must be the newest version's, never the oldest.
-        assert captured["path"] == "path/to/newest.xml"
-        assert captured["path"] != "path/to/oldest.xml"
+        # The file read is the in-force version's, never the oldest or future.
+        assert captured["path"] == "path/to/in-force.xml"
 
     # ── #222: in-place re-index prunes the law's stale article docs ────────
 
@@ -345,6 +351,7 @@ class TestIndexLawsCommand:
         law.law_type = "legislative"
         law.short_name = None
         law.versions.first.return_value = version
+        law.version_in_force.return_value = version
         return law
 
     def _index(self, command, xml, prune_stale):

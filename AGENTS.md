@@ -169,6 +169,10 @@ poetry run pytest tests/parsers/test_parser_v2.py    # parser tests (100 tests)
 poetry run pytest -m spotcheck -v
 python manage.py spot_check --golden-set             # management command
 
+# Official-text parity (read-only): missing/mismatched articles and transitorio
+# or fe-de-erratas text under substantive ids, against a Chamber PDF
+python manage.py check_source_parity --law-id liva --source-url https://www.diputados.gob.mx/LeyesBiblio/pdf/LIVA.pdf
+
 # Web (vitest, 976 tests across 108 files as of 2026-11-09; 63% coverage with all:true)
 cd apps/web && npx vitest run
 

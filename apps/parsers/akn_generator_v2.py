@@ -74,6 +74,8 @@ class AkomaNtosoGeneratorV2:
         self.article_patterns = compile_article_patterns()
         self.structure_patterns = compile_structure_patterns()
         self.transitorios_patterns = compile_transitorios_patterns()
+        # Warnings from the last _find_articles run (read by parse_structure_v2).
+        self._last_warnings: List[str] = []
 
     def create_frbr_metadata(
         self, law_type: str, date_str: str, slug: str, title: str
@@ -122,9 +124,10 @@ class AkomaNtosoGeneratorV2:
 
         for i, line in enumerate(lines):
             line = line.strip()
-            matched, match = self._try_patterns(line, patterns)
+            previous = lines[i - 1] if i else ""
+            match = self._structure_match(line, element_type, previous)
 
-            if matched:
+            if match:
                 number = match.group(1)
 
                 # Get description (often on next line)
@@ -133,7 +136,7 @@ class AkomaNtosoGeneratorV2:
                     next_line = lines[i + 1].strip()
                     # Check if next line is content, not another structure element
                     is_structure = any(
-                        self._try_patterns(next_line, self.structure_patterns[k])[0]
+                        self._structure_match(next_line, k, line)
                         for k in self.structure_patterns.keys()
                     )
                     if next_line and not is_structure:
@@ -156,6 +159,48 @@ class AkomaNtosoGeneratorV2:
     _TRANSITORIOS_RE = re.compile(
         r"^\s*(ART[ÍI]CULOS?\s+)?TRANSITORIOS?\s*$", re.IGNORECASE
     )
+    # Headings, printed in capitals, of the publishing decree's own provisions
+    # that a consolidated law keeps after its last article. Case-sensitive: a
+    # sentence about «disposiciones transitorias» is not a heading.
+    _BODY_END_RE = re.compile(
+        r"^\s*DISPOSICIONES\s+(?:DE\s+VIGENCIA\s+TEMPORAL|TRANSITORIAS)\s+DE\s+(?:LA|EL)\b"
+    )
+    # What may follow a structure heading's number on its own line. A wrapped
+    # cross-reference («Título V de esta Ley», «Capítulo II, Sección IV de la
+    # Ley…», «Título IV Capítulo II del Código…») is prose, not a heading.
+    _STRUCTURE_PROSE_RE = re.compile(
+        r"^(?:[,;a-záéíóúüñ]|"
+        r"(?i:LIBROS?|T[ÍI]TULOS?|CAP[ÍI]TULOS?|SECCI(?:[ÓO]N|ONES)|PARTES?)\b)"
+    )
+    # A line that ends mid-sentence: the next line continues it.
+    _MID_SENTENCE_RE = re.compile(r"[a-záéíóúüñ,;]$")
+
+    def _structure_match(self, line: str, kind: str, previous: str = ""):
+        """The structure-heading match for ``line``, or ``None`` if it is prose.
+
+        The structure patterns are case-insensitive and anchored only at the
+        start, so a wrapped line such as «Título V de esta Ley o de los pagos…»
+        used to open a TÍTULO and cut the article it belonged to (LISR art. 76
+        ended at «…de acuerdo con lo previsto por el»). ``previous`` is the
+        line before: a heading with more text after its number («Capítulo II
+        Secciones I o II del mismo, …», LISR art. 149) that follows a line
+        ending mid-sentence is that sentence's continuation.
+        """
+        matched, match = self._try_patterns(line, self.structure_patterns.get(kind, []))
+        if not matched:
+            return None
+        rest = line[match.end() :].strip()
+        if not rest:
+            return match
+        if self._MID_SENTENCE_RE.search(previous.rstrip()):
+            return None
+        first_word = rest.split()[0]
+        # «Capítulo II bis» is a heading even with a lower-case suffix.
+        if self._STRUCTURE_PROSE_RE.match(rest) and not re.fullmatch(
+            r"(?i:bis|ter|qu[áa]ter)\.?", first_word
+        ):
+            return None
+        return match
 
     def _find_articles(self, lines: List[str]) -> List[Dict]:
         """
@@ -169,6 +214,7 @@ class AkomaNtosoGeneratorV2:
         """
         articles = []
         seen_ids: set = set()
+        self._last_warnings = []
         i = 0
 
         while i < len(lines):
@@ -176,6 +222,15 @@ class AkomaNtosoGeneratorV2:
 
             # Stop at TRANSITORIOS boundary — those are parsed separately
             if self._TRANSITORIOS_RE.match(line):
+                break
+            # Stop where the publishing decree's own articles begin (LISR:
+            # «DISPOSICIONES DE VIGENCIA TEMPORAL…», then «ARTÍCULO OCTAVO.»).
+            # They were filed as the text of the law's last article (215).
+            if self._BODY_END_RE.match(line):
+                self._last_warnings.append(
+                    f"Body ends at decree heading {line[:60]!r}; the decree "
+                    "articles after it are not indexed as articles"
+                )
                 break
 
             # Try all article patterns
@@ -185,11 +240,15 @@ class AkomaNtosoGeneratorV2:
                 raw_num = match.group(1)
 
                 # Build article number and ID based on which pattern matched
-                if match.lastindex and match.lastindex >= 2 and match.group(2):
-                    # Bis or lettered article (groups: base_num, suffix)
-                    base = raw_num.rstrip(".o")
-                    suffix = match.group(2).strip().rstrip(".")
-                    art_num = f"{base}-{suffix}"
+                suffixes = [
+                    g.strip().rstrip(".") for g in match.groups()[1:] if g and g.strip()
+                ]
+                if suffixes:
+                    # Bis or lettered article (groups: base_num, suffix[, latin]).
+                    # The printed ordinal is dropped: «1o.-A» → "1-A",
+                    # «1o.-A BIS» → "1-A-BIS", «18-H QUÁTER» → "18-H-QUÁTER".
+                    base = raw_num.rstrip(".oº° ")
+                    art_num = "-".join([base] + suffixes)
                     # Normalise for dedup: "27-A" → "art-27a", "5-Bis 1" →
                     # "art-5bis1", "82-Quáter" → "art-82quater" (ASCII ids).
                     norm = (
@@ -226,10 +285,16 @@ class AkomaNtosoGeneratorV2:
                     # Stop at next article or major structure
                     if self._try_patterns(next_line, self.article_patterns)[0]:
                         break
+                    # A structure heading ends the article; so does a section
+                    # or part heading, whose caption used to be appended to
+                    # the article before it (LISR 113 carried «Sección III De
+                    # los ingresos por la enajenación…»).
                     if any(
-                        self._try_patterns(next_line, self.structure_patterns[k])[0]
-                        for k in ["book", "title", "chapter"]
+                        self._structure_match(next_line, k, content_lines[-1])
+                        for k in ["book", "title", "chapter", "part", "section"]
                     ):
+                        break
+                    if self._BODY_END_RE.match(next_line):
                         break
 
                     if next_line:
@@ -466,6 +531,8 @@ class AkomaNtosoGeneratorV2:
         # Find articles
         articles = self._find_articles(lines)
         result.elements.extend(articles)
+        for warning in self._last_warnings:
+            result.add_warning(warning)
 
         # Find TRANSITORIOS
         transitorios = self._find_transitorios(text)

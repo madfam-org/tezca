@@ -91,6 +91,16 @@ def test_27_text_holds_fraccion_ix(by_id):
             "Se deroga. Segundo enunciado.",
         ),
         ("Artículo 1.- A los efectos de esta Ley", "A los efectos de esta Ley"),
+        # Letter after the ordinal's full stop, a space before the dash, and
+        # a letter plus a Latin suffix (LIVA, CFF, LGSM).
+        ("Artículo 1o.-A.- Están obligados", "Están obligados"),
+        ("Artículo 1o.-A BIS.- Los contribuyentes", "Los contribuyentes"),
+        ("Artículo 1o. -B.- Para los efectos", "Para los efectos"),
+        ("Artículo 17 -B.- Para los efectos", "Para los efectos"),
+        ("Artículo 18-H QUÁTER. Para los efectos", "Para los efectos"),
+        ("Artículo 249 Bis 1.- El procedimiento", "El procedimiento"),
+        # «.-A los» is not a letter suffix: the capital opens the sentence.
+        ("Artículo 19.-A los contribuyentes", "A los contribuyentes"),
     ],
 )
 def test_heading_strip(raw, expected):
