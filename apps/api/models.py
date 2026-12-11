@@ -97,6 +97,28 @@ class Law(models.Model):
     def __str__(self):
         return f"{self.official_id} - {self.short_name or self.name}"
 
+    def version_in_force(self, on=None):
+        """The version whose text is in force on ``on`` (default: today, CDMX).
+
+        The newest version (by DOF publication date) whose ``valid_from`` is on
+        or before ``on``; a version with no ``valid_from`` counts as in force
+        since its publication. A reform published on one date and in force on a
+        later one (LISR: DOF 13-11-2026, in force 01-01-2027) is saved with
+        that later ``valid_from``, so until then the prior text stays the one
+        served. Falls back to the newest version when none is in force yet.
+        """
+        from django.utils import timezone
+
+        on = on or timezone.localdate()
+        in_force = (
+            self.versions.filter(
+                models.Q(valid_from__isnull=True) | models.Q(valid_from__lte=on)
+            )
+            .order_by("-publication_date")
+            .first()
+        )
+        return in_force or self.versions.order_by("-publication_date").first()
+
 
 class LawVersion(models.Model):
     law = models.ForeignKey(Law, on_delete=models.CASCADE, related_name="versions")
