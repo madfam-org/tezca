@@ -71,19 +71,19 @@ describe('ConversionBanner', () => {
     it('renders for anon users', () => {
         mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
         render(<ConversionBanner />);
-        expect(screen.getByText('Prueba cualquier plan gratis por 3 dias')).toBeDefined();
+        expect(screen.getByText('Planes y precios')).toBeDefined();
     });
 
     it('renders for community users', () => {
         mockUseAuth.mockReturnValue(mockAuth({ tier: 'community', isAuthenticated: true }));
         render(<ConversionBanner />);
-        expect(screen.getByText('Prueba cualquier plan gratis por 3 dias')).toBeDefined();
+        expect(screen.getByText('Planes y precios')).toBeDefined();
     });
 
     it('renders for free_member users', () => {
         mockUseAuth.mockReturnValue(mockAuth({ tier: 'free_member', isAuthenticated: true }));
         render(<ConversionBanner />);
-        expect(screen.getByText('Prueba cualquier plan gratis por 3 dias')).toBeDefined();
+        expect(screen.getByText('Planes y precios')).toBeDefined();
     });
 
     it('does NOT render for essentials users', () => {
@@ -109,7 +109,7 @@ describe('ConversionBanner', () => {
         mockUseLang.mockReturnValue(langState('en'));
         mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
         render(<ConversionBanner />);
-        expect(screen.getByText('Try any plan free for 3 days')).toBeDefined();
+        expect(screen.getByText('Plans and pricing')).toBeDefined();
         expect(screen.getByText('View plans')).toBeDefined();
     });
 
@@ -117,7 +117,7 @@ describe('ConversionBanner', () => {
         mockUseLang.mockReturnValue(langState('nah'));
         mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
         render(<ConversionBanner />);
-        expect(screen.getByText('Xicyeyeco tlaxtlahuilli 3 tonalli')).toBeDefined();
+        expect(screen.getByText('Tlaxtlahuilli ihuan patiyotl')).toBeDefined();
     });
 
     it('tracks CTA click event', () => {
