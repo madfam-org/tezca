@@ -275,7 +275,16 @@ jobs:
         # `--ignore-vuln` skips the audit's own toolchain (pip itself) when
         # the runner image hasn't picked up the fixed pip yet. The locked
         # tezca deps are what we actually care about.
-        poetry run pip-audit --ignore-vuln CVE-2026-3219
+        #
+        # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, published 2026-12-22) is in
+        # Pillow's ImageMath integer division. Pillow 13.0.0 is the latest
+        # release and the advisory lists no fixed version, so there is
+        # nothing to bump to yet. Neither this repository nor any library it
+        # locks calls ImageMath. The weekly sweep
+        # (security-audit-weekly.yml) does NOT ignore it, so its open issue
+        # stays as the reminder: remove this entry when a Pillow release
+        # newer than 13.0.0 is locked.
+        poetry run pip-audit --ignore-vuln CVE-2026-3219 --ignore-vuln CVE-2026-137940
 
     - name: Upload backend coverage
       uses: actions/upload-artifact@v7
