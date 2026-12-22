@@ -134,6 +134,12 @@ def _on_subscription_cancelled(data):
     if not user_id:
         return
 
+    # The stream carries every product's cancellations.
+    plan = data.get("plan", "")
+    if plan not in PLAN_TO_TIER:
+        logger.debug("Billing stream: cancelled plan=%s is not a Tezca plan", plan)
+        return
+
     updated = APIKey.objects.filter(janua_user_id=user_id, is_active=True).update(
         tier="free_member"
     )
