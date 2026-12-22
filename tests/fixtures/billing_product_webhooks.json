@@ -1,0 +1,112 @@
+{
+  "note": "Requests recorded from the sender's own code with synthetic data. Do not edit by hand.",
+  "secret": "synthetic-shared-secret-not-real",
+  "identities": {
+    "org_a": "0b7c1f9e-0000-4000-8000-00000000a001",
+    "org_b": "0b7c1f9e-0000-4000-8000-00000000a002",
+    "dhanam_user": "0b7c1f9e-0000-4000-8000-00000000d001",
+    "buyer_janua_sub": "0b7c1f9e-0000-4000-8000-00000000b001",
+    "buyer_email": "buyer@example.test"
+  },
+  "requests": {
+    "created": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "1f8b9f5eda689c5c748ed6390bab3463fdefbad55c2ba39885eddd29222ba8a1"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-00000000000b\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    },
+    "created.same_purchase": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "d2258a043acafb2477dbb6d626420dc11ab320c3c7178b9b99e31d7c50428e6e"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-00000000000c\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:01.000Z\"}"
+    },
+    "created.variant_1": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "2ce756a06440eea26796baa64e9bbab5ca1c7e8d2176881133f7d9cb6d83bdfa"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-00000000000d\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:01:00.000Z\"}"
+    },
+    "created.variant_2": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "7a817f97f78fc55c3fd623847773c4d2990398d32f6427246626a59c800c4c38"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-00000000000e\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:01:01.000Z\"}"
+    },
+    "cancelled": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "21adf288dd14bbcb2bc75e1811f42af7164bdb9f46c032471b9a3b4ac231c8a0"
+      },
+      "body": "{\"type\":\"subscription.cancelled\",\"id\":\"e0000000-0000-4000-8000-00000000000f\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"cancelled\"},\"timestamp\":\"2026-12-21T13:00:00.000Z\"}"
+    },
+    "repurchased": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "f2c79d832eabbb22b74b055cf167ff764fc0bc0a0b986048e883b73f1e44a0e9"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000010\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_02\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T14:00:00.000Z\"}"
+    },
+    "restored": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "758ff970e56e4e25def2c177b753c86a21c92fb48b304d1ccb5c7e9d96603d06"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000011\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T15:00:00.000Z\"}"
+    },
+    "created.other_org": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "0919ecc084d3f7b3138a83b74a24ac29bfc92d841045694dd7f98659bd321b53"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000012\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_b1\",\"plan_id\":\"tezca_institutional\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a002\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:05.000Z\"}"
+    },
+    "created.answered_503": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "f124cae8b0d83f4ca6cae97fa0c7f658c82dfb2faba12b38204a7191bfeb6e23"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000013\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    },
+    "created.answered_503.replay": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "688cf69783fcc1d1f49964ee3d0da75cdebce7adc2c8383c54185dd1b659d76b",
+        "X-Dhanam-Envelope-Id": "e0000000-0000-4000-8000-000000000013",
+        "X-Dhanam-Event-Type": "subscription.created",
+        "X-Dhanam-Replay": "true",
+        "X-Dhanam-Replay-Attempt": "2"
+      },
+      "body": "{\"id\":\"e0000000-0000-4000-8000-000000000013\",\"data\":{\"status\":\"created\",\"plan_id\":\"tezca_academic\",\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"subscription_id\":\"sub_synthetic_tezca_01\"},\"type\":\"subscription.created\",\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    },
+    "created.timed_out": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "869bf53a7946fb18d23a3b242d461e4b68770d7d4ee8ca9ae45ba615348a3228"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000014\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_tezca_01\",\"plan_id\":\"tezca_academic\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    },
+    "created.timed_out.replay": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "483c3ea56686174402b8997ef00fd173f6379f0baaa9861ffc40e261f7742bd1",
+        "X-Dhanam-Envelope-Id": "e0000000-0000-4000-8000-000000000014",
+        "X-Dhanam-Event-Type": "subscription.created",
+        "X-Dhanam-Replay": "true",
+        "X-Dhanam-Replay-Attempt": "2"
+      },
+      "body": "{\"id\":\"e0000000-0000-4000-8000-000000000014\",\"data\":{\"status\":\"created\",\"plan_id\":\"tezca_academic\",\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"subscription_id\":\"sub_synthetic_tezca_01\"},\"type\":\"subscription.created\",\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    },
+    "wrong_product": {
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Dhanam-Signature": "38dd38286e2a00c87f28b674730519ad139dfb7de8d6b9b8f3e6d92c2a7ccdeb"
+      },
+      "body": "{\"type\":\"subscription.created\",\"id\":\"e0000000-0000-4000-8000-000000000001\",\"data\":{\"customer_id\":\"0b7c1f9e-0000-4000-8000-00000000d001\",\"subscription_id\":\"sub_synthetic_avala_01\",\"plan_id\":\"avala_institution\",\"organization_id\":\"0b7c1f9e-0000-4000-8000-00000000a001\",\"status\":\"created\"},\"timestamp\":\"2026-12-21T12:00:00.000Z\"}"
+    }
+  }
+}

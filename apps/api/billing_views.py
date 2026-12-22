@@ -55,25 +55,69 @@ DOWNGRADE_EVENTS = {"subscription.cancelled", "subscription.downgraded"}
 # Events related to trials
 TRIAL_EVENTS = {"trial.cc_provided"}
 
+# Log marker and response code for a Dhanam product event that names no Tezca user
+SUBJECT_NOT_PROVEN = "BILLING_EVENT_SUBJECT_NOT_PROVEN"
+
 
 def _verify_signature(payload_body: bytes, signature_header: str, secret: str) -> bool:
     """Verify HMAC-SHA256 signature from Dhanam.
 
-    Expected format: "sha256=<64 lowercase hex chars>". Anything else is
-    rejected before HMAC computation so we don't waste cycles on garbage
-    input or risk subtle compare_digest behaviour with off-spec strings.
+    Expected format: 64 lowercase hex chars, which is what Dhanam sends, or
+    the same with a "sha256=" prefix. Anything else is rejected before HMAC
+    computation so we don't waste cycles on garbage input or risk subtle
+    compare_digest behaviour with off-spec strings.
     """
     if not signature_header or not secret:
         return False
-    if not signature_header.startswith(_SIGNATURE_PREFIX):
-        return False
-    expected = signature_header[len(_SIGNATURE_PREFIX) :]
+    expected = signature_header.removeprefix(_SIGNATURE_PREFIX)
     if len(expected) != _SHA256_HEX_LENGTH or not _SHA256_HEX_RE.match(expected):
         return False
     computed = hmac.new(
         secret.encode("utf-8"), payload_body, hashlib.sha256
     ).hexdigest()
     return hmac.compare_digest(computed, expected)
+
+
+def _unknown_plan(plan) -> Response:
+    return Response(
+        {"error": f"Unknown plan: {plan}", "valid_plans": list(PLAN_TO_TIER)},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
+def _handle_product_event(envelope: dict) -> Response:
+    """
+    Answer Dhanam's product webhook without changing any key.
+
+    The envelope is {type, id, timestamp, data: {plan_id, organization_id,
+    customer_id, subscription_id, status}}. `organization_id` is a Janua
+    organization and `customer_id` a customer in Dhanam's own records. A key
+    belongs to a Janua user (`APIKey.janua_user_id`), and the envelope names
+    none, so which keys the purchase covers cannot be known from it.
+
+    A Tezca plan is refused with 422, never 2xx, so the sender keeps the event
+    as undelivered instead of counting a purchase that changed nothing as done.
+    """
+    event = envelope["type"]
+    plan = envelope["data"].get("plan_id")
+    if plan not in PLAN_TO_TIER or not str(event).startswith("subscription."):
+        logger.info("Billing webhook ignored event: %s plan=%s", event, plan)
+        return Response({"status": "ignored", "event": event})
+
+    logger.error(
+        "%s: %s event=%s plan=%s names no Janua user; no key was changed",
+        SUBJECT_NOT_PROVEN,
+        event,
+        envelope.get("id"),
+        plan,
+    )
+    return Response(
+        {
+            "error": "The event names no Janua user, so no key was changed",
+            "code": SUBJECT_NOT_PROVEN,
+        },
+        status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+    )
 
 
 @api_view(["POST"])
@@ -89,6 +133,9 @@ def billing_webhook(request):
             "plan": "tezca_pro",
             "user_id": "janua_user_id_here"
         }
+
+    Dhanam's product webhook envelope is recognized too, and refused: see
+    `_handle_product_event`.
     """
     secret = getattr(settings, "DHANAM_WEBHOOK_SECRET", "")
     if not secret:
@@ -113,6 +160,9 @@ def billing_webhook(request):
             {"error": "Invalid JSON payload"}, status=status.HTTP_400_BAD_REQUEST
         )
 
+    if "type" in data and isinstance(data.get("data"), dict):
+        return _handle_product_event(data)
+
     event = data.get("event", "")
     plan = data.get("plan", "")
     user_id = data.get("user_id", "")
@@ -126,10 +176,7 @@ def billing_webhook(request):
     if event in UPGRADE_EVENTS:
         new_tier = PLAN_TO_TIER.get(plan)
         if not new_tier:
-            return Response(
-                {"error": f"Unknown plan: {plan}", "valid_plans": list(PLAN_TO_TIER)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return _unknown_plan(plan)
         updated = APIKey.objects.filter(janua_user_id=user_id, is_active=True).update(
             tier=new_tier
         )
@@ -154,6 +201,9 @@ def billing_webhook(request):
         return Response({"status": "ok", "tier": new_tier, "keys_updated": updated})
 
     elif event in DOWNGRADE_EVENTS:
+        # The end of another product's plan never touches a Tezca key.
+        if plan not in PLAN_TO_TIER:
+            return _unknown_plan(plan)
         updated = APIKey.objects.filter(janua_user_id=user_id, is_active=True).update(
             tier="free_member"
         )
