@@ -10,14 +10,7 @@ import pytest
 from django.test import override_settings
 from rest_framework.test import APIRequestFactory
 
-from apps.api.billing_views import (
-    DOWNGRADE_EVENTS,
-    PLAN_TO_TIER,
-    TRIAL_EVENTS,
-    UPGRADE_EVENTS,
-    _verify_signature,
-    billing_webhook,
-)
+from apps.api.billing_views import BODY_RETIRED, _verify_signature, billing_webhook
 
 TEST_SECRET = "test-webhook-secret-for-tests"
 
@@ -69,37 +62,6 @@ class TestBillingWebhook:
         return request
 
     @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_activated_upgrades_tier(self, mock_qs):
-        mock_qs.filter.return_value.update.return_value = 2
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_academic",
-            "user_id": "usr_123",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "academic"
-        assert response.data["keys_updated"] == 2
-        # Called twice: once for tier update, once for clearing trial fields
-        assert mock_qs.filter.call_count == 2
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_upgraded_event_works(self, mock_qs):
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.upgraded",
-            "plan": "tezca_community",
-            "user_id": "usr_456",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "community"
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
     def test_invalid_signature_returns_403(self):
         data = {
             "event": "subscription.activated",
@@ -109,32 +71,6 @@ class TestBillingWebhook:
         request = self._post(data, sig="sha256=invalid")
         response = billing_webhook(request)
         assert response.status_code == 403
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    def test_unknown_plan_returns_400(self):
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_unknown",
-            "user_id": "usr_789",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 400
-        assert "Unknown plan" in response.data["error"]
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_cancelled_downgrades_to_free_member(self, mock_qs):
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.cancelled",
-            "plan": "tezca_academic",
-            "user_id": "usr_123",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "free_member"
 
     @override_settings(DHANAM_WEBHOOK_SECRET="")
     def test_missing_secret_rejects_all(self):
@@ -156,19 +92,23 @@ class TestBillingWebhook:
         assert response.status_code == 400
 
     @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_essentials_plan_mapping(self, mock_qs):
-        """tezca_essentials plan maps to essentials tier."""
-        mock_qs.filter.return_value.update.return_value = 1
+    @pytest.mark.parametrize(
+        "event", ["activated", "upgraded", "cancelled", "downgraded"]
+    )
+    def test_a_subscription_in_the_older_body_is_refused(self, event):
         data = {
-            "event": "subscription.activated",
-            "plan": "tezca_essentials",
-            "user_id": "usr_ess",
+            "event": f"subscription.{event}",
+            "plan": "tezca_academic",
+            "user_id": "usr_123",
         }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "essentials"
+        response = billing_webhook(self._post(data))
+        assert response.status_code == 422
+        assert response.data["code"] == BODY_RETIRED
+
+    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
+    @pytest.mark.parametrize("body", [[], "text", 7, None])
+    def test_a_body_that_is_not_an_object_returns_400(self, body):
+        assert billing_webhook(self._post(body)).status_code == 400
 
     @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
     def test_unknown_event_ignored(self):
@@ -182,101 +122,9 @@ class TestBillingWebhook:
         assert response.status_code == 200
         assert response.data["status"] == "ignored"
 
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_institutional_plan_mapping(self, mock_qs):
-        """tezca_institutional plan maps to institutional tier."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_institutional",
-            "user_id": "usr_inst",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "institutional"
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_legacy_pro_plan_maps_to_academic(self, mock_qs):
-        """Legacy tezca_pro plan maps to academic tier."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_pro",
-            "user_id": "usr_legacy",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "academic"
-
     # ------------------------------------------------------------------
     # Promo plan mapping tests
     # ------------------------------------------------------------------
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_essentials_promo_maps_to_essentials(self, mock_qs):
-        """Promotional essentials plan maps to essentials tier."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_essentials_promo",
-            "user_id": "usr_promo_ess",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "essentials"
-        assert response.data["keys_updated"] == 1
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_academic_promo_maps_to_academic(self, mock_qs):
-        """Promotional academic plan maps to academic tier."""
-        mock_qs.filter.return_value.update.return_value = 3
-        data = {
-            "event": "subscription.upgraded",
-            "plan": "tezca_academic_promo",
-            "user_id": "usr_promo_acad",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "academic"
-        assert response.data["keys_updated"] == 3
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_institutional_promo_maps_to_institutional(self, mock_qs):
-        """Promotional institutional plan maps to institutional tier."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_institutional_promo",
-            "user_id": "usr_promo_inst",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "institutional"
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_madfam_plan_mapping(self, mock_qs):
-        """tezca_madfam plan maps to madfam tier."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_madfam",
-            "user_id": "usr_madfam",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-        assert response.status_code == 200
-        assert response.data["tier"] == "madfam"
 
     # ------------------------------------------------------------------
     # Trial CC extension tests
@@ -359,114 +207,9 @@ class TestBillingWebhook:
     # Edge case tests
     # ------------------------------------------------------------------
 
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_upgrade_clears_trial_fields(self, mock_qs):
-        """Upgrade event clears trial_tier, trial_ends_at, and trial_cc_provided."""
-        mock_qs.filter.return_value.update.return_value = 1
-
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_academic",
-            "user_id": "usr_trial_upgrade",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-
-        assert response.status_code == 200
-        assert response.data["tier"] == "academic"
-        # First filter().update() sets tier, second clears trial fields
-        assert mock_qs.filter.call_count == 2
-        second_update_call = mock_qs.filter.return_value.update.call_args_list[1]
-        assert second_update_call == (
-            (),
-            {
-                "trial_tier": None,
-                "trial_ends_at": None,
-                "trial_cc_provided": False,
-            },
-        )
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_downgrade_behavior(self, mock_qs):
-        """subscription.downgraded event sets tier to free_member."""
-        mock_qs.filter.return_value.update.return_value = 2
-        data = {
-            "event": "subscription.downgraded",
-            "plan": "tezca_institutional",
-            "user_id": "usr_downgrade",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-
-        assert response.status_code == 200
-        assert response.data["tier"] == "free_member"
-        assert response.data["keys_updated"] == 2
-        mock_qs.filter.assert_called_once_with(
-            janua_user_id="usr_downgrade", is_active=True
-        )
-        mock_qs.filter.return_value.update.assert_called_once_with(tier="free_member")
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_no_matching_api_keys_returns_ok(self, mock_qs):
-        """Upgrade with no matching API keys still returns 200 with keys_updated=0."""
-        mock_qs.filter.return_value.update.return_value = 0
-
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_essentials",
-            "user_id": "usr_no_keys",
-        }
-        request = self._post(data)
-        response = billing_webhook(request)
-
-        assert response.status_code == 200
-        assert response.data["keys_updated"] == 0
-        assert response.data["tier"] == "essentials"
-
     # ------------------------------------------------------------------
     # PostHog tracking tests
     # ------------------------------------------------------------------
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.track")
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_upgrade_tracks_posthog_event(self, mock_qs, mock_track):
-        """Successful upgrade fires tier.upgraded PostHog event."""
-        mock_qs.filter.return_value.update.return_value = 2
-        data = {
-            "event": "subscription.activated",
-            "plan": "tezca_academic",
-            "user_id": "usr_ph_up",
-        }
-        request = self._post(data)
-        billing_webhook(request)
-        mock_track.assert_called_once_with(
-            "usr_ph_up",
-            "tier.upgraded",
-            {"plan": "tezca_academic", "new_tier": "academic", "keys_updated": 2},
-        )
-
-    @override_settings(DHANAM_WEBHOOK_SECRET=TEST_SECRET)
-    @patch("apps.api.billing_views.track")
-    @patch("apps.api.billing_views.APIKey.objects")
-    def test_downgrade_tracks_posthog_event(self, mock_qs, mock_track):
-        """Successful downgrade fires tier.downgraded PostHog event."""
-        mock_qs.filter.return_value.update.return_value = 1
-        data = {
-            "event": "subscription.cancelled",
-            "plan": "tezca_academic",
-            "user_id": "usr_ph_down",
-        }
-        request = self._post(data)
-        billing_webhook(request)
-        mock_track.assert_called_once_with(
-            "usr_ph_down",
-            "tier.downgraded",
-            {"previous_tier": "tezca_academic", "keys_updated": 1},
-        )
 
     @override_settings(
         DHANAM_WEBHOOK_SECRET=TEST_SECRET, TRIAL_DURATION_WITH_CC_DAYS=21
