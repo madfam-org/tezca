@@ -90,6 +90,8 @@ def create_api_key(request):
         organization=data.get("organization", ""),
         janua_user_id=data.get("janua_user_id", ""),
         tier=tier,
+        own_tier=tier,
+        own_tier_by_operator=True,
         scopes=scopes,
         allowed_domains=allowed_domains,
         rate_limit_per_hour=data.get("rate_limit_per_hour"),
@@ -191,10 +193,17 @@ def update_api_key(request, prefix):
             )
         setattr(api_key, field, data[field])
 
+    saved = list(changed)
+    if "tier" in changed:
+        # The operator's decision is what the key returns to when a plan ends.
+        api_key.own_tier = api_key.tier
+        api_key.own_tier_by_operator = True
+        saved += ["own_tier", "own_tier_by_operator"]
+
     # Only what was asked for: a full save would write back the tier read above
     # over one a subscription changed in the meantime.
     if changed:
-        api_key.save(update_fields=changed)
+        api_key.save(update_fields=saved)
     logger.info("API key updated: %s (prefix=%s)", api_key.name, prefix)
     posthog_analytics.track(
         posthog_analytics.get_distinct_id(request),

@@ -9,8 +9,8 @@ from . import posthog_analytics
 from .apikeys import generate_api_key
 from .models import APIKey
 from .preference_views import _get_user_id
-from .subscriptions import person_of, tier_for_new_key
-from .tier_permissions import check_feature, get_effective_tier
+from .subscriptions import person_of, tiers_for_new_key
+from .tier_permissions import check_feature
 
 MAX_ACTIVE_KEYS_PER_USER = 5
 
@@ -52,23 +52,13 @@ def user_apikey_list_create(request):
         return _create_key(request, user_id)
 
 
-def _offered_tier(request):
-    """
-    The tier the caller already has. For a key made with another key it is that
-    key's own tier, not the one it is trying out: a trial ends, a key does not.
-    """
-    prefix = getattr(request.user, "api_key_prefix", "")
-    if not prefix:
-        return getattr(request.user, "tier", "free_member")
-    return get_effective_tier(APIKey.objects.get(prefix=prefix).tier)
-
-
 def _create_key(request, user_id):
-    user_tier = tier_for_new_key(
+    tiers = tiers_for_new_key(
         person_of(user_id),
-        lambda: _offered_tier(request),
-        from_key=bool(getattr(request.user, "api_key_prefix", "")),
+        getattr(request.user, "tier", "free_member"),
+        getattr(request.user, "api_key_prefix", ""),
     )
+    user_tier = tiers["tier"]
 
     if user_tier == "anon":
         return Response(
@@ -113,8 +103,8 @@ def _create_key(request, user_id):
         name=name[:200],
         owner_email=getattr(request.user, "email", ""),
         janua_user_id=user_id,
-        tier=user_tier,
         scopes=scopes,
+        **tiers,
     )
 
     posthog_analytics.track(

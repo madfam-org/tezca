@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import pytest
 from django.apps import apps as django_apps
+from django.core.management import call_command
 from django.db import connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
 from django.urls import reverse
@@ -612,6 +613,144 @@ class TestOperators:
         assert tiers() == {"renamed": "free_member"}
 
 
+class TestTheTierOfTheKeyItself:
+    """A plan raises a key for a while. Then it returns to the tier it had."""
+
+    @staticmethod
+    def _by_operator(name, tier):
+        user = user_of("operator", "madfam")
+        user.claims["is_admin"] = True
+        with patch(
+            "apps.api.middleware.janua_auth.JanuaJWTAuthentication.authenticate",
+            return_value=(user, "token"),
+        ):
+            response = APIClient().post(
+                "/api/v1/admin/apikeys/",
+                {
+                    "name": name,
+                    "owner_email": "someone@example.test",
+                    "janua_user_id": BUYER,
+                    "tier": tier,
+                },
+                format="json",
+            )
+        assert response.status_code == 201
+        return response.json()["key"]
+
+    @pytest.mark.parametrize(
+        "own, plan, during",
+        [
+            ("community", "essentials", "essentials"),
+            ("essentials", "academic", "academic"),
+            ("free_member", "academic", "academic"),
+        ],
+    )
+    def test_a_key_returns_to_the_lower_tier_it_had(self, own, plan, during):
+        make_key("buyer", tier=own)
+        send(event("created", at=1, plan=f"tezca_{plan}"))
+        assert tiers() == {"buyer": during}
+        send(event("cancelled", at=2, plan=f"tezca_{plan}"))
+        assert tiers() == {"buyer": own}
+
+    @pytest.mark.parametrize("own", ["community", "essentials", "academic", "madfam"])
+    def test_a_tier_an_operator_set_is_always_returned_to(self, own):
+        self._by_operator("by_hand", own)
+        send(event("created", at=1, plan="tezca_academic"))
+        assert tiers() == {"by_hand": "madfam" if own == "madfam" else "academic"}
+        send(event("updated", at=2, plan="tezca_essentials"))
+        send(event("cancelled", at=3))
+        assert tiers() == {"by_hand": own}
+
+    def test_a_plan_below_the_operators_tier_does_not_lower_it(self):
+        self._by_operator("by_hand", "academic")
+        send(event("created", at=1, plan="tezca_institutional"))
+        send(event("updated", at=2, plan="tezca_essentials"))
+        assert tiers() == {"by_hand": "academic"}
+
+    def test_an_operators_later_decision_is_the_one_returned_to(self):
+        make_key("buyer")
+        send(event("created", at=1, plan="tezca_academic"))
+        TestOperators()._patch(APIKey.objects.get(), {"tier": "essentials"})
+        assert tiers() == {"buyer": "essentials"}
+        send(event("updated", at=2, plan="tezca_institutional"))
+        send(event("cancelled", at=3))
+        assert tiers() == {"buyer": "essentials"}
+
+    def test_the_command_marks_its_tier_as_the_operators(self):
+        call_command(
+            "provision_api_key", name="cli", email="s@example.test", tier="essentials"
+        )
+        APIKey.objects.update(janua_user_id=BUYER)
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        assert tiers() == {"cli": "essentials"}
+
+    def test_a_tier_the_plan_itself_gave_is_not_returned_to(self):
+        """The token named the plan before Tezca heard of the purchase."""
+        assert create_key(BUYER, "essentials") == "essentials"
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        assert tiers() == {"new": "free_member"}
+
+    @pytest.mark.parametrize("last", ["sub_1", "sub_2"])
+    def test_a_tier_another_plan_gave_is_not_returned_to(self, last):
+        """The better plan is heard of first, then the one behind the token."""
+        assert create_key(BUYER, "essentials") == "essentials"
+        send(event("created", at=5, ref="sub_2", plan="tezca_academic"))
+        send(event("created", at=1, ref="sub_1"))
+        first = {"sub_1": "sub_2", "sub_2": "sub_1"}[last]
+        send(event("cancelled", at=6, ref=first))
+        send(event("cancelled", at=7, ref=last))
+        assert tiers() == {"new": "free_member"}
+
+    def test_late_news_of_another_plan_corrects_the_tier_returned_to(self):
+        assert create_key(BUYER, "essentials") == "essentials"
+        send(event("created", at=5, ref="sub_2", plan="tezca_academic"))
+        send(event("cancelled", at=6, ref="sub_2"))
+        send(event("cancelled", at=4, ref="sub_1"))
+        send(event("created", at=1, ref="sub_1"))
+        assert tiers() == {"new": "free_member"}
+
+    def test_a_key_made_during_a_plan_never_keeps_it(self):
+        send(event("created", at=1))
+        assert create_key(BUYER, "essentials") == "essentials"
+        send(event("updated", at=2, plan="tezca_academic"))
+        send(event("cancelled", at=3))
+        assert tiers() == {"new": "free_member"}
+
+    def test_a_row_from_before_this_rule_does_not_keep_an_open_plan(self):
+        make_key("buyer")
+        send(event("created", at=1))
+        APIKey.objects.update(own_tier="")
+        send(event("updated", at=2, plan="tezca_academic"))
+        send(event("cancelled", at=3))
+        assert tiers() == {"buyer": "free_member"}
+
+    def test_a_key_made_with_a_key_returns_with_it(self):
+        community = make_key("community", tier="community")
+        by_hand = self._by_operator("by_hand", "essentials")
+        send(event("created", at=1, plan="tezca_academic"))
+        for name, full in (("c1", community), ("h1", by_hand)):
+            child = TestNewKeys()._with_key(full)
+            assert child["tier"] == "academic"
+            APIKey.objects.filter(prefix=child["prefix"]).update(name=name)
+        send(event("cancelled", at=2))
+        assert tiers() == {
+            "community": "community",
+            "c1": "community",
+            "by_hand": "essentials",
+            "h1": "essentials",
+        }
+        assert TestNewKeys()._with_key(community)["tier"] == "community"
+
+    def test_a_second_purchase_returns_to_the_same_tier(self):
+        make_key("buyer", tier="community")
+        for i in (1, 2):
+            send(event("created", at=i * 2, ref=f"s{i}"))
+            send(event("cancelled", at=i * 2 + 1, ref=f"s{i}"))
+        assert tiers() == {"buyer": "community"}
+
+
 # ── Going back ──────────────────────────────────────────────────────────
 
 
@@ -627,6 +766,7 @@ def test_the_exit_is_on_the_key_itself(two_people):
     [
         ("0040_key_subscriptions", "keep_recorded_exits"),
         ("0041_keysubscription_highest_tier", "keep_recorded_tiers"),
+        ("0042_apikey_own_tier", "keep_own_tiers"),
     ],
 )
 def test_the_record_cannot_be_dropped_by_a_reverse_migration(two_people, name, guard):
@@ -635,6 +775,7 @@ def test_the_record_cannot_be_dropped_by_a_reverse_migration(two_people, name, g
     keep = getattr(import_module(f"apps.api.migrations.{name}"), guard)
     keep(django_apps, None)  # empty: allowed
 
+    send(event("created", at=1))
     send(event("cancelled", at=2))
     with pytest.raises(IrreversibleError):
         keep(django_apps, None)

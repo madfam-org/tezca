@@ -11,7 +11,6 @@ that person's `KeyHolder` row, so two of them never interleave.
 
 import logging
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -20,7 +19,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from .models import APIKey, KeyHolder, KeySubscription
-from .tier_permissions import TIER_FREE_MEMBER, TIER_RANK
+from .tier_permissions import TIER_FREE_MEMBER, TIER_RANK, get_effective_tier
 
 logger = logging.getLogger(__name__)
 
@@ -161,38 +160,68 @@ def _lock(person: str) -> KeyHolder:
     return KeyHolder.objects.select_for_update().get(janua_user_id=person)
 
 
-def _paid_tier(subscriptions) -> str:
-    """The best tier among the subscriptions still open.
+def _order(tier: str) -> tuple[int, bool]:
+    """`community` and `free_member` share a rank: the default comes last."""
+    return _rank(tier), tier != TIER_FREE_MEMBER
 
-    `community` and `free_member` share a rank: the plan wins over the default.
-    """
+
+def _paid_tier(subscriptions) -> str:
+    """The best tier among the subscriptions still open."""
     tiers = [s.tier for s in subscriptions if s.ended_at is None]
-    return max(
-        tiers,
-        key=lambda tier: (_rank(tier), tier != TIER_FREE_MEMBER),
-        default=TIER_FREE_MEMBER,
-    )
+    return max(tiers, key=_order, default=TIER_FREE_MEMBER)
+
+
+def _own_tier(key: APIKey, named: str, first_raise: bool) -> str:
+    """
+    The tier a key has without a plan.
+
+    What an operator set stands. Any other tier may have come from a token that
+    already named a plan, so it is the key's own only if it was there before the
+    first plan raised it (`first_raise`: none was open) and no plan of the person
+    is heard to give it (`named`, the tier of the event at hand).
+    """
+    if key.own_tier_by_operator:
+        return key.own_tier
+    own = key.own_tier or (key.tier if first_raise else TIER_FREE_MEMBER)
+    return own if own != named else TIER_FREE_MEMBER
 
 
 def _set_keys(
-    person: str, tier: str, ceiling: int, *, above: int = -1, clear_trial: bool = False
+    person: str,
+    paid: str,
+    *,
+    named: str,
+    ceiling: int,
+    above: int = -1,
+    first_raise: bool = False,
+    clear_trial: bool = False,
 ) -> int:
     """
-    Bring the person's keys to `tier`: those ranked over `above`, up to `ceiling`.
+    Bring the person's keys to the better of `paid` and the tier of their own.
 
-    A key above `ceiling` got its tier from somewhere else (an operator, an
-    organization), so a subscription neither raises nor lowers it. Inactive
-    keys are included: one that is switched on again must not bring back a
-    tier that ended.
+    A key whose own tier is not known yet is left alone when it ranks over
+    `ceiling`, because it got there from somewhere else, or not over `above`.
+    Inactive keys are included: one that is switched on again must not bring
+    back a tier that ended.
 
     Scopes stay as they were when the key was made.
     """
-    reachable = [name for name, rank in TIER_RANK.items() if above < rank <= ceiling]
-    fields = {"tier": tier}
-    if clear_trial:
-        fields.update(trial_tier=None, trial_ends_at=None, trial_cc_provided=False)
-    keys = APIKey.objects.filter(pk__in=_keys_of(person), tier__in=reachable)
-    return keys.update(**fields)
+    updated = 0
+    keys = APIKey.objects.filter(pk__in=_keys_of(person)).order_by("pk")
+    for key in keys.select_for_update():
+        if not key.own_tier and not above < _rank(key.tier) <= ceiling:
+            continue
+        was = key.tier
+        key.own_tier = _own_tier(key, named, first_raise)
+        key.tier = max(key.own_tier, paid, key=_order)
+        fields = ["own_tier", "tier"]
+        if clear_trial and key.tier == paid:
+            key.trial_tier = key.trial_ends_at = None
+            key.trial_cc_provided = False
+            fields += ["trial_tier", "trial_ends_at", "trial_cc_provided"]
+        key.save(update_fields=fields)
+        updated += key.tier != was
+    return updated
 
 
 def _hear_late(subscription: KeySubscription, tier: str) -> None:
@@ -203,12 +232,12 @@ def _hear_late(subscription: KeySubscription, tier: str) -> None:
     so keys still at that tier come down to what the person has now. The result
     is the one the same events give when they arrive in order.
     """
-    if _rank(tier) <= _rank(subscription.highest_tier):
-        return
-    subscription.highest_tier = tier
+    subscription.highest_tier = max(subscription.highest_tier, tier, key=_rank)
     subscription.save(update_fields=["highest_tier"])
     now = _paid_tier(subscription.holder.subscriptions.all())
-    updated = _set_keys(subscription.holder_id, now, _rank(tier), above=_rank(now))
+    updated = _set_keys(
+        subscription.holder_id, now, named=tier, ceiling=_rank(tier), above=_rank(now)
+    )
     logger.info(
         "Late subscription news: reference=%s tier=%s keys_updated=%d",
         subscription.reference,
@@ -263,7 +292,8 @@ def apply_subscription_event(envelope: dict) -> Outcome:
     tier = recorded.tier if ends_recorded else plan_tier(data.get("plan_id"))
 
     holder = _lock(person)
-    before = _paid_tier(holder.subscriptions.all())
+    earlier = list(holder.subscriptions.all())
+    before = _paid_tier(earlier)
     is_new = False
     if event == UPDATED:
         subscription = KeySubscription.objects.filter(reference=reference).first()
@@ -319,7 +349,14 @@ def apply_subscription_event(envelope: dict) -> Outcome:
     updated = 0
     if not (event == CANCELLED and is_new):  # it never raised a key
         ceiling = max(_rank(t) for t in (before, after, subscription.highest_tier))
-        updated = _set_keys(person, after, ceiling, clear_trial=event != CANCELLED)
+        updated = _set_keys(
+            person,
+            after,
+            named=tier,
+            ceiling=ceiling,
+            first_raise=not any(s.ended_at is None for s in earlier),
+            clear_trial=event != CANCELLED,
+        )
     logger.info(
         "Subscription event applied: %s event=%s reference=%s tier=%s keys_updated=%d",
         event,
@@ -334,26 +371,30 @@ def apply_subscription_event(envelope: dict) -> Outcome:
 # ── New keys ────────────────────────────────────────────────────────────
 
 
-def tier_for_new_key(
-    person: str, read_offer: Callable[[], str], *, from_key: bool
-) -> str:
+def tiers_for_new_key(person: str, token_tier: str, parent_prefix: str) -> dict:
     """
-    The tier a new key starts with. Call it inside the transaction that
+    The tier fields a new key starts with. Call it inside the transaction that
     creates the key: the person stays locked until that commits.
 
-    `read_offer` returns what the caller's token or key says, and is called
-    once the person is locked. Once a subscription is recorded for the person,
-    open or ended, the record decides and a token does not: it was issued
-    earlier, and it does not say whether its tier came from this plan.
+    Once a subscription is recorded for the person, open or ended, the record
+    decides and a token does not: it was issued earlier, and it does not say
+    whether its tier came from this plan.
 
-    A key (`from_key`) is different, because its tier is Tezca's own record. One
-    above the plan was set by an operator, and passes its tier on.
+    A key made with another key (`parent_prefix`) is different, because the tier
+    of that key is Tezca's own record. It follows that key, without its trial,
+    and returns to the same tier.
     """
-    if not person:
-        return read_offer()
-    subscriptions = list(_lock(person).subscriptions.all())
-    offered = read_offer()
-    if not subscriptions:
-        return offered
+    subscriptions = list(_lock(person).subscriptions.all()) if person else []
     paid = _paid_tier(subscriptions)
-    return offered if from_key and _rank(offered) > _rank(paid) else paid
+    if not parent_prefix:
+        if subscriptions:
+            return {"tier": paid, "own_tier": TIER_FREE_MEMBER}
+        return {"tier": token_tier}
+
+    parent = APIKey.objects.get(prefix=parent_prefix)
+    tier = get_effective_tier(parent.tier)
+    return {
+        "tier": max(tier, paid, key=_order) if subscriptions else tier,
+        "own_tier": parent.own_tier,
+        "own_tier_by_operator": parent.own_tier_by_operator,
+    }
