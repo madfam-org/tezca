@@ -13,7 +13,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -60,6 +60,10 @@ REFERENCE_UNKNOWN = "BILLING_EVENT_REFERENCE_UNKNOWN"
 PLAN_UNKNOWN = "BILLING_EVENT_PLAN_UNKNOWN"
 NOT_PAID = "BILLING_EVENT_NOT_PAID"
 TYPE_UNSUPPORTED = "BILLING_EVENT_TYPE_UNSUPPORTED"
+REFERENCE_ENDED = "BILLING_EVENT_REFERENCE_ENDED"
+
+# How far ahead of this clock an event may be dated.
+CLOCK_TOLERANCE = timedelta(minutes=5)
 
 # A key made with another key is owned by "apikey:<prefix of that key>".
 KEY_OWNER_PREFIX = "apikey:"
@@ -92,9 +96,20 @@ def is_tezca_plan(plan) -> bool:
     return isinstance(plan, str) and plan.startswith(PLAN_PREFIX)
 
 
-def plan_tier(plan: str) -> str:
+def concerns_tezca(data: dict) -> bool:
+    """A Tezca plan, or a purchase already recorded here whatever plan it names."""
+    if is_tezca_plan(data.get("plan_id")):
+        return True
+    reference = _identifier(data.get("subscription_id"))
+    return bool(
+        reference and KeySubscription.objects.filter(reference=reference).exists()
+    )
+
+
+def plan_tier(plan) -> str:
     """The tier a plan gives, whatever its billing interval."""
-    tier = PLAN_TO_TIER.get(_INTERVAL_SUFFIX.sub("", plan))
+    name = _INTERVAL_SUFFIX.sub("", plan) if isinstance(plan, str) else ""
+    tier = PLAN_TO_TIER.get(name)
     if tier is None:
         raise EventRefused(PLAN_UNKNOWN, "The plan is not one Tezca knows")
     return tier
@@ -147,26 +162,59 @@ def _lock(person: str) -> KeyHolder:
 
 
 def _paid_tier(subscriptions) -> str:
-    """The best tier among the subscriptions still open."""
-    tiers = [s.tier for s in subscriptions if s.ended_at is None]
-    return max(tiers, key=_rank, default=TIER_FREE_MEMBER)
+    """The best tier among the subscriptions still open.
 
-
-def _set_keys(person: str, tier: str, ceiling: int, clear_trial: bool) -> int:
+    `community` and `free_member` share a rank: the plan wins over the default.
     """
-    Bring the person's keys to `tier`.
+    tiers = [s.tier for s in subscriptions if s.ended_at is None]
+    return max(
+        tiers,
+        key=lambda tier: (_rank(tier), tier != TIER_FREE_MEMBER),
+        default=TIER_FREE_MEMBER,
+    )
+
+
+def _set_keys(
+    person: str, tier: str, ceiling: int, *, above: int = -1, clear_trial: bool = False
+) -> int:
+    """
+    Bring the person's keys to `tier`: those ranked over `above`, up to `ceiling`.
 
     A key above `ceiling` got its tier from somewhere else (an operator, an
     organization), so a subscription neither raises nor lowers it. Inactive
     keys are included: one that is switched on again must not bring back a
     tier that ended.
+
+    Scopes stay as they were when the key was made.
     """
-    reachable = [name for name, rank in TIER_RANK.items() if rank <= ceiling]
+    reachable = [name for name, rank in TIER_RANK.items() if above < rank <= ceiling]
     fields = {"tier": tier}
     if clear_trial:
         fields.update(trial_tier=None, trial_ends_at=None, trial_cc_provided=False)
     keys = APIKey.objects.filter(pk__in=_keys_of(person), tier__in=reachable)
     return keys.update(**fields)
+
+
+def _hear_late(subscription: KeySubscription, tier: str) -> None:
+    """
+    Take in news older than what was already applied.
+
+    It cannot change the plan, but it shows a tier the subscription once gave,
+    so keys still at that tier come down to what the person has now. The result
+    is the one the same events give when they arrive in order.
+    """
+    if _rank(tier) <= _rank(subscription.highest_tier):
+        return
+    subscription.highest_tier = tier
+    subscription.save(update_fields=["highest_tier"])
+    now = _paid_tier(subscription.holder.subscriptions.all())
+    updated = _set_keys(subscription.holder_id, now, _rank(tier), above=_rank(now))
+    logger.info(
+        "Late subscription news: reference=%s tier=%s keys_updated=%d",
+        subscription.reference,
+        now,
+        updated,
+    )
 
 
 # ── Events ──────────────────────────────────────────────────────────────
@@ -206,11 +254,13 @@ def apply_subscription_event(envelope: dict) -> Outcome:
             ORDER_NOT_PROVEN,
             "The event needs a subscription_id, an id and a timestamp with offset",
         )
+    if event_at > timezone.now() + CLOCK_TOLERANCE:
+        raise EventRefused(ORDER_NOT_PROVEN, "The event is dated in the future")
     if event != CANCELLED and data.get("status") not in PAID_STATUSES:
         raise EventRefused(NOT_PAID, "The event does not say the plan is paid")
     # The end of a recorded subscription needs no plan name to be understood.
     ends_recorded = recorded and event == CANCELLED
-    tier = recorded.tier if ends_recorded else plan_tier(data["plan_id"])
+    tier = recorded.tier if ends_recorded else plan_tier(data.get("plan_id"))
 
     holder = _lock(person)
     before = _paid_tier(holder.subscriptions.all())
@@ -226,8 +276,10 @@ def apply_subscription_event(envelope: dict) -> Outcome:
             reference=reference,
             defaults={
                 "holder": holder,
-                "plan": data["plan_id"],
+                "plan": data.get("plan_id"),
                 "tier": tier,
+                # An end that arrives first shows no tier the plan ever gave.
+                "highest_tier": "" if event == CANCELLED else tier,
                 "last_event_id": event_id,
                 "last_event_at": event_at,
             },
@@ -238,16 +290,25 @@ def apply_subscription_event(envelope: dict) -> Outcome:
         )
 
     if subscription.ended_at is not None:
+        if event != CANCELLED and event_at <= subscription.ended_at:
+            _hear_late(subscription, tier)
+        elif event == CREATED:
+            # A restore of the plan, or a repeat written later: nothing in the
+            # event says which. Refused, so the sender keeps it.
+            raise EventRefused(
+                REFERENCE_ENDED, "The subscription ended before this event"
+            )
         return Outcome(person, ignored="subscription_ended")
     if event == CREATED and not is_new:
         return Outcome(person, ignored="already_applied")
     if event == UPDATED and event_at <= subscription.last_event_at:
+        _hear_late(subscription, tier)
         return Outcome(person, ignored="not_newer")
 
-    ending = subscription.tier
     if event == UPDATED:
         subscription.plan = data["plan_id"]
         subscription.tier = tier
+        subscription.highest_tier = max(subscription.highest_tier, tier, key=_rank)
     elif event == CANCELLED:
         subscription.ended_at = event_at
     subscription.last_event_id = event_id
@@ -255,8 +316,10 @@ def apply_subscription_event(envelope: dict) -> Outcome:
     subscription.save()
 
     after = _paid_tier(holder.subscriptions.all())
-    ceiling = max(_rank(t) for t in (before, after, ending))
-    updated = _set_keys(person, after, ceiling, clear_trial=event != CANCELLED)
+    updated = 0
+    if not (event == CANCELLED and is_new):  # it never raised a key
+        ceiling = max(_rank(t) for t in (before, after, subscription.highest_tier))
+        updated = _set_keys(person, after, ceiling, clear_trial=event != CANCELLED)
     logger.info(
         "Subscription event applied: %s event=%s reference=%s tier=%s keys_updated=%d",
         event,
@@ -271,16 +334,20 @@ def apply_subscription_event(envelope: dict) -> Outcome:
 # ── New keys ────────────────────────────────────────────────────────────
 
 
-def tier_for_new_key(person: str, read_offer: Callable[[], str]) -> str:
+def tier_for_new_key(
+    person: str, read_offer: Callable[[], str], *, from_key: bool
+) -> str:
     """
     The tier a new key starts with. Call it inside the transaction that
     creates the key: the person stays locked until that commits.
 
     `read_offer` returns what the caller's token or key says, and is called
-    once the person is locked. When a subscription is recorded for the person,
-    the record decides, because a token issued before an exit still names the
-    plan that ended. An offer above every recorded plan cannot come from one of
-    them, so it stands.
+    once the person is locked. Once a subscription is recorded for the person,
+    open or ended, the record decides and a token does not: it was issued
+    earlier, and it does not say whether its tier came from this plan.
+
+    A key (`from_key`) is different, because its tier is Tezca's own record. One
+    above the plan was set by an operator, and passes its tier on.
     """
     if not person:
         return read_offer()
@@ -288,6 +355,5 @@ def tier_for_new_key(person: str, read_offer: Callable[[], str]) -> str:
     offered = read_offer()
     if not subscriptions:
         return offered
-    if _rank(offered) > max(_rank(s.tier) for s in subscriptions):
-        return offered
-    return _paid_tier(subscriptions)
+    paid = _paid_tier(subscriptions)
+    return offered if from_key and _rank(offered) > _rank(paid) else paid

@@ -26,7 +26,7 @@ from .subscriptions import (
     CANCELLED,
     EventRefused,
     apply_subscription_event,
-    is_tezca_plan,
+    concerns_tezca,
 )
 
 logger = logging.getLogger(__name__)
@@ -80,11 +80,14 @@ def _handle_product_event(envelope: dict) -> Response:
     Apply Dhanam's product webhook: {type, id, timestamp, data}.
 
     What `data` must prove, and what each event does, is in
-    `apps/api/subscriptions.py`. An event about another product is ignored.
+    `apps/api/subscriptions.py`. An event about another product is ignored, unless
+    it names a purchase recorded here.
     """
     event = envelope["type"]
     plan = envelope["data"].get("plan_id")
-    if not is_tezca_plan(plan) or not str(event).startswith("subscription."):
+    if not str(event).startswith("subscription.") or not concerns_tezca(
+        envelope["data"]
+    ):
         logger.info("Billing webhook ignored event: %s plan=%s", event, plan)
         return Response({"status": "ignored", "event": event})
 
