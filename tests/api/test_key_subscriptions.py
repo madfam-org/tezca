@@ -11,6 +11,7 @@ import json
 import threading
 from datetime import timedelta
 from itertools import permutations
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -149,10 +150,61 @@ def test_a_recorded_plan_ends_even_if_its_plan_name_is_no_longer_known(two_peopl
     expect("free_member")
 
 
-@pytest.mark.parametrize("suffix", ["", "_monthly", "_yearly", "_annual", "_promo"])
-def test_every_form_of_a_plan_gives_its_tier(two_people, suffix):
-    send(event("created", at=1, plan=f"tezca_essentials{suffix}"))
+@pytest.mark.parametrize("plan", [None, "", "essentials", "avala_institution", 7])
+def test_the_reference_is_enough_to_end_a_recorded_plan(two_people, plan):
+    send(event("created", at=1))
+
+    assert send(event("cancelled", at=2, plan=plan)).json()["status"] == "ok"
+    expect("free_member")
+
+
+@pytest.mark.parametrize("plan", [None, "", "essentials", "avala_institution", 7])
+def test_a_change_to_a_recorded_plan_must_name_a_tezca_plan(two_people, plan):
+    send(event("created", at=1))
+    response = send(event("updated", at=2, plan=plan))
+
+    assert response.status_code == 422
+    assert response.json()["code"] == subscriptions.PLAN_UNKNOWN
     expect("essentials")
+
+
+def test_a_wrong_signature_ends_nothing(two_people):
+    send(event("created", at=1))
+    response = APIClient().post(
+        "/api/v1/billing/webhook/",
+        data=json.dumps(event("cancelled", at=2, buyer=None)),
+        content_type="application/json",
+        HTTP_X_DHANAM_SIGNATURE="0" * 64,
+    )
+
+    assert response.status_code == 403
+    expect("essentials")
+    assert KeySubscription.objects.get().ended_at is None
+
+
+PLANS = {
+    "tezca_free_member": "free_member",
+    "tezca_community": "community",
+    "tezca_essentials": "essentials",
+    "tezca_academic": "academic",
+    "tezca_institutional": "institutional",
+    "tezca_madfam": "madfam",
+    "tezca_pro": "academic",
+    "tezca_essentials_promo": "essentials",
+    "tezca_academic_promo": "academic",
+    "tezca_institutional_promo": "institutional",
+}
+
+
+def test_every_plan_is_listed_here():
+    assert PLANS == subscriptions.PLAN_TO_TIER
+
+
+@pytest.mark.parametrize("suffix", ["", "_monthly", "_yearly", "_annual"])
+@pytest.mark.parametrize("plan, tier", PLANS.items())
+def test_every_form_of_a_plan_gives_its_tier(two_people, plan, tier, suffix):
+    send(event("created", at=1, plan=plan + suffix))
+    expect(tier)
 
 
 def test_a_plan_change_follows_the_newest_event(two_people):
@@ -195,9 +247,17 @@ def test_only_an_event_that_changed_something_is_counted(two_people):
         send(event("cancelled", at=2))
         send(event("created", at=3))
         send(event("created", at=4, ref="sub_2", buyer=None))
-    assert [call.args[:2] for call in track.call_args_list] == [
-        (BUYER, "tier.upgraded"),
-        (BUYER, "tier.downgraded"),
+    assert [call.args for call in track.call_args_list] == [
+        (
+            BUYER,
+            "tier.upgraded",
+            {"plan": "tezca_essentials", "new_tier": "essentials", "keys_updated": 1},
+        ),
+        (
+            BUYER,
+            "tier.downgraded",
+            {"previous_tier": "tezca_essentials", "keys_updated": 1},
+        ),
     ]
 
 
@@ -209,12 +269,40 @@ def test_a_repeat_after_the_exit_changes_nothing(two_people):
     send(purchase)
     send(event("cancelled", at=2))
 
-    # the same message, and a new message about the same purchase
-    for body in (purchase, event("created", at=30), event("updated", at=31)):
+    for body in (purchase, event("updated", at=31)):
         response = send(body)
         assert response.status_code == 200
         assert response.json()["reason"] == "subscription_ended"
         expect("free_member")
+
+
+def test_a_purchase_of_an_ended_reference_is_kept_for_the_sender(two_people):
+    """Newer than the end, it may be a restore or a repeat: nothing says which."""
+    send(event("created", at=1))
+    send(event("cancelled", at=2))
+
+    for _ in range(2):
+        response = send(event("created", at=30))
+        assert response.status_code == 422
+        assert response.json()["code"] == subscriptions.REFERENCE_ENDED
+        expect("free_member")
+
+
+def test_the_senders_own_restore_is_not_answered_as_done(two_people):
+    captured = json.loads(
+        (
+            Path(__file__).parent.parent / "fixtures" / "billing_product_webhooks.json"
+        ).read_text()
+    )
+    answers = []
+    for name in ("created", "cancelled", "restored"):
+        body = json.loads(captured["requests"][name]["body"])
+        body["data"]["buyer_janua_user_id"] = BUYER
+        answers.append(send(body))
+
+    assert [a.status_code for a in answers] == [200, 200, 422]
+    assert answers[-1].json()["code"] == subscriptions.REFERENCE_ENDED
+    expect("free_member")
 
 
 def test_no_arrival_order_of_one_subscription_leaves_access_behind(two_people):
@@ -236,6 +324,52 @@ def test_an_exit_that_arrives_first_closes_the_purchase(two_people):
     assert send(event("cancelled", at=2)).status_code == 200
     assert send(event("created", at=1)).json()["reason"] == "subscription_ended"
     expect("free_member")
+
+
+def test_an_exit_with_no_recorded_purchase_touches_no_key():
+    make_key("buyer", tier="essentials")
+    response = send(event("cancelled", at=2))
+
+    assert response.json()["keys_updated"] == 0
+    assert KeySubscription.objects.get().ended_at
+    assert tiers() == {"buyer": "essentials"}
+
+
+@pytest.mark.parametrize("late", ["created", "updated"])
+def test_late_news_of_an_ended_plan_shows_which_tier_ended(late):
+    """The key was made with a token before Tezca heard of the plan."""
+    assert create_key(BUYER, "academic") == "academic"
+    make_key("community", tier="community")
+    make_key("by_hand", tier="institutional")
+    if late == "updated":
+        send(event("created", at=1))
+    send(event("cancelled", at=3))
+    response = send(event(late, at=2, plan="tezca_academic"))
+
+    assert response.json()["reason"] == "subscription_ended"
+    assert tiers()["new"] == "free_member"
+    assert tiers()["by_hand"] == "institutional"
+    if late == "created":
+        assert tiers()["community"] == "community"
+
+
+def test_late_news_of_an_open_plan_shows_which_tier_it_had():
+    assert create_key(BUYER, "academic") == "academic"
+    send(event("created", at=1))
+    send(event("updated", at=3))
+    late = send(event("updated", at=2, plan="tezca_academic"))
+
+    assert late.json()["reason"] == "not_newer"
+    assert tiers() == {"new": "essentials"}
+
+
+@pytest.mark.parametrize("order", [("free_member", "community"), ("community",) * 2])
+def test_the_better_of_two_plans_of_one_rank_counts(two_people, order):
+    for i, name in enumerate((order[0], order[1])):
+        send(event("created", at=1 + i, ref=f"sub_{i}", plan=f"tezca_{name}"))
+    expect("community")
+    send(event("created", at=5, ref="sub_9", plan="tezca_free_member"))
+    expect("community")
 
 
 def test_a_repurchase_after_an_exit_is_granted(two_people):
@@ -261,6 +395,16 @@ def test_the_late_end_of_a_replaced_plan_keeps_the_new_one(two_people):
 
     send(event("cancelled", at=4, ref="sub_2"))
     expect("free_member")
+
+
+def test_an_end_reaches_up_to_the_best_tier_the_plan_ever_gave():
+    send(event("created", at=1, plan="tezca_academic"))
+    send(event("updated", at=2, plan="tezca_essentials"))
+    make_key("at_the_best", tier="academic")
+    make_key("above_it", tier="institutional")
+    send(event("cancelled", at=3))
+
+    assert tiers() == {"at_the_best": "free_member", "above_it": "institutional"}
 
 
 def test_ending_the_better_of_two_plans_leaves_the_other(two_people):
@@ -293,12 +437,20 @@ def test_ending_the_better_of_two_plans_leaves_the_other(two_people):
             {**event("created", at=1), "timestamp": "2026-13-41T12:00:00Z"},
             subscriptions.ORDER_NOT_PROVEN,
         ),
+        *(
+            (
+                {**event(kind, at=1), "timestamp": "2999-01-01T00:00:00Z"},
+                subscriptions.ORDER_NOT_PROVEN,
+            )
+            for kind in ("created", "cancelled")
+        ),
         (event("updated", at=1), subscriptions.REFERENCE_UNKNOWN),
         (event("created", at=1, plan="tezca_unknown"), subscriptions.PLAN_UNKNOWN),
         (event("created", at=1, status="past_due"), subscriptions.NOT_PAID),
         (event("created", at=1, status=None), subscriptions.NOT_PAID),
         (event("created", at=1, status={}), subscriptions.NOT_PAID),
         (event("paused", at=1), subscriptions.TYPE_UNSUPPORTED),
+        (event("restored", at=1), subscriptions.TYPE_UNSUPPORTED),
     ],
 )
 def test_what_is_not_proven_is_refused_and_leaves_nothing(two_people, body, code):
@@ -319,6 +471,19 @@ def test_a_recorded_purchase_never_moves_to_someone_else(two_people, kind):
     assert response.status_code == 422
     assert response.json()["code"] == subscriptions.SUBJECT_MISMATCH
     expect("essentials")
+
+
+def test_a_time_ahead_of_the_clock_does_not_outrank_later_news(two_people):
+    send(event("created", at=1))
+    ahead = {**event("updated", at=2, plan="tezca_academic")}
+    ahead["timestamp"] = (timezone.now() + timedelta(minutes=10)).isoformat()
+
+    assert send(ahead).json()["code"] == subscriptions.ORDER_NOT_PROVEN
+    expect("essentials")
+
+    ahead["timestamp"] = (timezone.now() + timedelta(minutes=1)).isoformat()
+    assert send(ahead).json()["status"] == "ok"
+    expect("academic")
 
 
 def test_without_a_secret_the_route_answers_as_before(two_people, settings):
@@ -358,10 +523,27 @@ class TestNewKeys:
         send(event("cancelled", at=2))
         assert create_key(BUYER, "essentials") == "free_member"
 
-    def test_a_tier_above_every_recorded_plan_stands(self):
+    @pytest.mark.parametrize("offered", ["academic", "institutional", "madfam"])
+    def test_once_a_plan_is_recorded_a_token_does_not_decide(self, offered):
         send(event("created", at=1))
+        assert create_key(BUYER, offered) == "essentials"
         send(event("cancelled", at=2))
-        assert create_key(BUYER, "institutional") == "institutional"
+        assert create_key(BUYER, offered, name="later") == "free_member"
+        assert tiers() == {"new": "free_member", "later": "free_member"}
+
+    def test_a_key_made_after_a_plan_change_ends_with_the_plan(self):
+        send(event("created", at=1, plan="tezca_academic"))
+        send(event("updated", at=2, plan="tezca_essentials"))
+        assert create_key(BUYER, "academic") == "essentials"
+        send(event("cancelled", at=3))
+        assert tiers() == {"new": "free_member"}
+
+    def test_a_key_set_by_hand_passes_its_tier_to_a_key_made_with_it(self):
+        send(event("created", at=1))
+        by_hand = make_key("by_hand", tier="institutional")
+        assert self._with_key(by_hand)["tier"] == "institutional"
+        send(event("cancelled", at=2))
+        assert tiers() == {"by_hand": "institutional", "child": "institutional"}
 
     def _with_key(self, full):
         response = APIClient().post(
@@ -412,7 +594,8 @@ class TestOperators:
         assert tiers() == {"by_hand": "institutional"}
 
     def test_a_key_switched_on_again_does_not_bring_the_plan_back(self):
-        make_key("buyer", tier="essentials", is_active=False)
+        make_key("buyer", is_active=False)
+        send(event("created", at=1))
         send(event("cancelled", at=2))
 
         assert self._patch(APIKey.objects.get(), {"is_active": True}).status_code == 200
@@ -439,15 +622,32 @@ def test_the_exit_is_on_the_key_itself(two_people):
     assert APIKey.objects.get(name="buyer").tier == "free_member"
 
 
-def test_the_record_of_exits_cannot_be_dropped_by_a_reverse_migration(two_people):
+@pytest.mark.parametrize(
+    "name, guard",
+    [
+        ("0040_key_subscriptions", "keep_recorded_exits"),
+        ("0041_keysubscription_highest_tier", "keep_recorded_tiers"),
+    ],
+)
+def test_the_record_cannot_be_dropped_by_a_reverse_migration(two_people, name, guard):
     from importlib import import_module
 
-    migration = import_module("apps.api.migrations.0040_key_subscriptions")
-    migration.keep_recorded_exits(django_apps, None)  # empty: allowed
+    keep = getattr(import_module(f"apps.api.migrations.{name}"), guard)
+    keep(django_apps, None)  # empty: allowed
 
     send(event("cancelled", at=2))
     with pytest.raises(IrreversibleError):
-        migration.keep_recorded_exits(django_apps, None)
+        keep(django_apps, None)
+
+
+def test_a_row_from_before_the_column_starts_from_its_recorded_tier():
+    from importlib import import_module
+
+    send(event("created", at=1, plan="tezca_academic"))
+    KeySubscription.objects.update(highest_tier="")
+    migration = import_module("apps.api.migrations.0041_keysubscription_highest_tier")
+    migration.start_from_the_recorded_tier(django_apps, None)
+    assert KeySubscription.objects.get().highest_tier == "academic"
 
 
 # ── Real concurrency ────────────────────────────────────────────────────

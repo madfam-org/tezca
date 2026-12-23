@@ -64,7 +64,11 @@ def _offered_tier(request):
 
 
 def _create_key(request, user_id):
-    user_tier = tier_for_new_key(person_of(user_id), lambda: _offered_tier(request))
+    user_tier = tier_for_new_key(
+        person_of(user_id),
+        lambda: _offered_tier(request),
+        from_key=bool(getattr(request.user, "api_key_prefix", "")),
+    )
 
     if user_tier == "anon":
         return Response(

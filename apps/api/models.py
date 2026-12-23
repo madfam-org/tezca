@@ -335,7 +335,7 @@ class KeyHolder(models.Model):
 class KeySubscription(models.Model):
     """A paid subscription recorded against the one person whose keys it raises.
 
-    The row outlives the subscription: an ended reference never opens again, so
+    The row outlives the subscription: an ended reference does not open again, so
     a late or repeated event cannot give back what an exit removed.
     """
 
@@ -345,6 +345,16 @@ class KeySubscription(models.Model):
     )
     plan = models.CharField(max_length=255)
     tier = models.CharField(max_length=20, choices=APIKey.Tier.choices)
+    # The best tier it is known to have given: its end reaches keys up to here.
+    # Empty when only the end has arrived. The database default lets the
+    # previous build keep writing rows.
+    highest_tier = models.CharField(
+        max_length=20,
+        choices=APIKey.Tier.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
     ended_at = models.DateTimeField(null=True, blank=True)
     last_event_id = models.CharField(max_length=255)
     last_event_at = models.DateTimeField()
