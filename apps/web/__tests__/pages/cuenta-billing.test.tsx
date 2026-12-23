@@ -133,6 +133,12 @@ describe('/cuenta/billing', () => {
             expect(screen.getByText(/portal de cliente/i)).toBeInTheDocument();
         });
 
+        it('sends the subscriber to the signed-in billing page, without a user id', () => {
+            render(<BillingPage />);
+            const link = screen.getByText(/portal de cliente/i).closest('a');
+            expect(link).toHaveAttribute('href', 'https://app.dhan.am/billing');
+        });
+
         it('fetches invoices from Dhanam scoped to the current user', async () => {
             render(<BillingPage />);
             await waitFor(() => {

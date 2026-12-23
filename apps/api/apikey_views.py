@@ -182,21 +182,24 @@ def update_api_key(request, prefix):
         "janua_user_id",
     ]
 
-    for field in updatable:
-        if field in data:
-            if field == "tier" and data[field] not in dict(APIKey.Tier.choices):
-                return Response(
-                    {"error": f"Invalid tier: {data[field]}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            setattr(api_key, field, data[field])
+    changed = [field for field in updatable if field in data]
+    for field in changed:
+        if field == "tier" and data[field] not in dict(APIKey.Tier.choices):
+            return Response(
+                {"error": f"Invalid tier: {data[field]}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        setattr(api_key, field, data[field])
 
-    api_key.save()
+    # Only what was asked for: a full save would write back the tier read above
+    # over one a subscription changed in the meantime.
+    if changed:
+        api_key.save(update_fields=changed)
     logger.info("API key updated: %s (prefix=%s)", api_key.name, prefix)
     posthog_analytics.track(
         posthog_analytics.get_distinct_id(request),
         "api_key.updated",
-        {"fields_changed": [f for f in updatable if f in data]},
+        {"fields_changed": changed},
     )
 
     return Response(

@@ -321,6 +321,40 @@ class APIKey(models.Model):
         return f"{self.name} ({self.prefix}...) [{self.tier}]"
 
 
+class KeyHolder(models.Model):
+    """One person who owns API keys. Its row is the lock that puts the writers
+    of that person's plan in order (`apps/api/subscriptions.py`)."""
+
+    janua_user_id = models.CharField(max_length=255, primary_key=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.janua_user_id
+
+
+class KeySubscription(models.Model):
+    """A paid subscription recorded against the one person whose keys it raises.
+
+    The row outlives the subscription: an ended reference never opens again, so
+    a late or repeated event cannot give back what an exit removed.
+    """
+
+    reference = models.CharField(max_length=255, unique=True)
+    holder = models.ForeignKey(
+        KeyHolder, on_delete=models.PROTECT, related_name="subscriptions"
+    )
+    plan = models.CharField(max_length=255)
+    tier = models.CharField(max_length=20, choices=APIKey.Tier.choices)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    last_event_id = models.CharField(max_length=255)
+    last_event_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        state = "ended" if self.ended_at else "open"
+        return f"{self.reference} [{self.tier}, {state}]"
+
+
 class APIUsageLog(models.Model):
     """Tracks API usage for analytics and rate limiting."""
 

@@ -1,0 +1,537 @@
+"""A paid plan reaches the one person whose key it raises, and leaves with them.
+
+Everything goes through the real route, signed. The concurrency tests need a
+database with row locks: they run on Postgres (the «Publication commands on
+Postgres» job) and are skipped on SQLite.
+"""
+
+import hashlib
+import hmac
+import json
+import threading
+from datetime import timedelta
+from itertools import permutations
+from unittest.mock import patch
+
+import pytest
+from django.apps import apps as django_apps
+from django.db import connection, transaction
+from django.db.migrations.exceptions import IrreversibleError
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient, APIRequestFactory
+
+from apps.api import subscriptions
+from apps.api.apikeys import generate_api_key
+from apps.api.middleware.combined_auth import CombinedAuthentication
+from apps.api.middleware.janua_auth import JanuaUser
+from apps.api.models import APIKey, KeyHolder, KeySubscription
+
+SECRET = "synthetic-shared-secret-not-real"
+BUYER = "0b7c1f9e-0000-4000-8000-00000000b001"
+OTHER = "0b7c1f9e-0000-4000-8000-00000000b002"
+AUTH = "apps.api.middleware.combined_auth.CombinedAuthentication.authenticate"
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _secret(settings):
+    settings.DHANAM_WEBHOOK_SECRET = SECRET
+    settings.TEZCA_DEPLOYMENT = "managed"
+
+
+def event(kind, *, at, ref="sub_1", plan="tezca_essentials", buyer=BUYER, **over):
+    data = {
+        "customer_id": "customer-synthetic",
+        "organization_id": "organization-synthetic",
+        "subscription_id": ref,
+        "plan_id": plan,
+        "status": kind,
+        "buyer_janua_user_id": buyer,
+        **over,
+    }
+    return {
+        "type": f"subscription.{kind}",
+        "id": f"evt-{kind}-{ref}-{at}",
+        "timestamp": f"2026-12-21T12:{at:02d}:00.000Z",
+        "data": {k: v for k, v in data.items() if v is not None},
+    }
+
+
+def send(body):
+    raw = json.dumps(body)
+    digest = hmac.new(SECRET.encode(), raw.encode(), hashlib.sha256).hexdigest()
+    return APIClient().post(
+        "/api/v1/billing/webhook/",
+        data=raw,
+        content_type="application/json",
+        HTTP_X_DHANAM_SIGNATURE=digest,
+    )
+
+
+def make_key(name, owner=BUYER, tier="free_member", **fields):
+    full, prefix, hashed = generate_api_key()
+    APIKey.objects.create(
+        name=name,
+        prefix=prefix,
+        hashed_key=hashed,
+        owner_email="someone@example.test",
+        janua_user_id=owner,
+        tier=tier,
+        **fields,
+    )
+    return full
+
+
+def tiers():
+    return dict(APIKey.objects.values_list("name", "tier"))
+
+
+@pytest.fixture
+def two_people():
+    make_key("buyer")
+    make_key("other", owner=OTHER)
+    make_key("unlinked", owner="", tier="essentials")
+
+
+def expect(buyer):
+    assert tiers() == {
+        "buyer": buyer,
+        "other": "free_member",
+        "unlinked": "essentials",
+    }
+
+
+# ── What a proven event does ────────────────────────────────────────────
+
+
+def test_a_purchase_raises_the_buyers_key_and_only_theirs(two_people):
+    response = send(event("created", at=1))
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "tier": "essentials", "keys_updated": 1}
+    expect("essentials")
+
+
+def test_requests_with_the_key_gain_the_tier_and_lose_it():
+    request = APIRequestFactory().get("/", HTTP_X_API_KEY=make_key("buyer"))
+
+    def seen():
+        return CombinedAuthentication().authenticate(request)[0].tier
+
+    assert seen() == "free_member"
+    send(event("created", at=1))
+    assert seen() == "essentials"
+    send(event("cancelled", at=2))
+    assert seen() == "free_member"
+
+
+def test_a_cancellation_lowers_it(two_people):
+    send(event("created", at=1))
+    response = send(event("cancelled", at=2))
+
+    assert response.json()["tier"] == "free_member"
+    expect("free_member")
+
+
+def test_a_cancellation_of_a_recorded_plan_needs_no_buyer(two_people):
+    send(event("created", at=1))
+
+    assert send(event("cancelled", at=2, buyer=None)).status_code == 200
+    expect("free_member")
+
+
+def test_a_recorded_plan_ends_even_if_its_plan_name_is_no_longer_known(two_people):
+    send(event("created", at=1))
+
+    assert send(event("cancelled", at=2, plan="tezca_renamed")).status_code == 200
+    expect("free_member")
+
+
+@pytest.mark.parametrize("suffix", ["", "_monthly", "_yearly", "_annual", "_promo"])
+def test_every_form_of_a_plan_gives_its_tier(two_people, suffix):
+    send(event("created", at=1, plan=f"tezca_essentials{suffix}"))
+    expect("essentials")
+
+
+def test_a_plan_change_follows_the_newest_event(two_people):
+    send(event("created", at=1))
+    send(event("updated", at=3, plan="tezca_academic"))
+    expect("academic")
+
+    late = send(event("updated", at=2, plan="tezca_institutional"))
+    assert late.json()["reason"] == "not_newer"
+    expect("academic")
+
+    send(event("updated", at=4, plan="tezca_essentials"))
+    expect("essentials")
+
+
+def test_a_purchase_before_the_first_key_waits_for_it():
+    assert send(event("created", at=1)).json()["keys_updated"] == 0
+    assert create_key(BUYER, "free_member") == "essentials"
+
+
+def test_a_purchase_ends_a_running_trial():
+    now = timezone.now()
+    make_key(
+        "buyer",
+        trial_tier="institutional",
+        trial_started_at=now,
+        trial_ends_at=now + timedelta(days=3),
+    )
+    send(event("created", at=1))
+
+    key = APIKey.objects.get()
+    assert (key.tier, key.trial_tier, key.trial_ends_at) == ("essentials", None, None)
+    assert key.trial_started_at == now  # still counts as used
+
+
+def test_only_an_event_that_changed_something_is_counted(two_people):
+    with patch("apps.api.billing_views.track") as track:
+        send(event("created", at=1))
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        send(event("created", at=3))
+        send(event("created", at=4, ref="sub_2", buyer=None))
+    assert [call.args[:2] for call in track.call_args_list] == [
+        (BUYER, "tier.upgraded"),
+        (BUYER, "tier.downgraded"),
+    ]
+
+
+# ── Order, repetition, repurchase ───────────────────────────────────────
+
+
+def test_a_repeat_after_the_exit_changes_nothing(two_people):
+    purchase = event("created", at=1)
+    send(purchase)
+    send(event("cancelled", at=2))
+
+    # the same message, and a new message about the same purchase
+    for body in (purchase, event("created", at=30), event("updated", at=31)):
+        response = send(body)
+        assert response.status_code == 200
+        assert response.json()["reason"] == "subscription_ended"
+        expect("free_member")
+
+
+def test_no_arrival_order_of_one_subscription_leaves_access_behind(two_people):
+    story = [
+        event("created", at=1),
+        event("updated", at=2, plan="tezca_academic"),
+        event("cancelled", at=3),
+    ]
+    for order in permutations(story):
+        for body in order:
+            send(body)
+        for body in order:  # the sender retries what it still holds
+            send(body)
+        expect("free_member")
+        KeySubscription.objects.all().delete()
+
+
+def test_an_exit_that_arrives_first_closes_the_purchase(two_people):
+    assert send(event("cancelled", at=2)).status_code == 200
+    assert send(event("created", at=1)).json()["reason"] == "subscription_ended"
+    expect("free_member")
+
+
+def test_a_repurchase_after_an_exit_is_granted(two_people):
+    send(event("created", at=1))
+    send(event("cancelled", at=2))
+    send(event("created", at=3, ref="sub_2"))
+    expect("essentials")
+
+    # leftovers of the first purchase touch nothing
+    send(event("cancelled", at=4))
+    send(event("created", at=5))
+    expect("essentials")
+
+    send(event("cancelled", at=6, ref="sub_2"))
+    expect("free_member")
+
+
+def test_the_late_end_of_a_replaced_plan_keeps_the_new_one(two_people):
+    send(event("created", at=1))
+    send(event("created", at=2, ref="sub_2", plan="tezca_academic"))
+    send(event("cancelled", at=3, ref="sub_1"))
+    expect("academic")
+
+    send(event("cancelled", at=4, ref="sub_2"))
+    expect("free_member")
+
+
+def test_ending_the_better_of_two_plans_leaves_the_other(two_people):
+    send(event("created", at=1))
+    send(event("created", at=2, ref="sub_2", plan="tezca_academic"))
+    send(event("cancelled", at=3, ref="sub_2"))
+    expect("essentials")
+
+
+# ── What is not proven ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "body, code",
+    [
+        (event("created", at=1, buyer=None), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("created", at=1, buyer=""), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("created", at=1, buyer=f" {BUYER}"), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("created", at=1, buyer=[BUYER]), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("created", at=1, buyer="apikey:abcd"), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("cancelled", at=1, buyer=None), subscriptions.SUBJECT_NOT_PROVEN),
+        (event("created", at=1, ref=None), subscriptions.ORDER_NOT_PROVEN),
+        ({**event("created", at=1), "id": None}, subscriptions.ORDER_NOT_PROVEN),
+        ({**event("created", at=1), "timestamp": None}, subscriptions.ORDER_NOT_PROVEN),
+        (
+            {**event("created", at=1), "timestamp": "2026-12-21T12:00:00"},
+            subscriptions.ORDER_NOT_PROVEN,
+        ),
+        (
+            {**event("created", at=1), "timestamp": "2026-13-41T12:00:00Z"},
+            subscriptions.ORDER_NOT_PROVEN,
+        ),
+        (event("updated", at=1), subscriptions.REFERENCE_UNKNOWN),
+        (event("created", at=1, plan="tezca_unknown"), subscriptions.PLAN_UNKNOWN),
+        (event("created", at=1, status="past_due"), subscriptions.NOT_PAID),
+        (event("created", at=1, status=None), subscriptions.NOT_PAID),
+        (event("created", at=1, status={}), subscriptions.NOT_PAID),
+        (event("paused", at=1), subscriptions.TYPE_UNSUPPORTED),
+    ],
+)
+def test_what_is_not_proven_is_refused_and_leaves_nothing(two_people, body, code):
+    response = send(body)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == code
+    expect("free_member")
+    assert not KeySubscription.objects.exists()
+    assert not KeyHolder.objects.exists()
+
+
+@pytest.mark.parametrize("kind", ["created", "updated", "cancelled"])
+def test_a_recorded_purchase_never_moves_to_someone_else(two_people, kind):
+    send(event("created", at=1))
+    response = send(event(kind, at=2, buyer=OTHER))
+
+    assert response.status_code == 422
+    assert response.json()["code"] == subscriptions.SUBJECT_MISMATCH
+    expect("essentials")
+
+
+def test_without_a_secret_the_route_answers_as_before(two_people, settings):
+    settings.DHANAM_WEBHOOK_SECRET = ""
+    response = send(event("created", at=1))
+
+    assert response.status_code == 500
+    assert response.json() == {"error": "Webhook not configured"}
+    expect("free_member")
+
+
+# ── The other writers of a key's tier ───────────────────────────────────
+
+
+def user_of(owner, tier):
+    user = JanuaUser({"sub": owner, "email": "someone@example.test"})
+    user.tier, user.scopes, user.allowed_domains = tier, [], []
+    user.api_key_prefix = ""
+    return user
+
+
+def create_key(owner, token_tier, name="new"):
+    with patch(AUTH, return_value=(user_of(owner, token_tier), "token")):
+        response = APIClient().post(
+            reverse("user-apikey-list-create"), {"name": name}, format="json"
+        )
+    assert response.status_code == 201
+    return response.json()["tier"]
+
+
+class TestNewKeys:
+    def test_without_a_recorded_plan_the_token_decides_as_before(self):
+        assert create_key(BUYER, "academic") == "academic"
+
+    def test_a_token_from_before_the_exit_gives_nothing_back(self):
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        assert create_key(BUYER, "essentials") == "free_member"
+
+    def test_a_tier_above_every_recorded_plan_stands(self):
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        assert create_key(BUYER, "institutional") == "institutional"
+
+    def _with_key(self, full):
+        response = APIClient().post(
+            reverse("user-apikey-list-create"),
+            {"name": "child"},
+            format="json",
+            HTTP_X_API_KEY=full,
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    def test_a_key_made_with_a_key_follows_the_same_person(self):
+        send(event("created", at=1))
+        child = self._with_key(make_key("buyer", tier="essentials"))
+        assert child["tier"] == "essentials"
+        self._with_key(child["key"])
+
+        send(event("cancelled", at=2))
+        assert set(APIKey.objects.values_list("tier", flat=True)) == {"free_member"}
+
+    def test_a_key_made_during_a_trial_does_not_keep_the_trial(self):
+        now = timezone.now()
+        full = make_key(
+            "buyer",
+            trial_tier="academic",
+            trial_started_at=now,
+            trial_ends_at=now + timedelta(days=3),
+        )
+        assert self._with_key(full)["tier"] == "free_member"
+
+
+class TestOperators:
+    def _patch(self, key, body):
+        user = user_of("operator", "madfam")
+        user.claims["is_admin"] = True
+        with patch(
+            "apps.api.middleware.janua_auth.JanuaJWTAuthentication.authenticate",
+            return_value=(user, "token"),
+        ):
+            return APIClient().patch(
+                f"/api/v1/admin/apikeys/{key.prefix}/", body, format="json"
+            )
+
+    def test_a_tier_set_by_hand_above_the_plan_is_left_alone(self):
+        make_key("by_hand", tier="institutional")
+        send(event("created", at=1))
+        send(event("cancelled", at=2))
+        assert tiers() == {"by_hand": "institutional"}
+
+    def test_a_key_switched_on_again_does_not_bring_the_plan_back(self):
+        make_key("buyer", tier="essentials", is_active=False)
+        send(event("cancelled", at=2))
+
+        assert self._patch(APIKey.objects.get(), {"is_active": True}).status_code == 200
+        assert tiers() == {"buyer": "free_member"}
+
+    def test_an_edit_does_not_write_back_the_tier_it_read(self):
+        make_key("buyer")
+        send(event("created", at=1))
+        read = APIKey.objects.get()
+        send(event("cancelled", at=2))
+
+        with patch.object(APIKey.objects, "get", return_value=read):
+            assert self._patch(read, {"name": "renamed"}).status_code == 200
+        assert tiers() == {"renamed": "free_member"}
+
+
+# ── Going back ──────────────────────────────────────────────────────────
+
+
+def test_the_exit_is_on_the_key_itself(two_people):
+    """The previous build reads only APIKey: what it finds is already lowered."""
+    send(event("created", at=1))
+    send(event("cancelled", at=2))
+    assert APIKey.objects.get(name="buyer").tier == "free_member"
+
+
+def test_the_record_of_exits_cannot_be_dropped_by_a_reverse_migration(two_people):
+    from importlib import import_module
+
+    migration = import_module("apps.api.migrations.0040_key_subscriptions")
+    migration.keep_recorded_exits(django_apps, None)  # empty: allowed
+
+    send(event("cancelled", at=2))
+    with pytest.raises(IrreversibleError):
+        migration.keep_recorded_exits(django_apps, None)
+
+
+# ── Real concurrency ────────────────────────────────────────────────────
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAtTheSameTime:
+    @pytest.fixture(autouse=True)
+    def _row_locks(self):
+        if connection.vendor != "postgresql":
+            pytest.skip("needs row locks")
+
+    @staticmethod
+    def _together(*calls):
+        barrier = threading.Barrier(len(calls))
+        results, errors = [], []
+
+        def run(call):
+            try:
+                barrier.wait(timeout=10)
+                results.append(call())
+            except Exception as exc:  # noqa: BLE001 - reported by the assert below
+                errors.append(exc)
+            finally:
+                connection.close()
+
+        threads = [threading.Thread(target=run, args=(c,)) for c in calls]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+        assert not errors
+        return results
+
+    @pytest.mark.parametrize("round_", range(8))
+    def test_a_purchase_and_its_exit(self, round_):
+        make_key("buyer")
+        self._together(
+            lambda: send(event("created", at=1)),
+            lambda: send(event("cancelled", at=2)),
+            lambda: send(event("created", at=3)),
+        )
+        assert tiers() == {"buyer": "free_member"}
+        assert KeySubscription.objects.get().ended_at
+
+    @pytest.mark.parametrize("round_", range(8))
+    def test_one_reference_claimed_for_two_people(self, round_):
+        make_key("buyer")
+        make_key("other", owner=OTHER)
+        responses = self._together(
+            lambda: send(event("created", at=1)),
+            lambda: send(event("created", at=1, buyer=OTHER)),
+        )
+        assert sorted(r.status_code for r in responses) == [200, 422]
+        assert sorted(tiers().values()) == ["essentials", "free_member"]
+
+    @pytest.mark.parametrize("round_", range(8))
+    def test_an_old_exit_and_a_repurchase(self, round_):
+        make_key("buyer")
+        send(event("created", at=1))
+        self._together(
+            lambda: send(event("cancelled", at=2)),
+            lambda: send(event("created", at=3, ref="sub_2")),
+        )
+        assert tiers() == {"buyer": "essentials"}
+
+    def test_an_exit_waits_for_a_key_being_made(self):
+        """Deterministic: the exit starts while the new key is not committed."""
+        send(event("created", at=1))
+        done = threading.Event()
+
+        def leave():
+            try:
+                send(event("cancelled", at=2))
+                done.set()
+            finally:
+                connection.close()
+
+        leaving = threading.Thread(target=leave)
+        with transaction.atomic():
+            assert create_key(BUYER, "essentials") == "essentials"
+            leaving.start()
+            assert not done.wait(timeout=1)
+        leaving.join(timeout=20)
+
+        assert done.is_set()
+        assert tiers() == {"new": "free_member"}

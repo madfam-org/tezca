@@ -2,7 +2,9 @@
 Billing event stream consumer for the MADFAM ecosystem event bus.
 
 Polls ``madfam:billing-events`` Redis Stream via XREADGROUP and
-processes billing/KYC events to keep Tezca user tiers in sync.
+records billing/KYC events. It never changes an API key: these events name
+neither the subscription nor the person's Janua subject, so a plan reaches a
+key only through the signed webhook (``billing_views.py``).
 
 Runs as a periodic Celery Beat task every 30 seconds.
 
@@ -10,8 +12,8 @@ Consumer group: ``tezca-consumers``
 Stream key:     ``madfam:billing-events``
 
 Events handled:
-    billing.subscription.created   -- Upgrade user tier
-    billing.subscription.cancelled -- Downgrade user tier to free_member
+    billing.subscription.created   -- Log only
+    billing.subscription.cancelled -- Log only
     billing.payment.succeeded      -- Log payment confirmation
     billing.payment.failed         -- Log payment failure
     kyc.verified                   -- Log KYC pass
@@ -34,20 +36,6 @@ GROUP_NAME = "tezca-consumers"
 CONSUMER_NAME = f"tezca-worker-{os.getpid()}"
 MAX_RETRIES = 3
 BATCH_SIZE = 50
-
-# Dhanam plan ID -> Tezca tier mapping (mirrors billing_views.py)
-PLAN_TO_TIER = {
-    "tezca_free_member": "free_member",
-    "tezca_community": "community",
-    "tezca_essentials": "essentials",
-    "tezca_academic": "academic",
-    "tezca_institutional": "institutional",
-    "tezca_madfam": "madfam",
-    "tezca_pro": "academic",
-    "tezca_essentials_promo": "essentials",
-    "tezca_academic_promo": "academic",
-    "tezca_institutional_promo": "institutional",
-}
 
 
 def _get_redis_client():
@@ -94,61 +82,18 @@ def _process_event(event_type, data):
 
 
 def _on_subscription_created(data):
-    """Upgrade user tier when a subscription is created."""
-    from .models import APIKey
-
-    user_id = data.get("user_id", "")
-    plan = data.get("plan", "")
-    new_tier = PLAN_TO_TIER.get(plan)
-
-    if not user_id:
-        logger.warning("billing.subscription.created missing user_id")
-        return
-
-    if not new_tier:
-        logger.warning(
-            "billing.subscription.created unknown plan=%s for user=%s",
-            plan,
-            user_id,
-        )
-        return
-
-    updated = APIKey.objects.filter(janua_user_id=user_id, is_active=True).update(
-        tier=new_tier
-    )
-
-    logger.info(
-        "Billing stream: subscription created user=%s plan=%s tier=%s keys_updated=%d",
-        user_id,
-        plan,
-        new_tier,
-        updated,
-    )
+    _log_subscription("created", data)
 
 
 def _on_subscription_cancelled(data):
-    """Downgrade user tier when a subscription is cancelled."""
-    from .models import APIKey
+    _log_subscription("cancelled", data)
 
-    user_id = data.get("user_id", "")
-    if not user_id:
-        return
 
-    # The stream carries every product's cancellations.
-    plan = data.get("plan", "")
-    if plan not in PLAN_TO_TIER:
-        logger.debug("Billing stream: cancelled plan=%s is not a Tezca plan", plan)
-        return
-
-    updated = APIKey.objects.filter(janua_user_id=user_id, is_active=True).update(
-        tier="free_member"
-    )
-
+def _log_subscription(change, data):
     logger.info(
-        "Billing stream: subscription cancelled user=%s reason=%s keys_updated=%d",
-        user_id,
-        data.get("reason"),
-        updated,
+        "Billing stream: subscription %s plan=%s; keys follow the webhook only",
+        change,
+        data.get("plan"),
     )
 
 

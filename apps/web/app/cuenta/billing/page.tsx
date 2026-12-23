@@ -8,7 +8,7 @@ import { Button } from '@tezca/ui';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { MONETIZATION_ENABLED } from '@/lib/config';
-import { getCheckoutUrl, hasPaidAccess } from '@/lib/billing';
+import { getCheckoutUrl, hasPaidAccess, MANAGE_PLAN_URL } from '@/lib/billing';
 import { InterestGate } from '@/components/InterestGate';
 import { TierComparison } from '@/components/TierComparison';
 
@@ -140,17 +140,13 @@ export default function BillingPage() {
 function ActiveBilling({ t, lang }: { t: typeof content.es; lang: string }) {
     const { tier, userId } = useAuth();
     const isPaid = hasPaidAccess(tier);
-    const portalUrl =
-        userId && isPaid
-            ? `${DHANAM_API_BASE}/v1/portal?product=tezca&user_id=${encodeURIComponent(userId)}`
-            : null;
 
     return (
         <>
             <CurrentPlanCard t={t} />
 
-            {/* Manage payment — Dhanam-hosted portal */}
-            {portalUrl && (
+            {/* Manage payment — Dhanam-hosted billing page */}
+            {isPaid && (
                 <div className="rounded-lg border border-border bg-background p-6 mb-6">
                     <div className="flex items-start gap-3">
                         <div className="rounded-full bg-primary/10 p-2 shrink-0">
@@ -161,7 +157,7 @@ function ActiveBilling({ t, lang }: { t: typeof content.es; lang: string }) {
                             <p className="text-sm text-muted-foreground mb-3">
                                 Update payment method, cancel subscription, or download invoices.
                             </p>
-                            <a href={portalUrl} target="_blank" rel="noopener noreferrer">
+                            <a href={MANAGE_PLAN_URL} target="_blank" rel="noopener noreferrer">
                                 <Button variant="outline" size="sm" className="gap-2">
                                     {t.billingPortal}
                                     <ExternalLink className="h-3.5 w-3.5" />

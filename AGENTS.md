@@ -352,7 +352,9 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 ### Billing
 
 - Checkout URL: `settings.DHANAM_CHECKOUT_URL` (env `DHANAM_CHECKOUT_URL`, default `https://app.dhan.am/checkout`)
-- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam, upgrades/downgrades API key tiers
+- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam. A paid plan raises the keys of the one person the event proves, and its end lowers them. What an event must carry: [`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md)
+- One writer: only `apps/api/subscriptions.py` lets a subscription change `APIKey.tier`. The billing stream and the older `{event, plan, user_id}` body do not
+- Rolling back: leave migration `api.0040` in place. The previous build ignores its tables, and they hold which plans ended
 - Secret: `DHANAM_WEBHOOK_SECRET` env var
 - Plan mappings: `tezca_community`, `tezca_essentials`, `tezca_academic`, `tezca_institutional`, `tezca_madfam` → corresponding tiers (legacy `tezca_pro`→`academic`)
 - Downgrade fallback: `free_member` (free tier for authenticated users)
@@ -392,9 +394,9 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 ### Billing UI (`/cuenta/billing`)
 
 - Customer-facing billing surface delegating to Dhanam (Track 4 / `docs/strategy/FEATURE_PARITY_PLAN_2026-04-27.md` §3.3).
-- Tezca holds **zero** Stripe keys. Tezca calls `api.dhan.am/v1/portal` and `api.dhan.am/v1/invoices`; Dhanam owns subscription state.
+- Tezca holds **zero** Stripe keys. The manage button opens `app.dhan.am/billing` (sign-in there); the invoice table reads `api.dhan.am/v1/invoices`. Dhanam owns subscription state.
 - Two display modes: `MONETIZATION_ENABLED=false` → InterestGate fallback; `MONETIZATION_ENABLED=true` → current-plan card + customer-portal CTA + invoice history table (PDF + CFDI 4.0 XML download links).
-- `apps/api/billing_stream_consumer.py` reads the Redis stream `madfam:billing-events` (consumer group `tezca-consumers`) and maps `subscription.activated|cancelled` to `APIKey.tier` updates. As of 2026-11-26 no service publishes to this stream, so a purchase does not change `APIKey.tier`. Signed-in users are gated on the `tezca_tier` token claim (`apps/api/middleware/tier_permissions.py`).
+- `apps/api/billing_stream_consumer.py` reads the Redis stream `madfam:billing-events` (consumer group `tezca-consumers`) and only logs what it reads: those events cannot prove whose plan it is, so they never change `APIKey.tier`. Signed-in users are gated on the `tezca_tier` token claim (`apps/api/middleware/tier_permissions.py`).
 
 ### Route Conventions
 
@@ -545,7 +547,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/tier_throttles.py` | Rate limiting by tier (imports from tier_permissions) |
 | `apps/api/posthog_analytics.py` | PostHog telemetry — `init_posthog()`, `track()`, `identify()`, `get_distinct_id(request)`. No-op when `POSTHOG_API_KEY` is unset |
 | `apps/web/lib/analytics/posthog.ts` | Frontend PostHog — `initPostHog()`, `trackEvent()`, `identifyUser()`, `resetUser()`. No-op when `NEXT_PUBLIC_POSTHOG_KEY` is unset |
-| `apps/api/billing_views.py` | Dhanam billing webhook receiver (HMAC-verified tier upgrades) |
+| `apps/api/billing_views.py` | Dhanam billing webhook receiver: signature, response codes |
+| `apps/api/subscriptions.py` | What a paid plan does to a person's keys: proof, order, exits, the tier of a new key |
 | `apps/api/trial_views.py` | Trial start/status endpoints, duration constants from settings |
 | `apps/web/lib/billing.ts` | Checkout URL builders (`getCheckoutUrl`, `getTrialCheckoutUrl`, `hasPaidAccess`) |
 | `apps/web/lib/pricing.ts` | Pricing constants (PRICING, PROMO) for frontend tier cards |
@@ -601,7 +604,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/chat/selva_client.py` | OpenAI-compatible HTTP client + mock; selected via `CHAT_BACKEND` env. Tezca holds zero LLM API keys |
 | `apps/api/chat/retriever.py` | RAG retrieval over articles ES index; builds system prompt with `[law_id#article_id]` citation format |
 | `apps/api/chat/views.py` | `POST /api/v1/chat/preguntar/` view with 4 gating layers (CHAT_ENABLED → auth → RequireFeature("chat") → daily budget) |
-| `apps/api/billing_stream_consumer.py` | Redis Streams consumer for `madfam:billing-events` (subscription.activated|cancelled → APIKey.tier); as of 2026-11-26 nothing publishes to the stream |
+| `apps/api/billing_stream_consumer.py` | Redis Streams consumer for `madfam:billing-events` (log only, never changes a key) |
 | `apps/web/app/cuenta/billing/page.tsx` | Customer-facing billing page — Dhanam-delegated portal CTA + invoice history (PDF + CFDI). Two modes via `MONETIZATION_ENABLED` |
 | `packages/mcp-server/main.py` | MCP server entry point (FastMCP + uvicorn) |
 | `packages/mcp-server/tools/` | 16 MCP tools proxying REST API |

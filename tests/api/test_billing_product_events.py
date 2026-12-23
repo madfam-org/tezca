@@ -1,8 +1,9 @@
 """Dhanam's product webhook, with requests recorded from the sender.
 
-The envelope names an organization and a customer of Dhanam, never a Janua
-user, and a key belongs to a Janua user. So no delivery of it, in any order or
-number, may change a key; and a Tezca plan must not be answered as done.
+These recordings name an organization and a customer of Dhanam, never a Janua
+user, and a key belongs to a Janua user. So no delivery of them, in any order
+or number, may change a key; and a Tezca plan must not be answered as done.
+Events that do name the buyer are in test_key_subscriptions.py.
 """
 
 import hashlib
@@ -14,8 +15,8 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.api import billing_stream_consumer
-from apps.api.billing_views import SUBJECT_NOT_PROVEN
-from apps.api.models import APIKey
+from apps.api.models import APIKey, KeyHolder, KeySubscription
+from apps.api.subscriptions import SUBJECT_NOT_PROVEN
 
 CAPTURED = json.loads(
     (
@@ -102,6 +103,8 @@ def test_no_order_or_repetition_changes_a_key(sequence, keys):
     for name in sequence:
         assert _deliver(name).status_code == 422
     assert _tiers() == keys
+    assert not KeySubscription.objects.exists()
+    assert not KeyHolder.objects.exists()
 
 
 def test_the_refusal_is_recorded(keys, caplog):
@@ -137,27 +140,24 @@ def test_a_body_that_was_not_the_one_signed_is_refused(keys):
     assert _tiers() == keys
 
 
-class TestTheEndOfAnotherProductsPlan:
-    """It never takes a Tezca key down."""
+class TestBodiesWithoutAReference:
+    """The older body and the stream cannot say which purchase they are about."""
 
-    BODY = {
-        "event": "subscription.cancelled",
-        "plan": "avala_institution",
-        "user_id": "user_synthetic_09",
-    }
+    BODY = {"plan": "tezca_institutional", "user_id": "user_synthetic_09"}
 
-    def test_on_the_webhook(self, keys):
-        assert _deliver(**_signed(self.BODY)).status_code == 400
+    @pytest.mark.parametrize(
+        "event", ["activated", "upgraded", "cancelled", "downgraded"]
+    )
+    def test_the_older_body_changes_no_key(self, event, keys):
+        body = {**self.BODY, "event": f"subscription.{event}"}
+
+        assert _deliver(**_signed(body)).status_code == 422
         assert _tiers() == keys
 
-    def test_on_the_stream(self, keys):
-        billing_stream_consumer._process_event(
-            "billing.subscription.cancelled", self.BODY
-        )
+    @pytest.mark.parametrize("event", ["created", "cancelled"])
+    def test_the_stream_changes_no_key(self, event, keys):
+        for plan in ("tezca_institutional", "tezca_essentials", "avala_institution"):
+            billing_stream_consumer._process_event(
+                f"billing.subscription.{event}", {**self.BODY, "plan": plan}
+            )
         assert _tiers() == keys
-
-    def test_a_tezca_plan_still_does(self, keys):
-        body = {**self.BODY, "plan": "tezca_institutional"}
-
-        assert _deliver(**_signed(body)).status_code == 200
-        assert _tiers() == {**keys, "unrelated": "free_member"}

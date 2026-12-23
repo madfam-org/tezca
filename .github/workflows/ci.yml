@@ -159,6 +159,9 @@ jobs:
     # comandos de publicación contra el motor real, así que también atraparía
     # una diferencia de backend que la aritmética no modela (una restricción
     # de la migración, una colación, un tipo).
+    #
+    # `test_key_subscriptions.py` corre aquí además de en la suite: sus pruebas
+    # de concurrencia necesitan bloqueos de fila, y en SQLite se omiten.
     services:
       postgres:
         image: postgres:16-alpine
@@ -194,6 +197,7 @@ jobs:
             tests/api/test_labor_seed_hcm.py \
             tests/api/test_labor_fundamentos_t1f.py \
             tests/api/test_labor_t1g.py \
+            tests/api/test_key_subscriptions.py \
             -v --no-cov
         env:
           PYTHONPATH: apps:.

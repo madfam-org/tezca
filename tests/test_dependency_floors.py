@@ -65,7 +65,8 @@ NODE_FLOORS = {
     # GHSA-mfr8-8qww-v76h). 16.4.1 was the GHSA-2464-fhr4-w9xw /
     # GHSA-673q-mjm6-r5xr floor (2026-10-22), 16.3.8 the GHSA-vcvr-r3jv-pc5j one.
     "next": "16.4.5",
-    "axios": "1.20.0",
+    # 1.21.0 is the GHSA-6746-99mh-37fc floor (2026-12-22).
+    "axios": "1.21.0",
 }
 
 
