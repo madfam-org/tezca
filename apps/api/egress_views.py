@@ -28,6 +28,7 @@ from .models import (
     APIUsageLog,
     ExportLog,
     FeatureInterest,
+    KeySubscription,
     NewsletterSubscription,
     Notification,
     UserAlert,
@@ -224,6 +225,21 @@ def _collect(janua_user_id, api_key_prefix):
             "created_at": _iso(k.created_at),
             "expires_at": _iso(k.expires_at),
             "last_used_at": _iso(k.last_used_at),
+        },
+    )
+
+    add(
+        "plan_subscriptions",
+        KeySubscription.objects.filter(holder_id=janua_user_id).order_by("created_at"),
+        lambda s: {
+            "reference": s.reference,
+            "plan": s.plan,
+            "tier": s.tier,
+            "highest_tier": s.highest_tier,
+            "ended_at": _iso(s.ended_at),
+            "last_event_id": s.last_event_id,
+            "last_event_at": _iso(s.last_event_at),
+            "created_at": _iso(s.created_at),
         },
     )
 
