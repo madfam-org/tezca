@@ -288,6 +288,13 @@ class APIKey(models.Model):
     tier = models.CharField(
         max_length=20, choices=Tier.choices, default=Tier.ESSENTIALS, db_index=True
     )
+    # The tier without a plan: what the key returns to when a plan ends. Empty
+    # until an operator sets a tier or a first plan raises the key. The database
+    # defaults let the previous build keep creating keys.
+    own_tier = models.CharField(
+        max_length=20, choices=Tier.choices, blank=True, default="", db_default=""
+    )
+    own_tier_by_operator = models.BooleanField(default=False, db_default=False)
     scopes = models.JSONField(
         default=list, help_text='e.g. ["read", "search", "export", "bulk"]'
     )

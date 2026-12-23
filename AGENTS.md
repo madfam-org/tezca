@@ -352,9 +352,9 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 ### Billing
 
 - Checkout URL: `settings.DHANAM_CHECKOUT_URL` (env `DHANAM_CHECKOUT_URL`, default `https://app.dhan.am/checkout`)
-- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam. A paid plan raises the keys of the one person the event proves, and its end lowers them. What an event must carry: [`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md)
+- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam. A paid plan raises the keys of the one person the event proves, and its end returns them to their own tier. What an event must carry: [`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md)
 - One writer: only `apps/api/subscriptions.py` lets a subscription change `APIKey.tier`. The billing stream and the older `{event, plan, user_id}` body do not
-- Rolling back: leave migrations `api.0040` and `api.0041` in place. An earlier build ignores what they add, and they hold which plans ended
+- Rolling back: leave migrations `api.0040` to `api.0042` in place. An earlier build ignores what they add, and they hold which plans ended
 - Secret: `DHANAM_WEBHOOK_SECRET` env var
 - Plan mappings: `tezca_community`, `tezca_essentials`, `tezca_academic`, `tezca_institutional`, `tezca_madfam` → corresponding tiers (legacy `tezca_pro`→`academic`)
 - Downgrade fallback: `free_member` (free tier for authenticated users)

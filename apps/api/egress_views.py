@@ -214,6 +214,8 @@ def _collect(janua_user_id, api_key_prefix):
             "owner_email": k.owner_email,
             "organization": k.organization,
             "tier": k.tier,
+            "own_tier": k.own_tier,
+            "own_tier_by_operator": k.own_tier_by_operator,
             "scopes": k.scopes,
             "allowed_domains": k.allowed_domains,
             "is_active": k.is_active,
