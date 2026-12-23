@@ -13,6 +13,13 @@
 const DHANAM_CHECKOUT_URL =
   process.env.NEXT_PUBLIC_DHANAM_CHECKOUT_URL || 'https://app.dhan.am/checkout';
 
+/**
+ * Where a subscriber changes or cancels a plan: Dhanam's own billing page. It
+ * asks for sign-in and knows the person from that session, so the link carries
+ * no user id.
+ */
+export const MANAGE_PLAN_URL = 'https://app.dhan.am/billing';
+
 export type TezaTier = 'anon' | 'free_member' | 'community' | 'essentials' | 'academic' | 'institutional' | 'madfam' | null;
 
 /**
