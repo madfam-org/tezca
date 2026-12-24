@@ -5,7 +5,7 @@ import { makeLangMock, langState } from '../helpers/lang-mock';
 
 // Mock next/navigation
 const mockReplace = vi.fn();
-const mockSearchParams = new URLSearchParams();
+let mockSearchParams = new URLSearchParams();
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ replace: mockReplace }),
     useSearchParams: () => mockSearchParams,
@@ -41,6 +41,7 @@ import LoginPage from '@/app/login/page';
 describe('LoginPage', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockSearchParams = new URLSearchParams();
         mockUseLang.mockReturnValue(langState('es'));
         mockUseAuth.mockReturnValue(defaultAuthState);
     });
@@ -62,6 +63,17 @@ describe('LoginPage', () => {
         mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true }));
         render(<LoginPage />);
         expect(mockReplace).toHaveBeenCalledWith('/cuenta');
+    });
+
+    it.each([
+        ['/cuenta/billing', '/cuenta/billing'],
+        ['https://example.test/cuenta', '/cuenta'],
+        ['//example.test', '/cuenta'],
+    ])('returns to a page on this site only: %s', (redirect, expected) => {
+        mockSearchParams = new URLSearchParams({ redirect });
+        mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true }));
+        render(<LoginPage />);
+        expect(mockReplace).toHaveBeenCalledWith(expected);
     });
 
     it('renders English content', () => {
