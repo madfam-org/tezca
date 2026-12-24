@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense } from "react";
 import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { OG_CARD } from '@/lib/og-card';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -29,20 +29,16 @@ export const metadata: Metadata = {
   title: "Tezca — El Espejo de la Ley",
   description: "Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales en formato digital con búsqueda avanzada y referencias cruzadas. Open Mexican law platform.",
   keywords: ["leyes mexicanas", "legislación mexicana", "leyes federales", "leyes estatales", "código civil", "Akoma Ntoso", "México", "Mexican law", "Tezca"],
-  alternates: {
-    canonical: SITE_URL,
-    languages: {
-      'es': SITE_URL,
-      'en': `${SITE_URL}?lang=en`,
-      'x-default': SITE_URL,
-    },
-  },
+  // NO canonical address and no `og:url` here. Next hands a layout's metadata to
+  // every page under it, so a canonical set here made each page that declares
+  // none (the catalogue, search, the not-found page) say it was a copy of the
+  // home page (found 2026-12-24). The home page declares its own in `app/page.tsx`.
   openGraph: {
     title: 'Tezca — El Espejo de la Ley',
     description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
     type: 'website',
     siteName: 'Tezca by MADFAM',
-    url: SITE_URL,
+    images: [OG_CARD],
   },
 };
 
@@ -87,7 +83,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden pb-8`}
+        className={`${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} font-sans antialiased min-h-screen flex flex-col bg-background text-foreground overflow-x-hidden`}
       >
         <a
           href="#main-content"
@@ -107,19 +103,21 @@ export default function RootLayout({
                 <AuthProvider>
                   <BookmarksProvider>
                     <ComparisonProvider>
-                      <Suspense fallback={null}>
-                        <PostHogProvider>
-                          <ReadingProgressBar />
-                          <Navbar />
-                          <main id="main-content" className="flex-1">{children}</main>
-                          <Footer />
-                          <ComparisonFloatingBar />
-                          <BackToTop />
-                          <Toaster theme="system" position="top-right" richColors />
-                          <PmfWidgetMount />
-                          <EcosystemBannerClient />
-                        </PostHogProvider>
-                      </Suspense>
+                      <PostHogProvider>
+                        <ReadingProgressBar />
+                        <Navbar />
+                        {/* No <Suspense> and no `loading.tsx` around every page: React sends what
+                            is inside one as a hidden block that a script reveals, so the text
+                            would be there and not visible. A page that reads the query string
+                            sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
+                        <main id="main-content" className="flex-1">{children}</main>
+                        <Footer />
+                        <ComparisonFloatingBar />
+                        <BackToTop />
+                        <Toaster theme="system" position="top-right" richColors />
+                        <PmfWidgetMount />
+                        <EcosystemBannerClient />
+                      </PostHogProvider>
                     </ComparisonProvider>
                   </BookmarksProvider>
                 </AuthProvider>

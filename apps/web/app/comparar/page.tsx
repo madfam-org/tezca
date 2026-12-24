@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import ComparisonView from '@/components/ComparisonView';
+import { OG_CARD } from '@/lib/og-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
         description: 'Herramienta de comparación lado a lado de legislación mexicana.',
         type: 'website',
         siteName: 'Tezca',
+        images: [OG_CARD],
     },
 };
 

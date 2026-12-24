@@ -90,6 +90,8 @@ def create_api_key(request):
         organization=data.get("organization", ""),
         janua_user_id=data.get("janua_user_id", ""),
         tier=tier,
+        own_tier=tier,
+        own_tier_by_operator=True,
         scopes=scopes,
         allowed_domains=allowed_domains,
         rate_limit_per_hour=data.get("rate_limit_per_hour"),
@@ -182,21 +184,31 @@ def update_api_key(request, prefix):
         "janua_user_id",
     ]
 
-    for field in updatable:
-        if field in data:
-            if field == "tier" and data[field] not in dict(APIKey.Tier.choices):
-                return Response(
-                    {"error": f"Invalid tier: {data[field]}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            setattr(api_key, field, data[field])
+    changed = [field for field in updatable if field in data]
+    for field in changed:
+        if field == "tier" and data[field] not in dict(APIKey.Tier.choices):
+            return Response(
+                {"error": f"Invalid tier: {data[field]}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        setattr(api_key, field, data[field])
 
-    api_key.save()
+    saved = list(changed)
+    if "tier" in changed:
+        # The operator's decision is what the key returns to when a plan ends.
+        api_key.own_tier = api_key.tier
+        api_key.own_tier_by_operator = True
+        saved += ["own_tier", "own_tier_by_operator"]
+
+    # Only what was asked for: a full save would write back the tier read above
+    # over one a subscription changed in the meantime.
+    if changed:
+        api_key.save(update_fields=saved)
     logger.info("API key updated: %s (prefix=%s)", api_key.name, prefix)
     posthog_analytics.track(
         posthog_analytics.get_distinct_id(request),
         "api_key.updated",
-        {"fields_changed": [f for f in updatable if f in data]},
+        {"fields_changed": changed},
     )
 
     return Response(

@@ -9,8 +9,8 @@ Built on [FastMCP](https://github.com/modelcontextprotocol/python-sdk) with Stre
 ```bash
 # Install and run
 cd packages/mcp-server
-uv sync
-uv run main.py          # Starts on :8000
+uv sync --locked
+TEZCA_API_URL=https://api.tezca.mx/api/v1 MCP_HOST=127.0.0.1 uv run main.py
 
 # Health check
 curl http://localhost:8000/health
@@ -91,6 +91,11 @@ builds or deploys this image. Releases go to PyPI on `mcp-v*` tags.
 
 ## Client Configuration
 
+Start the local server from Quick Start before connecting a client. Its MCP
+transport listens on loopback and reads the public Tezca API at
+`https://api.tezca.mx/api/v1`. Set `TEZCA_API_URL` explicitly if your server
+should read a different Tezca installation.
+
 ### Claude Desktop
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
@@ -100,7 +105,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
   "mcpServers": {
     "tezca": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.tezca.mx/mcp"]
+      "args": ["mcp-remote", "http://127.0.0.1:8000/mcp", "--allow-http"]
     }
   }
 }
@@ -115,7 +120,7 @@ Add to MCP settings:
   "mcpServers": {
     "tezca": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.tezca.mx/mcp"]
+      "args": ["mcp-remote", "http://127.0.0.1:8000/mcp", "--allow-http"]
     }
   }
 }
@@ -125,13 +130,13 @@ Add to MCP settings:
 
 ```bash
 pip install tezca-mcp
-tezca-mcp
+TEZCA_API_URL=https://api.tezca.mx/api/v1 MCP_HOST=127.0.0.1 tezca-mcp
 ```
 
 Or with uv:
 
 ```bash
-uvx tezca-mcp
+TEZCA_API_URL=https://api.tezca.mx/api/v1 MCP_HOST=127.0.0.1 uvx tezca-mcp
 ```
 
 ## Health check
@@ -180,7 +185,7 @@ uv sync --all-extras
 uv run pytest tests/ -v
 
 # Run integration tests (against live API)
-TEZCA_API_URL=https://tezca.mx/api/v1 uv run pytest tests/test_integration.py -v
+TEZCA_API_URL=https://api.tezca.mx/api/v1 uv run pytest tests/test_integration.py -v
 
 # Lint
 uv run ruff check .
@@ -193,7 +198,7 @@ Client (Claude/Cursor/etc.)
     ↓ MCP (Streamable HTTP)
 Tezca MCP Server (FastMCP + uvicorn)
     ↓ httpx (async)
-Tezca REST API (tezca.mx/api/v1)
+Tezca REST API (api.tezca.mx/api/v1)
     ↓
 Elasticsearch (3.5M articles) + PostgreSQL (35K laws)
 ```

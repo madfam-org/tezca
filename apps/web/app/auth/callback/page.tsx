@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@janua/nextjs';
+import { safeReturnPath } from '@/lib/return-path';
 
 /**
  * Janua OIDC/PKCE callback landing (redirect_uri = https://tezca.mx/auth/callback,
@@ -22,8 +23,8 @@ function CallbackContent() {
     const error = searchParams.get('error');
     const errorDescription = searchParams.get('error_description');
     // The provider strips the query after exchanging, so `state` may already be
-    // gone; fall back to the account home.
-    const redirectTo = searchParams.get('state') || '/cuenta';
+    // gone, or be an opaque value; both go to the account home.
+    const redirectTo = safeReturnPath(searchParams.get('state'));
 
     useEffect(() => {
         if (!error) return;

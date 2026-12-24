@@ -46,6 +46,7 @@ from .export_views import (
     export_quota,
     export_txt,
 )
+from .fiscal_reference_views import retencion_intereses_list, udi_current, udi_list
 from .fiscal_views import (
     isn_list,
     minimos_list,
@@ -65,6 +66,7 @@ from .judicial_views import (
     judicial_stats,
 )
 from .labor_views import labor_rules_list, law_article_vigente, sat_catalogos_list
+from .law_index_views import law_heads, law_index
 from .law_views import (
     LawDetailView,
     LawListView,
@@ -180,6 +182,8 @@ urlpatterns = [
     path("resolve/", resolve, name="resolve"),
     path("stats/", law_stats, name="law-stats"),
     path("laws/exists/", laws_exist, name="laws-exist"),
+    path("law-index/", law_index, name="law-index"),
+    path("law-heads/", law_heads, name="law-heads"),
     path("laws/", LawListView.as_view(), name="law-list"),
     path("laws/<str:law_id>/", LawDetailView.as_view(), name="law-detail"),
     path("laws/<str:law_id>/search/", law_search, name="law-search"),
@@ -237,6 +241,13 @@ urlpatterns = [
         "fiscal/tipo-cambio/current/",
         tipo_cambio_current,
         name="fiscal-tipo-cambio-current",
+    ),
+    path("fiscal/udi/", udi_list, name="fiscal-udi-list"),
+    path("fiscal/udi/current/", udi_current, name="fiscal-udi-current"),
+    path(
+        "fiscal/retencion-intereses/",
+        retencion_intereses_list,
+        name="fiscal-retencion-intereses-list",
     ),
     path("fiscal/tables/", tables_list, name="fiscal-tables-list"),
     path("fiscal/tables/<int:year>/", tables_by_year, name="fiscal-tables-by-year"),

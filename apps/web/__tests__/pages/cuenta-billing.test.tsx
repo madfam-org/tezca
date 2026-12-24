@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockAuth } from '../helpers/auth-mock';
 
@@ -60,10 +60,7 @@ describe('/cuenta/billing', () => {
         mockUseAuth.mockReset();
         mockMonetization.mockReset();
         mockMonetization.mockReturnValue(false);
-        vi.spyOn(global, 'fetch').mockResolvedValue({
-            ok: true,
-            json: async () => ({ invoices: [] }),
-        } as Response);
+        vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
     });
 
     describe('when MONETIZATION_ENABLED=false (pre-monetization)', () => {
@@ -81,7 +78,7 @@ describe('/cuenta/billing', () => {
             expect(gate.dataset.feature).toBe('billing');
         });
 
-        it('does not call Dhanam invoice API', () => {
+        it('does not call Dhanam', () => {
             render(<BillingPage />);
             expect(global.fetch).not.toHaveBeenCalled();
         });
@@ -117,7 +114,7 @@ describe('/cuenta/billing', () => {
             expect(screen.queryByText(/portal de cliente/i)).not.toBeInTheDocument();
         });
 
-        it('does NOT fetch invoices for unpaid user', () => {
+        it('does not call Dhanam for an unpaid user', () => {
             render(<BillingPage />);
             expect(global.fetch).not.toHaveBeenCalled();
         });
@@ -140,60 +137,22 @@ describe('/cuenta/billing', () => {
             expect(screen.getByText(/portal de cliente/i)).toBeInTheDocument();
         });
 
-        it('fetches invoices from Dhanam scoped to the current user', async () => {
+        it('sends the subscriber to the signed-in billing page, without a user id', () => {
             render(<BillingPage />);
-            await waitFor(() => {
-                expect(global.fetch).toHaveBeenCalled();
-            });
-            const fetchedUrl = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
-            expect(fetchedUrl).toContain('/v1/invoices');
-            expect(fetchedUrl).toContain('product=tezca');
-            expect(fetchedUrl).toContain('user_id=user-123');
+            const link = screen.getByText(/portal de cliente/i).closest('a');
+            expect(link).toHaveAttribute('href', 'https://app.dhan.am/billing');
         });
 
-        it('renders the empty-state message when Dhanam returns no invoices', async () => {
+        it('says in Spanish what the portal is for, and promises no invoice files', () => {
             render(<BillingPage />);
-            await waitFor(() => {
-                expect(
-                    screen.getByText(/Sin facturas aún|No invoices yet/i),
-                ).toBeInTheDocument();
-            });
+            expect(screen.getByText(/consulta tu historial de pagos/i)).toBeInTheDocument();
+            expect(screen.queryByText(/descarg|download/i)).not.toBeInTheDocument();
         });
 
-        it('renders an invoice row when Dhanam returns one', async () => {
-            (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
-                ok: true,
-                json: async () => ({
-                    invoices: [
-                        {
-                            id: 'inv_1',
-                            issued_at: '2026-04-01T00:00:00Z',
-                            amount_mxn: 599,
-                            status: 'paid',
-                            pdf_url: 'https://example.test/invoice.pdf',
-                            cfdi_xml_url: 'https://example.test/cfdi.xml',
-                        },
-                    ],
-                }),
-            } as Response);
-
+        it('shows no invoice list and sends nothing about the person to Dhanam', () => {
             render(<BillingPage />);
-            await waitFor(() => {
-                expect(screen.getByText('PDF')).toBeInTheDocument();
-                expect(screen.getByText('CFDI 4.0')).toBeInTheDocument();
-            });
-        });
-
-        it('handles Dhanam API failure gracefully (empty state, no crash)', async () => {
-            (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
-                new Error('network'),
-            );
-            render(<BillingPage />);
-            await waitFor(() => {
-                expect(
-                    screen.getByText(/Sin facturas aún|No invoices yet/i),
-                ).toBeInTheDocument();
-            });
+            expect(screen.queryByText(/historial de facturas|sin facturas/i)).not.toBeInTheDocument();
+            expect(global.fetch).not.toHaveBeenCalled();
         });
     });
 });

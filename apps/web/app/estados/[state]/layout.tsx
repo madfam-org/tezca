@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getStateSeo } from '@/lib/states';
+import { OG_CARD } from '@/lib/og-card';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
@@ -35,6 +36,7 @@ export async function generateMetadata({
             type: 'website',
             url,
             siteName: 'Tezca',
+            images: [OG_CARD],
         },
     };
 }

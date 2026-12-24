@@ -1,5 +1,6 @@
 """User-scoped API key management (self-serve create, list, rename, revoke)."""
 
+from django.db import transaction
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -8,6 +9,7 @@ from . import posthog_analytics
 from .apikeys import generate_api_key
 from .models import APIKey
 from .preference_views import _get_user_id
+from .subscriptions import person_of, tiers_for_new_key
 from .tier_permissions import check_feature
 
 MAX_ACTIVE_KEYS_PER_USER = 5
@@ -45,8 +47,18 @@ def user_apikey_list_create(request):
         keys = list(qs)
         return Response({"keys": [_serialize_key(k) for k in keys], "total": len(keys)})
 
-    # POST — create a new key
-    user_tier = getattr(request.user, "tier", "free_member")
+    # POST — create a new key. The person is locked while its tier is decided.
+    with transaction.atomic():
+        return _create_key(request, user_id)
+
+
+def _create_key(request, user_id):
+    tiers = tiers_for_new_key(
+        person_of(user_id),
+        getattr(request.user, "tier", "free_member"),
+        getattr(request.user, "api_key_prefix", ""),
+    )
+    user_tier = tiers["tier"]
 
     if user_tier == "anon":
         return Response(
@@ -91,8 +103,8 @@ def user_apikey_list_create(request):
         name=name[:200],
         owner_email=getattr(request.user, "email", ""),
         janua_user_id=user_id,
-        tier=user_tier,
         scopes=scopes,
+        **tiers,
     )
 
     posthog_analytics.track(

@@ -37,35 +37,16 @@ export function JanuaProvider({
 export function AdminAuthBridge({ children }: { children: React.ReactNode }) {
     const { client } = useJanua();
 
-    // Hydrate SDK localStorage from SSO token bridge cookie (set by /api/auth/callback)
     useEffect(() => {
-        if (typeof document === "undefined") return;
-        const match = document.cookie.match(/(?:^|;\s*)janua-sso-tokens=([^;]*)/);
-        if (match) {
-            try {
-                const tokens = JSON.parse(decodeURIComponent(match[1]));
-                localStorage.setItem("janua_access_token", tokens.access_token);
-                if (tokens.refresh_token) {
-                    localStorage.setItem("janua_refresh_token", tokens.refresh_token);
-                }
-                if (tokens.expires_at) {
-                    localStorage.setItem("janua_token_expires_at", String(tokens.expires_at));
-                }
-            } catch {
-                // ignore malformed cookie
-            }
-            // Delete the bridge cookie
-            document.cookie = "janua-sso-tokens=; path=/; max-age=0";
-            // Reload so JanuaProvider picks up the new tokens
-            window.location.reload();
-            return;
+        const sessionChanged = /(?:^|;\s*)janua-session-changed=1(?:;|$)/.test(document.cookie);
+        if (sessionChanged) {
+            document.cookie = "janua-session-changed=; path=/; max-age=0";
+            localStorage.removeItem("janua_access_token");
+            localStorage.removeItem("janua_refresh_token");
+            localStorage.removeItem("janua_token_expires_at");
         }
-
-        // If no SSO bridge cookie, check for an existing server-side session.
-        // This avoids the Janua SDK's built-in /auth/me XHR that fails with CORS.
-        const hasToken = !!localStorage.getItem("janua_access_token");
-        if (!hasToken) {
-            fetch("/api/auth/me")
+        if (sessionChanged || !localStorage.getItem("janua_access_token")) {
+            fetch("/api/auth/me", { cache: "no-store" })
                 .then((res) => {
                     if (!res.ok) return;
                     return res.json();

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@tezca/ui';
 import type { Metadata } from 'next';
 import { API_BASE_URL } from '@/lib/config';
+import { OG_CARD } from '@/lib/og-card';
 
 export function generateMetadata(): Metadata {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -24,6 +25,7 @@ export function generateMetadata(): Metadata {
         'Explora la legislación mexicana por categoría jurídica.',
       type: 'website',
       siteName: 'Tezca',
+      images: [OG_CARD],
     },
   };
 }

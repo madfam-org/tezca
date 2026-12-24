@@ -71,8 +71,8 @@ Tezca (tezca.mx) is Mexico's open law platform. 30,000+ laws and 3.5M+ Elasticse
 
 | Directory | Stack | Purpose |
 |-----------|-------|---------|
-| `apps/web` | Next.js 16 (16.3.8 floor), React 19, Tailwind 4 | Public site (tezca.mx) |
-| `apps/admin` | Next.js 16 (16.3.8 floor), React 19 | Internal admin panel |
+| `apps/web` | Next.js 16 (16.4.5 floor), React 19, Tailwind 4 | Public site (tezca.mx) |
+| `apps/admin` | Next.js 16 (16.4.5 floor), React 19 | Internal admin panel |
 | `apps/api` | Django 5, DRF | REST API |
 | `apps/indigo` | Django settings, WSGI, Celery | Django project root |
 | `apps/parsers` | Python | Law text parsing pipeline |
@@ -131,7 +131,7 @@ npm run dev:all                     # both concurrently
 | `NPM_MADFAM_TOKEN` | -- | Needed in `.npmrc` for `@janua/*` and `@tezca/*` private packages |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000/api/v1` | API base for frontend apps |
 | `DB_ENGINE` | sqlite3 | Set to `django.db.backends.postgresql` for Postgres |
-| `INTERNAL_API_URL` | falls back to `NEXT_PUBLIC_API_URL` | Server-side API URL for SSR inside Docker (e.g. `http://api:8000/api/v1`) |
+| `INTERNAL_API_URL` | falls back to `NEXT_PUBLIC_API_URL` | Server-side API URL for reads that stay inside Docker or the cluster (`http://api:8000/api/v1` in Compose; `http://tezca-api.tezca.svc.cluster.local:8000/api/v1` in `k8s/production`). Today only the `/sitemap.xml` law inventory uses it; law, category and OG pages read `API_BASE_URL` |
 | `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Redis for Celery tasks |
 | `TEZCA_ADMIN_USER_IDS` | `""` | Comma-separated Janua user IDs allowed admin access |
 | `DHANAM_CHECKOUT_URL` | `https://app.dhan.am/checkout` | Billing checkout URL (used by tier gates) |
@@ -168,6 +168,10 @@ poetry run pytest tests/parsers/test_parser_v2.py    # parser tests (100 tests)
 # Spot-check tests (data integrity across pipeline layers)
 poetry run pytest -m spotcheck -v
 python manage.py spot_check --golden-set             # management command
+
+# Official-text parity (read-only): missing/mismatched articles and transitorio
+# or fe-de-erratas text under substantive ids, against a Chamber PDF
+python manage.py check_source_parity --law-id liva --source-url https://www.diputados.gob.mx/LeyesBiblio/pdf/LIVA.pdf
 
 # Web (vitest, 976 tests across 108 files as of 2026-11-09; 63% coverage with all:true)
 cd apps/web && npx vitest run
@@ -311,6 +315,10 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
 
+`GET /api/v1/law-index/` (every law id, one response) and `GET /api/v1/law-heads/` (every law's name, tier, category, state, status and source, one response) replace this throttle with their own, shared: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
+
+The web server is one anonymous client for every visitor and crawler at once, so a server-side read of `/laws/<id>/` per rendered page is throttled within seconds. A page that must render for every law reads an inventory instead: `/law-index/` for the sitemap, `/law-heads/` for the law page's head (`apps/web/lib/law-heads.ts`).
+
 ### Tier-Based Access Control
 
 6-tier hierarchy defined in `apps/api/tier_permissions.py` (single source of truth):
@@ -341,15 +349,18 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 - **Pricing source-of-truth**: `internal-devops/decisions/2026-04-25-tulana-ecosystem-pricing.md`. Tezca tiers: Community 199 / Essentials 599 / Institutional 1,999 MXN/mo. Anchored on Tulana v0.1 competitor band (vLex, Doctrina AI, LegalTracker MX). **Confidence: low** — pending v0.2 WTP automation.
 - **PMF measurement**: per RFC 0013, NPS + Sean Ellis + retention via `@madfam/pmf-widget` → Tulana `/v1/pmf/*` endpoints. Composite PMF Score gates the `MONETIZATION_ENABLED` flip from InterestGate → checkout.
   - **Integration status (2026-04-26):** Wired into `apps/web` via `components/pmf/PmfWidgetMount.tsx`, mounted in the root `app/layout.tsx` (renders nowhere visible until activated). Gates: feature flag `NEXT_PUBLIC_PMF_WIDGET_ENABLED` (default `false`) + `auth.isAuthenticated` + path-prefix exclusion list (`/login`, `/bienvenida`, `/admin`). `productSlug=tezca`, `apiUrl=$NEXT_PUBLIC_TULANA_API_URL` (default `https://tulana-api.madfam.io`), triggers: NPS afterSession=5 / dismissCooldown=30d, Sean Ellis afterSession=3 / dismissCooldown=45d, smile after 3 `law_viewed` actions. Activation is operator-gated: requires (1) `NPM_MADFAM_TOKEN` rotation so `@madfam/pmf-widget@^0.1.0` can publish + install, (2) deletion of `apps/web/types/madfam-pmf-widget.d.ts` once the published `.d.ts` ships, (3) flipping `NEXT_PUBLIC_PMF_WIDGET_ENABLED=true` in the deployed env. The dynamic import is fail-closed — a missing module never breaks the page.
-- **Monetization architecture (full ecosystem)**: `internal-devops/ecosystem/monetization-architecture-2026-04-26.md`. Tezca enforces tiers via `SubscriptionThrottleGuard` but does not mint them — Dhanam owns subscription state and fans out `subscription.activated|upgraded|cancelled` events. Tezca tier names are defined in Dhanam catalog (`tezca-free`, `tezca-pro`, `tezca-enterprise`).
+- **Monetization architecture (full ecosystem)**: `internal-devops/ecosystem/monetization-architecture-2026-04-26.md`. Tezca enforces tiers via `SubscriptionThrottleGuard` but does not mint them — Dhanam owns subscription state and fans out `subscription.activated|upgraded|cancelled` events. Tezca tier names follow Dhanam's catalogue: free, essentials, academic, institutional, enterprise (2026-11-26). `pro` and `pro_plus` remain in the catalogue but are not for sale.
 
 ### Billing
 
 - Checkout URL: `settings.DHANAM_CHECKOUT_URL` (env `DHANAM_CHECKOUT_URL`, default `https://app.dhan.am/checkout`)
-- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam, upgrades/downgrades API key tiers
+- Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam. A paid plan raises the keys of the one person the event proves, and its end returns them to their own tier. What an event must carry: [`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md)
+- One writer: only `apps/api/subscriptions.py` lets a subscription change `APIKey.tier`. The billing stream and the older `{event, plan, user_id}` body do not
+- Rolling back: leave migrations `api.0040` to `api.0042` in place. An earlier build ignores what they add, and they hold which plans ended
 - Secret: `DHANAM_WEBHOOK_SECRET` env var
 - Plan mappings: `tezca_community`, `tezca_essentials`, `tezca_academic`, `tezca_institutional`, `tezca_madfam` → corresponding tiers (legacy `tezca_pro`→`academic`)
 - Downgrade fallback: `free_member` (free tier for authenticated users)
+- What production does with a purchase as of 2026-11-26 (checkout off, no webhook sent to Tezca, no trial): see [Commercial pipeline state (2026-11-26)](#commercial-pipeline-state-2026-11-26).
 
 ### Trials
 
@@ -385,9 +396,9 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 ### Billing UI (`/cuenta/billing`)
 
 - Customer-facing billing surface delegating to Dhanam (Track 4 / `docs/strategy/FEATURE_PARITY_PLAN_2026-04-27.md` §3.3).
-- Tezca holds **zero** Stripe keys. Tezca calls `api.dhan.am/v1/portal` and `api.dhan.am/v1/invoices`; Dhanam owns subscription state.
-- Two display modes: `MONETIZATION_ENABLED=false` → InterestGate fallback; `MONETIZATION_ENABLED=true` → current-plan card + customer-portal CTA + invoice history table (PDF + CFDI 4.0 XML download links).
-- Webhook flow handled by `apps/api/billing_stream_consumer.py` (Redis stream `madfam:billing-events`, consumer group `tezca-consumers`). `subscription.activated|cancelled` events map to `APIKey.tier` updates.
+- Tezca holds **zero** Stripe keys. The manage button opens `app.dhan.am/billing` (sign-in there), where the payment history is. Tezca shows no invoices of its own. Dhanam owns subscription state.
+- Two display modes: `MONETIZATION_ENABLED=false` → InterestGate fallback; `MONETIZATION_ENABLED=true` → current-plan card + customer-portal CTA for paid tiers, `TierComparison` for the rest.
+- `apps/api/billing_stream_consumer.py` reads the Redis stream `madfam:billing-events` (consumer group `tezca-consumers`) and only logs what it reads: those events cannot prove whose plan it is, so they never change `APIKey.tier`. Signed-in users are gated on the `tezca_tier` token claim (`apps/api/middleware/tier_permissions.py`).
 
 ### Route Conventions
 
@@ -538,7 +549,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/tier_throttles.py` | Rate limiting by tier (imports from tier_permissions) |
 | `apps/api/posthog_analytics.py` | PostHog telemetry — `init_posthog()`, `track()`, `identify()`, `get_distinct_id(request)`. No-op when `POSTHOG_API_KEY` is unset |
 | `apps/web/lib/analytics/posthog.ts` | Frontend PostHog — `initPostHog()`, `trackEvent()`, `identifyUser()`, `resetUser()`. No-op when `NEXT_PUBLIC_POSTHOG_KEY` is unset |
-| `apps/api/billing_views.py` | Dhanam billing webhook receiver (HMAC-verified tier upgrades) |
+| `apps/api/billing_views.py` | Dhanam billing webhook receiver: signature, response codes |
+| `apps/api/subscriptions.py` | What a paid plan does to a person's keys: proof, order, exits, the tier of a new key |
 | `apps/api/trial_views.py` | Trial start/status endpoints, duration constants from settings |
 | `apps/web/lib/billing.ts` | Checkout URL builders (`getCheckoutUrl`, `getTrialCheckoutUrl`, `hasPaidAccess`) |
 | `apps/web/lib/pricing.ts` | Pricing constants (PRICING, PROMO) for frontend tier cards |
@@ -553,11 +565,17 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/crm_sync.py` | CRM webhook dispatch — sends interest.created and newsletter.subscribed events to phynd-crm (no-ops when CRM_WEBHOOK_URL not set) |
 | `apps/indigo/settings.py` | Django settings, Celery Beat schedule |
 | `apps/web/lib/config.ts` | API_BASE_URL, INTERNAL_API_URL |
+| `apps/api/law_index_views.py` | `GET /api/v1/law-index/`: every law id with its `updated_at` (UTC) in one response, `[official_id, updated_at]` pairs ordered by id. `GET /api/v1/law-heads/`: the same inventory with each law's name, short name, tier, category, state, status and source; each row follows the response's `fields`, so a reader maps by name. Each rendered body is cached 1 h (`law-index:v1`, `law-heads:v1`); the tier throttle is replaced by its own limit, 30 requests an hour per client IP (`LawIndexThrottle`). Tests: `tests/api/test_law_index_views.py` |
+| `apps/web/lib/sitemap-laws.ts` | Law inventory for `/sitemap.xml` (rendered per request). Each refresh first asks `/law-index/` (one request; its dates become each law page's `lastModified`). If that fails it falls back to reading `/laws/` in the background, one page at a time, waiting out `429 Retry-After` (capped at 65 s): the API's anonymous limit (10/min, 100/h per client) makes a full read of 30,000+ laws take over an hour. A request waits at most 15 s; before the first complete read (new pod) it lists the laws read so far and logs an error with the missing count, never a 5xx. The complete list is kept in memory 24 h, then served stale while it refreshes |
+| `apps/web/lib/law-heads.ts` | Every law's head (name, tier, category, state, status, source) in memory, for `app/leyes/[id]`: title, description, canonical address, Open Graph tags, JSON-LD and the preview picture. One request to `/law-heads/` inside the cluster fills it; it is served 1 h, then stale while it refreshes; a failed refresh keeps the last copy. An id it does not hold is asked for once at `/laws/<id>/` and remembered 10 min. Three answers, kept apart: `found`; `missing` (only a 404 from the API), which renders the not-found page; `unknown`, which renders the site's title with the page's own canonical address and never «not found». Before 2026-12-24 the page asked `/laws/<id>/` per render, was throttled, and rendered «Ley no encontrada» with the home page as canonical for nearly every law. Tests: `apps/web/__tests__/lib/law-heads.test.ts`, `apps/web/__tests__/app/leyes/law-page-head.test.tsx` |
+| `apps/web/middleware.ts`, `apps/web/lib/law-route.ts` | A law that does not exist answers HTTP 404, decided in the middleware before any page renders, from `lookupLawHead` (its own copy of the inventory): `found` goes on to the page; `missing` is rewritten to a path nothing matches, so Next answers 404 with `app/not-found.tsx`; `unknown` goes on and never 404s. The page cannot do it: `loading.tsx` at the root and on the route make it stream, and a streamed response has sent 200 before `notFound()` runs (measured 2026-12-24: 200 with `noindex`). The root layout declares no canonical address, because every page under it would inherit it; the home page declares its own in `app/page.tsx`. Tests: `apps/web/__tests__/middleware.test.ts`, `__tests__/lib/law-route.test.ts`, `__tests__/app/canonical-inheritance.test.tsx` |
+| `apps/web/lib/law-labels.ts` | The one list of Spanish words for what the API's `category` and `tier` columns hold. `category` carries raw keys in two vocabularies: the kind of instrument keyed in Spanish (`ley`, `norma_oficial_mexicana`) and, for some federal laws, the subject keyed in English (`constitutional`, `intellectual_property`). A law's preview picture and its meta description print words from here, never the key; a value that says nothing (`uncategorized`, `unknown`, `otros`) shows nothing; a value the list does not know is spelled out from its key. The test pins the 40 values the inventory held on 2026-12-24. The law page's own badges (`components/laws/LawHeader.tsx`, `RelatedLaws.tsx`) still print the raw key in every language. Tests: `apps/web/__tests__/lib/law-labels.test.ts`, `__tests__/app/leyes/law-picture.test.tsx` |
+| `scripts/ci/web-image-smoke.sh` | CI job «Web image, run like the pod»: builds the web image as the deploy does and runs it under the pod's limits (read-only root, 512 MB, half a CPU, the image's user, a network with no way out), twice. With no API to reach: a law page and its preview picture are still served and nothing answers 404. Beside a stub API (Node, run from the same image): a listed law has its own name and a PNG picture, a law missing from the inventory but known to the API is found, and a law that does not exist answers HTTP 404 with `noindex` and no canonical address. Bodies are read whole, because a picture that fails while it streams has a good status. Added after every law's picture had answered 502 since 2026-03-17 (a `<div>` with two children and no `display`, which the renderer refuses) with no test drawing it; the unit test that now draws it is `apps/web/__tests__/app/leyes/law-picture.test.tsx` |
 | `apps/web/lib/auth-token.ts` | Shared Janua auth token retrieval utility |
 | `apps/web/components/providers/AuthContext.tsx` | Janua JWT auth state |
 | `apps/web/components/TierGate.tsx` | Tier-gating upgrade prompts (4 variants, i18n, countdown) |
 | `apps/web/components/InterestGate.tsx` | Pre-monetization interest-capture component (4 variants, email form, wishlist, i18n). Shown when `MONETIZATION_ENABLED=false`. Fires `funnel.premium_interest` for `early_access` feature |
-| `apps/web/app/bienvenida/page.tsx` | UTM-aware landing page for social media traffic. Reads `utm_source/medium/campaign` params. Newsletter signup → CRM dispatch. Account CTA after subscription. PostHog `funnel.landing_viewed` + `funnel.newsletter_subscribed` |
+| `apps/web/app/bienvenida/page.tsx` | UTM-aware landing page for social media traffic. Reads `utm_source/medium/campaign` params. Newsletter signup → CRM dispatch. Account CTA after subscription. PostHog `funnel.landing_viewed` + `funnel.newsletter_subscribed` are coded but not sent: no build passes `NEXT_PUBLIC_POSTHOG_KEY` (2026-11-26) |
 | `apps/web/app/login/page.tsx` | Login/signup page — renders Janua SignIn/SignUp with redirect support |
 | `apps/web/app/cuenta/page.tsx` | Account page — profile card, quick links (bookmarks, notes, alerts, API keys), tier comparison |
 | `apps/web/app/cuenta/apikeys/page.tsx` | Self-serve API key management — list, create, copy secret, revoke. InterestGate for anon |
@@ -592,8 +610,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/chat/selva_client.py` | OpenAI-compatible HTTP client + mock; selected via `CHAT_BACKEND` env. Tezca holds zero LLM API keys |
 | `apps/api/chat/retriever.py` | RAG retrieval over articles ES index; builds system prompt with `[law_id#article_id]` citation format |
 | `apps/api/chat/views.py` | `POST /api/v1/chat/preguntar/` view with 4 gating layers (CHAT_ENABLED → auth → RequireFeature("chat") → daily budget) |
-| `apps/api/billing_stream_consumer.py` | Redis Streams consumer for `madfam:billing-events` (subscription.activated|cancelled → APIKey.tier) |
-| `apps/web/app/cuenta/billing/page.tsx` | Customer-facing billing page — Dhanam-delegated portal CTA + invoice history (PDF + CFDI). Two modes via `MONETIZATION_ENABLED` |
+| `apps/api/billing_stream_consumer.py` | Redis Streams consumer for `madfam:billing-events` (log only, never changes a key) |
+| `apps/web/app/cuenta/billing/page.tsx` | Customer-facing billing page — current plan + Dhanam-delegated portal CTA. Two modes via `MONETIZATION_ENABLED` |
 | `packages/mcp-server/main.py` | MCP server entry point (FastMCP + uvicorn) |
 | `packages/mcp-server/tools/` | 16 MCP tools proxying REST API |
 | `apps/api/es_index_manager.py` | ES alias management (zero-downtime reindex) |
@@ -654,7 +672,7 @@ type Lang = 'es' | 'en' | 'nah';
 
 13. **`@types/react` lockfile dedup:** The monorepo can end up with multiple `@types/react` versions (e.g. 19.2.10 in workspaces, 19.2.14 at root), causing Radix component type errors (`Key` type mismatch). Fix by removing nested `node_modules/@types/react` entries from `package-lock.json` and running `npm install`.
 
-14. **`Protect` component:** `@janua/nextjs` `Protect` uses `redirectTo` prop, not `redirectUrl`.
+14. **Signed-in pages:** `app/cuenta/layout.tsx` guards everything under `/cuenta` with `RequireSignIn` (`apps/web/components/RequireSignIn.tsx`); pages add no guard of their own. Do not use `Protect` from `@janua/nextjs`: in 0.1.6 `Protect` redirects before the provider knows who the person is. Read any return address through `safeReturnPath` (`apps/web/lib/return-path.ts`).
 
 14a. **Never render `@janua/nextjs`'s `JanuaProvider` directly.** Use the app wrapper (`apps/web/lib/janua.tsx`, `apps/admin/lib/auth.tsx`). It builds the server-side client with `autoRefreshTokens: false`, because `@janua/typescript-sdk` 0.1.x leaks a never-cleared 60 s interval per `JanuaClient` and the provider builds one per server render (tezca-web OOM-restarted every 20–46 h until 2026-11). The decision must stay in the `'use client'` module: the root layout is a server component, where `typeof window` is always `undefined`. Remove the guard after bumping to `@janua/typescript-sdk` 0.1.5 (the characterisation test in `__tests__/lib/janua-config.test.ts` fails then). Details: `docs/deployment/PRODUCTION_DEPLOYMENT.md` Gotcha 14.
 
@@ -679,7 +697,7 @@ type Lang = 'es' | 'en' | 'nah';
 - MCP server publishes to PyPI on `mcp-v*` tags via OIDC trusted publisher
 - Deploy workflows push digest commits that can race with subsequent pushes -- use `git pull --rebase` before pushing
 - `deploy-web.yml` / `deploy-admin.yml` do NOT trigger on the root `package-lock.json`. A fix that only changes the root lockfile merges without shipping; dispatch both workflows by hand (`deploy_ack=production`, `reason` >= 12 chars). `deploy-api.yml` does trigger on `pyproject.toml` / `poetry.lock`. Command and rationale: `SECURITY.md` → "Security baseline"
-- Dependency security floors (next 16.3.8, axios 1.20.0, PyJWT 2.15.1, urllib3 2.8.0, WeasyPrint 70.0, plus the MCP server `uv.lock` floors) are pinned by `tests/test_dependency_floors.py`; raise a floor with the bump, never lower it
+- Dependency security floors (next 16.4.5, axios 1.20.0, PyJWT 2.15.1, urllib3 2.8.0, WeasyPrint 70.0, plus the MCP server `uv.lock` floors) are pinned by `tests/test_dependency_floors.py`; raise a floor with the bump, never lower it
 - R2 storage tests use `pytest.mark.skipif(not _has_boto3)` -- they skip in CI where boto3 is not installed
 - WeasyPrint and the other optional deps are not installed in CI. The PDF export success path is tested with WeasyPrint replaced (`tests/api/test_export_pdf_render.py`). Real rendering is a manual check (`docs/guides/TESTING_STRATEGY.md`). The full skip inventory and the one known flaky test are in the same doc
 - MCP server `/health` is registered with `@mcp.custom_route("/health", methods=["GET"])` in `packages/mcp-server/main.py`. Starlette 1.0 removed `@app.route`. `tests/test_app.py` imports `main` so an import-time break fails CI. `/mcp` answers 421 to any `Host` other than `127.0.0.1`/`localhost`/`[::1]` (FastMCP DNS-rebinding protection; see `packages/mcp-server/README.md`). The MCP Dockerfile installs from `uv.lock` with `uv sync --locked`
@@ -701,6 +719,43 @@ These gates run as discrete CI steps and fail the merge on regression:
 | CodeQL | 0 new alerts on PR | weekly + on-push |
 
 Backend coverage gate has been ratcheted 44 → 48 → 51 → 54 → 56 → 60 across PRs #56, #77–80, and the WS-R1 push (PR #82). WS-R1 is now done; next ratchet is gated on WS-R5/R6 maturing per `docs/strategy/A_PLUS_PROGRESS_2026-04-27.md`.
+
+## Commercial pipeline state (2026-11-26)
+
+What is true for Tezca at each stage of the business pipeline on 2026-11-26.
+The cross-repo source is the audit record in the private `internal-devops`
+repository:
+[`audits/2026-11-26-business-pipeline/README.md`](https://github.com/madfam-org/internal-devops/blob/main/audits/2026-11-26-business-pipeline/README.md)
+(private; not readable from this public repository).
+
+- **Discovery.** `tezca.mx` answers 200, but its edge answers AI crawlers 403,
+  `llms.txt` included. The live sitemap lists 52 static, category and state
+  URLs and no law pages, because the build-time law read in
+  `apps/web/app/sitemap.ts` fails silently ([README → Features](README.md#features),
+  [`apps/web/README.md`](apps/web/README.md)). *Update 2026-11-27:* the
+  sitemap now renders per request and reads the law list in-cluster (Key
+  Files → `apps/web/lib/sitemap-laws.ts`). No visitor analytics runs: the
+  PostHog client is a no-op because no build passes its key (Key Files →
+  `apps/web/app/bienvenida/page.tsx`).
+- **Prospecting.** Interest and newsletter events go to the CRM through
+  `apps/api/crm_sync.py`, which no-ops while its webhook URL is unset.
+- **Conversion and sales.** Tier names and prices come from Dhanam's catalogue
+  (`apps/web/lib/dhanam-catalog.ts`); essentials, academic and institutional
+  are for sale, `pro` and `pro_plus` are not («Monetization» above). Self-serve
+  payment is not enabled: the upgrade link opens the booking page. No trial is
+  offered at checkout, and `getTrialCheckoutUrl` in `apps/web/lib/billing.ts`
+  has no caller ([ROADMAP → What's Complete](ROADMAP.md#whats-complete-beyond-roadmap-documentation)).
+- **Fulfillment.** A purchase does not reach Tezca today. Dhanam's production
+  configuration registers no purchase webhook for Tezca, so
+  `POST /api/v1/billing/webhook/` («Billing» above) receives nothing, and no
+  service publishes to the `madfam:billing-events` stream that
+  `apps/api/billing_stream_consumer.py` reads («Billing UI» above). Signed-in
+  users are gated on the `tezca_tier` token claim.
+- **Customer success.** `tezca.mx` has no mail (MX) record, so no `@tezca.mx`
+  address receives mail. Use support@madfam.io for support; `/cuenta/billing`
+  (`apps/web/app/cuenta/billing/page.tsx`) shows support@madfam.io. The
+  two outbound letter drafts under `docs/strategy/partnerships/` now give
+  hola@madfam.io. The PMF widget is off («Monetization» above).
 
 ## Strategy Documentation
 

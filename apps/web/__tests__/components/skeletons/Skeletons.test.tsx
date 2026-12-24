@@ -52,4 +52,15 @@ describe('LawDetailSkeleton', () => {
         const { container } = render(<LawDetailSkeleton />);
         expect(container.firstChild).toHaveClass('animate-pulse');
     });
+
+    it('shows the law it is loading when the server knows it', () => {
+        const head = { name: 'Ley de prueba', labels: ['Fiscal', 'Estatal', 'Jalisco'] };
+        const { container } = render(<LawDetailSkeleton head={head} />);
+        const h1 = container.querySelector('h1');
+        expect(h1).toHaveTextContent('Ley de prueba');
+        expect(container).toHaveTextContent('Fiscal · Estatal · Jalisco');
+        // The words hold still; only what is still loading shimmers.
+        expect(h1?.closest('.animate-pulse')).toBeNull();
+        expect(container.querySelector('main')?.closest('.animate-pulse')).not.toBeNull();
+    });
 });

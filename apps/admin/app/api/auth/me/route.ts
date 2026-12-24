@@ -1,3 +1,4 @@
+import { readSessionCookie } from "@/lib/session-cookie";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
@@ -14,7 +15,7 @@ const JANUA_SECRET_KEY = process.env.JANUA_SECRET_KEY || "";
  */
 export async function GET() {
     const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get("janua-session")?.value;
+    const sessionCookie = readSessionCookie(cookieStore);
 
     if (!sessionCookie) {
         return NextResponse.json(
@@ -72,7 +73,7 @@ export async function GET() {
             access_token: data.accessToken,
             refresh_token: data.refreshToken || "",
             expires_at: Math.floor(expiresAt / 1000),
-        });
+        }, { headers: { "Cache-Control": "private, no-store" } });
     } catch {
         return NextResponse.json(
             { authenticated: false },

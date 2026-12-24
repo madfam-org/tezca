@@ -28,6 +28,7 @@ from apps.api.transitorios import (
     derive_article_id,
     document_has_numeric_articles,
     resolve_article_ids,
+    suffixed_id_from_heading,
 )
 from apps.api.utils.paths import ES_HOST, read_data_content
 from apps.parsers.diputados_pdf import (
@@ -45,17 +46,23 @@ INDEX_ARTICLES = "articles"
 NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
 
 # The "Artículo N." heading that opens an article's first paragraph, including
-# lettered ("113-E.") and Latin-suffixed ("82-Bis.", "5o. Bis 1.-") numbers.
-# Matches the heading only: it never reaches past the delimiter into the
-# article's first sentence (the old ``\d+[\w\s]*\.`` pattern could swallow a
-# whole sentence such as "Artículo 5 Bis Se deroga." and left "113-E." in
-# place because "-" stopped it).
+# lettered ("113-E.", "1o.-A.-", "17 -B.-") and Latin-suffixed ("82-Bis.",
+# "5o. Bis 1.-", "1o.-A BIS.-", "18-H QUÁTER.") numbers. Matches the heading
+# only: it never reaches past the delimiter into the article's first sentence
+# (the old ``\d+[\w\s]*\.`` pattern could swallow a whole sentence such as
+# "Artículo 5 Bis Se deroga." and left "113-E." in place because "-" stopped
+# it). After the ordinal's full stop («1o.-A») the letter only counts when a
+# delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
+_LATIN_HEADING = (
+    r"(?i:bis|ter|qu[áa]ter|quinquies|quintus|sexies|septies|octies|nonies|decies)"
+)
 ARTICLE_HEADING_RE = re.compile(
-    r"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:o|º|°)?"
-    r"(?:-[A-Z](?!\w))?"
+    r"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*(?:o|º|°))?"
+    r"(?:\s*-[A-Z](?!\w)"
+    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{_LATIN_HEADING}(?!\w)))?"
     r"\.?"
     r"(?:(?:\s*-\s*|\s+)"
-    r"(?i:bis|ter|qu[áa]ter|quinquies|sexies|septies|octies|nonies|decies)"
+    rf"{_LATIN_HEADING}"
     r"(?:\s+\d+)?(?!\w))?"
     r"\s*\.?\s*[-–]?\s*"
 )
@@ -350,6 +357,13 @@ class Command(BaseCommand):
 
         for node in article_nodes:
             article_id, is_transitorio = derive_article_id(node, has_numeric_articles)
+            if not is_transitorio:
+                # Legacy XML: «Artículo 113-E.» under <num>Artículo 113</num>.
+                first_p = node.find(".//akn:p", NS)
+                article_id = suffixed_id_from_heading(
+                    "".join(first_p.itertext()) if first_p is not None else "",
+                    article_id,
+                )
             text_content = self._extract_article_text(node)
             if not text_content:
                 continue
@@ -523,10 +537,13 @@ class Command(BaseCommand):
         ``prune_stale`` (in-place runs) deletes the law's article docs that this
         run did not rewrite; see ``_prune_stale_articles``.
         """
-        # LawVersion.Meta.ordering = ["-publication_date"] (descending), so
-        # .first() is the NEWEST version. Using .last() here previously indexed
-        # the OLDEST version, serving superseded text for amended laws.
-        version = law.versions.first()
+        # The version IN FORCE today: the newest whose valid_from has arrived.
+        # A reform published but not yet in force (LISR DOF 13-11-2026, in
+        # force 01-01-2027) is a newer LawVersion with a future valid_from; it
+        # is indexed by re-running this command on or after that date.
+        # (Before that, .first() — the newest by publication date — served the
+        # not-yet-in-force text; earlier still, .last() served the oldest.)
+        version = law.version_in_force()
         if not version or not version.xml_file_path:
             return 0
 

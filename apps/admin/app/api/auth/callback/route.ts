@@ -1,3 +1,4 @@
+import { writeSessionCookie } from "@/lib/session-cookie";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { SignJWT } from "jose";
@@ -147,21 +148,12 @@ export async function GET(request: Request) {
         .setExpirationTime("7d")
         .sign(secret);
 
-    cookieStore.set("janua-session", sessionJwt, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 7,
-    });
+    if (!writeSessionCookie(cookieStore, sessionJwt)) {
+        return NextResponse.redirect(`${origin}/sign-in?sso_error=session_too_large`);
+    }
 
-    // Token bridge for client-side SDK hydration (short-lived, JS-readable)
-    const tokenBridge = JSON.stringify({
-        access_token: tokenData.access_token,
-        refresh_token: tokenData.refresh_token || "",
-        expires_at: Math.floor(Date.now() / 1000 + expiresIn),
-    });
-    cookieStore.set("janua-sso-tokens", tokenBridge, {
+    // Signal the client to hydrate from the verified same-origin session.
+    cookieStore.set("janua-session-changed", "1", {
         httpOnly: false,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",

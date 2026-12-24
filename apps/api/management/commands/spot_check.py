@@ -319,7 +319,8 @@ class Command(BaseCommand):
             )
 
         # Retrieve the latest version for file-based checks
-        latest_version = law.versions.first()  # ordered by -publication_date
+        # The version index_laws indexes: the one in force today.
+        latest_version = law.version_in_force()
 
         # 1. field_lengths
         name_len = len(law.name) if law.name else 0

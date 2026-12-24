@@ -55,6 +55,19 @@ describe('createJanuaMiddleware', () => {
         expect(new URL(response.headers.get('location')!).pathname).toBe('/sign-in');
     });
 
+    it('uses SDK signature verification on assembled multipart sessions', async () => {
+        const first = 'x'.repeat(3800);
+        const request = createRequest('/metrics', {
+            'janua-session': 'parts-2',
+            'janua-session.0': first,
+            'janua-session.1': 'tail',
+        });
+        vi.mocked(jwtVerify).mockRejectedValue(new Error('invalid signature'));
+        expect((await middleware(request)).status).toBe(307);
+        expect(jwtVerify).toHaveBeenCalledWith(first + 'tail', expect.anything());
+        expect(request.cookies.get('janua-session')?.value).toBe('parts-2');
+    });
+
     it('redirects protected pages without session', async () => {
         const protectedPaths = ['/metrics', '/dataops', '/ingestion', '/roadmap', '/settings', '/'];
         for (const path of protectedPaths) {

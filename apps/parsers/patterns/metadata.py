@@ -22,10 +22,17 @@ REFORM_ACTIONS = [
 DOF_DATE_PATTERN = r"(\d{2}-\d{2}-\d{4})"
 
 # Combined reform pattern
+# Further dates and actions of the same note: «Artículo reformado DOF
+# 18-11-2015, 30-11-2016, 09-12-2019. Derogado DOF 12-11-2021». Only the first
+# date was matched, so «, 30-11-2016, 09-12-2019. Derogado DOF 12-11-2021»
+# stayed in the article text (LISR 111, LIVA 35–37).
+_MORE_DATES = r"(?:\s*,\s*\d{2}-\d{2}-\d{4})*"
 REFORM_PATTERN = (
     r"(Art[íi]culo|Fracci[óo]n|P[áa]rrafo|Inciso|Cap[íi]tulo|T[íi]tulo)\s+"
     rf'({"|".join(REFORM_ACTIONS)})\s+'
-    rf"DOF\s+{DOF_DATE_PATTERN}"
+    rf"DOF\s+{DOF_DATE_PATTERN}{_MORE_DATES}"
+    rf'(?:\.?\s*(?:{"|".join(REFORM_ACTIONS)})\s+DOF\s+\d{{2}}-\d{{2}}-\d{{4}}'
+    rf"{_MORE_DATES})*"
 )
 
 

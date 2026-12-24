@@ -9,6 +9,8 @@ from .fiscal_models import (  # noqa: F401
     FiscalValueBase,
     MinimumWage,
     Provenance,
+    RetencionIntereses,
+    UDIValue,
     UMAValue,
 )
 
@@ -94,6 +96,28 @@ class Law(models.Model):
 
     def __str__(self):
         return f"{self.official_id} - {self.short_name or self.name}"
+
+    def version_in_force(self, on=None):
+        """The version whose text is in force on ``on`` (default: today, CDMX).
+
+        The newest version (by DOF publication date) whose ``valid_from`` is on
+        or before ``on``; a version with no ``valid_from`` counts as in force
+        since its publication. A reform published on one date and in force on a
+        later one (LISR: DOF 13-11-2026, in force 01-01-2027) is saved with
+        that later ``valid_from``, so until then the prior text stays the one
+        served. Falls back to the newest version when none is in force yet.
+        """
+        from django.utils import timezone
+
+        on = on or timezone.localdate()
+        in_force = (
+            self.versions.filter(
+                models.Q(valid_from__isnull=True) | models.Q(valid_from__lte=on)
+            )
+            .order_by("-publication_date")
+            .first()
+        )
+        return in_force or self.versions.order_by("-publication_date").first()
 
 
 class LawVersion(models.Model):
@@ -264,6 +288,13 @@ class APIKey(models.Model):
     tier = models.CharField(
         max_length=20, choices=Tier.choices, default=Tier.ESSENTIALS, db_index=True
     )
+    # The tier without a plan: what the key returns to when a plan ends. Empty
+    # until an operator sets a tier or a first plan raises the key. The database
+    # defaults let the previous build keep creating keys.
+    own_tier = models.CharField(
+        max_length=20, choices=Tier.choices, blank=True, default="", db_default=""
+    )
+    own_tier_by_operator = models.BooleanField(default=False, db_default=False)
     scopes = models.JSONField(
         default=list, help_text='e.g. ["read", "search", "export", "bulk"]'
     )
@@ -295,6 +326,50 @@ class APIKey(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.prefix}...) [{self.tier}]"
+
+
+class KeyHolder(models.Model):
+    """One person who owns API keys. Its row is the lock that puts the writers
+    of that person's plan in order (`apps/api/subscriptions.py`)."""
+
+    janua_user_id = models.CharField(max_length=255, primary_key=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.janua_user_id
+
+
+class KeySubscription(models.Model):
+    """A paid subscription recorded against the one person whose keys it raises.
+
+    The row outlives the subscription: an ended reference does not open again, so
+    a late or repeated event cannot give back what an exit removed.
+    """
+
+    reference = models.CharField(max_length=255, unique=True)
+    holder = models.ForeignKey(
+        KeyHolder, on_delete=models.PROTECT, related_name="subscriptions"
+    )
+    plan = models.CharField(max_length=255)
+    tier = models.CharField(max_length=20, choices=APIKey.Tier.choices)
+    # The best tier it is known to have given: its end reaches keys up to here.
+    # Empty when only the end has arrived. The database default lets the
+    # previous build keep writing rows.
+    highest_tier = models.CharField(
+        max_length=20,
+        choices=APIKey.Tier.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    ended_at = models.DateTimeField(null=True, blank=True)
+    last_event_id = models.CharField(max_length=255)
+    last_event_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        state = "ended" if self.ended_at else "open"
+        return f"{self.reference} [{self.tier}, {state}]"
 
 
 class APIUsageLog(models.Model):

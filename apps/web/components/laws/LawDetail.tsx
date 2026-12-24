@@ -10,7 +10,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FontSizeControl } from '@/components/FontSizeControl';
 import { api } from '@/lib/api';
 import type { FontSize } from '@/components/FontSizeControl';
-import { LawDetailSkeleton } from '@/components/skeletons/LawDetailSkeleton';
+import { LawDetailSkeleton, type LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
 import { ArticleSearch } from './ArticleSearch';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { RelatedLaws } from './RelatedLaws';
@@ -61,9 +61,11 @@ const content = {
 
 interface LawDetailProps {
     lawId: string;
+    /** The law's name and labels, when the server knows them: shown while the text loads. */
+    head?: LawDetailHead;
 }
 
-export function LawDetail({ lawId }: LawDetailProps) {
+export function LawDetail({ lawId, head }: LawDetailProps) {
     const { lang } = useLang();
     const t = content[lang];
     const [data, setData] = useState<LawDetailData | null>(null);
@@ -127,7 +129,7 @@ export function LawDetail({ lawId }: LawDetailProps) {
     }, [lawId]);
 
     if (loading) {
-        return <LawDetailSkeleton />;
+        return <LawDetailSkeleton head={head} />;
     }
 
     if (error || !data) {

@@ -1,15 +1,17 @@
 import { ImageResponse } from 'next/og';
-import { API_BASE_URL } from '@/lib/config';
+import { INTERNAL_API_URL } from '@/lib/config';
+import { lookupLawHead } from '@/lib/law-heads';
+import { categoryLabel, knownTier, tierLabel } from '@/lib/law-labels';
 
 export const runtime = 'nodejs';
 export const alt = 'Tezca — Ley';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-const TIER_COLORS: Record<string, { bg: string; text: string; label: string }> = {
-    federal: { bg: '#1e40af', text: '#ffffff', label: 'Federal' },
-    state: { bg: '#047857', text: '#ffffff', label: 'Estatal' },
-    municipal: { bg: '#7c3aed', text: '#ffffff', label: 'Municipal' },
+const TIER_COLORS: Record<'federal' | 'state' | 'municipal', { bg: string; text: string }> = {
+    federal: { bg: '#1e40af', text: '#ffffff' },
+    state: { bg: '#047857', text: '#ffffff' },
+    municipal: { bg: '#7c3aed', text: '#ffffff' },
 };
 
 export default async function Image({
@@ -18,30 +20,32 @@ export default async function Image({
     params: Promise<{ id: string }>;
 }) {
     const { id } = await params;
-    const lawId = decodeURIComponent(id);
-
-    let lawName = lawId;
-    let tier = 'federal';
-    let category = '';
-    let articleCount = 0;
-
+    let lawId = id;
     try {
-        const res = await fetch(`${API_BASE_URL}/laws/${lawId}/`, {
-            next: { revalidate: 3600 },
-        });
-        if (res.ok) {
-            const data = await res.json();
-            const law = data.law || data;
-            lawName = law.name || lawId;
-            tier = law.tier || 'federal';
-            category = law.category || '';
-            articleCount = data.total || law.article_count || 0;
-        }
+        lawId = decodeURIComponent(id);
     } catch {
-        // Fallback to defaults
+        // A malformed escape: keep the id as it came.
     }
 
-    const tierInfo = TIER_COLORS[tier] || TIER_COLORS.federal;
+    // The law comes from the in-memory inventory (lib/law-heads.ts), as the
+    // page's head does: a request per picture was throttled with the rest.
+    const lookup = await lookupLawHead(INTERNAL_API_URL, lawId);
+    if (lookup.kind === 'missing') {
+        return new Response('Not found', { status: 404 });
+    }
+    const law = lookup.kind === 'found' ? lookup.law : null;
+    const lawName = law?.name ?? 'Legislación mexicana';
+    // The chips say words, never the API's keys (`lib/law-labels.ts`): the column
+    // `category` holds raw keys, some of them in English. A category that says
+    // nothing («uncategorized», «otros») gets no chip.
+    const category = categoryLabel(law?.category);
+
+    // A law that could not be read gets no tier: the picture claims nothing it does not know.
+    const tierInfo = law
+        ? { ...TIER_COLORS[knownTier(law.tier)], label: tierLabel(law.tier) }
+        : { bg: '#334155', text: '#ffffff', label: 'Ley' };
+
+    const address = `tezca.mx/leyes/${lawId.length > 60 ? lawId.slice(0, 57) + '...' : lawId}`;
 
     return new ImageResponse(
         (
@@ -111,7 +115,7 @@ export default async function Image({
                         >
                             {tierInfo.label}
                         </div>
-                        {category && (
+                        {category ? (
                             <div
                                 style={{
                                     display: 'flex',
@@ -125,33 +129,23 @@ export default async function Image({
                             >
                                 {category}
                             </div>
-                        )}
-                        {articleCount > 0 && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    padding: '6px 16px',
-                                    borderRadius: '999px',
-                                    background: 'rgba(255,255,255,0.1)',
-                                    color: '#94a3b8',
-                                    fontSize: '16px',
-                                }}
-                            >
-                                {articleCount.toLocaleString('es-MX')} artículos
-                            </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
 
-                {/* Bottom: URL */}
+                {/* Bottom: URL. ONE string, in a flex box: the renderer refuses a
+                    <div> with more than one child and no `display`, and literal text
+                    beside an expression is two children. That refusal, raised while
+                    the picture streamed, was every law's 502 until 2026-12-24. */}
                 <div
                     style={{
+                        display: 'flex',
                         fontSize: '18px',
                         opacity: 0.4,
                         letterSpacing: '0.02em',
                     }}
                 >
-                    tezca.mx/leyes/{lawId.length > 60 ? lawId.slice(0, 57) + '...' : lawId}
+                    {address}
                 </div>
             </div>
         ),
