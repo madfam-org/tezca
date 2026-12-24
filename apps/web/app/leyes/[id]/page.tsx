@@ -1,4 +1,5 @@
 import { LawDetail } from '@/components/laws/LawDetail';
+import type { LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { INTERNAL_API_URL } from '@/lib/config';
@@ -23,6 +24,12 @@ function lawUrl(lawId: string): string {
 
 function tierLabelOf(law: LawHead): string {
     return tierLabel(law.tier);
+}
+
+/** What the page shows of the law before its text arrives. */
+function headOf(law: LawHead): LawDetailHead {
+    const labels = [categoryLabel(law.category), tierLabelOf(law), law.state];
+    return { name: law.name, labels: labels.filter((label): label is string => Boolean(label)) };
 }
 
 /**
@@ -155,7 +162,7 @@ export default async function LawDetailPage({
                     }}
                 />
             )}
-            <LawDetail lawId={lawId} />
+            <LawDetail lawId={lawId} head={lookup.kind === 'found' ? headOf(lookup.law) : undefined} />
         </>
     );
 }

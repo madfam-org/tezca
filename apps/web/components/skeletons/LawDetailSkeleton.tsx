@@ -1,21 +1,37 @@
 const TOC_WIDTHS = ['w-4/5', 'w-3/5', 'w-5/6', 'w-2/3', 'w-3/4', 'w-4/6', 'w-5/6', 'w-3/5'];
 
-export function LawDetailSkeleton() {
+/** What the server already knows of a law while its text loads. */
+export interface LawDetailHead {
+    name: string;
+    /** Its category, tier and state, in words. */
+    labels: string[];
+}
+
+export function LawDetailSkeleton({ head }: { head?: LawDetailHead }) {
     return (
-        <div className="min-h-screen bg-background animate-pulse">
-            {/* Header skeleton */}
+        <div className={`min-h-screen bg-background${head ? '' : ' animate-pulse'}`}>
+            {/* Header: the law's own name when the server knows it, else a skeleton */}
             <div className="border-b bg-card">
-                <div className="container mx-auto px-4 py-8">
-                    <div className="flex gap-2 mb-4">
-                        <div className="h-6 w-20 rounded bg-muted" />
-                        <div className="h-6 w-16 rounded bg-muted" />
+                {head ? (
+                    <div className="container mx-auto px-4 py-6 sm:py-8 space-y-4">
+                        <p className="text-sm text-muted-foreground">{head.labels.join(' · ')}</p>
+                        <h1 className="text-xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+                            {head.name}
+                        </h1>
                     </div>
-                    <div className="h-10 w-3/4 rounded bg-muted mb-4" />
-                    <div className="h-4 w-48 rounded bg-muted" />
-                </div>
+                ) : (
+                    <div className="container mx-auto px-4 py-8">
+                        <div className="flex gap-2 mb-4">
+                            <div className="h-6 w-20 rounded bg-muted" />
+                            <div className="h-6 w-16 rounded bg-muted" />
+                        </div>
+                        <div className="h-10 w-3/4 rounded bg-muted mb-4" />
+                        <div className="h-4 w-48 rounded bg-muted" />
+                    </div>
+                )}
             </div>
             {/* Content skeleton */}
-            <div className="container mx-auto flex flex-col lg:flex-row gap-8 px-4 py-8">
+            <div className={`container mx-auto flex flex-col lg:flex-row gap-8 px-4 py-8${head ? ' animate-pulse' : ''}`}>
                 {/* TOC */}
                 <aside className="lg:w-80 flex-shrink-0">
                     <div className="bg-card border rounded-lg p-4 space-y-3">

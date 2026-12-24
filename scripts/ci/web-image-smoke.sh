@@ -127,12 +127,23 @@ body_has() { docker exec "$WEB" grep -qi -- "$1" /tmp/body; }
 
 alive() { [ "$(docker inspect -f '{{.State.Running}}' "$WEB")" = "true" ] || fail "the container died $1"; }
 
+# The text of the page's <h1> as it is SERVED, before any script runs. What React
+# sends for later is JSON inside <script>, so it does not count.
+heading() {
+  docker exec "$WEB" node -e '
+    const html = require("fs").readFileSync("/tmp/body", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
+    const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
+    console.log(h1 ? h1[1].replace(/<[^>]*>/g, "").trim() : "");
+  '
+}
+
 # A law page that must be served, and must not say the law was not found.
 check_page() {
   set -- "$1" "${2:-}" $(get "/leyes/$1")
   [ "$3" = "200" ] || fail "/leyes/$1 answered $3, not 200"
   if body_has "no encontrada"; then fail "/leyes/$1 says «no encontrada»"; fi
   if [ -n "$2" ] && ! body_has "$2"; then fail "/leyes/$1 does not carry the law's own name «$2»"; fi
+  if [ -n "$2" ] && [ "$(heading)" != "$2" ]; then fail "/leyes/$1 is not served with the law's name as its heading: «$(heading)»"; fi
   echo "ok: /leyes/$1 answers 200${2:+ with its own name}"
 }
 
@@ -194,5 +205,15 @@ set -- $(get /)
 [ "$1" = "200" ] || fail "the home page answered $1, not 200"
 body_has 'rel="canonical"' || fail "the home page names no canonical address"
 echo "ok: the home page answers 200 and names its canonical address"
+
+# Pages built ahead of time. Until 2026-12-24 they were served with no text: a
+# component around the whole page left all of it for the browser to draw, so a
+# reader that runs no script, as most AI crawlers do not, saw an empty page.
+for path in / /precios /acerca-de /desarrolladores; do
+  set -- $(get "$path")
+  [ "$1" = "200" ] || fail "$path answered $1, not 200"
+  [ -n "$(heading)" ] || fail "$path is served with no heading: its text is left for the browser to draw"
+  echo "ok: $path is served with its heading, «$(heading)»"
+done
 
 echo "web_image_smoke=OK image=$IMAGE"
