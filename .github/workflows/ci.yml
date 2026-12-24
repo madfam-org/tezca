@@ -143,6 +143,43 @@ jobs:
           APP: ${{ matrix.app }}
         run: bash scripts/ci/filtered-install-check.sh "$APP"
 
+  web-image-smoke:
+    name: Web image, run like the pod
+    runs-on: ubuntu-24.04
+    needs: detect-changes
+    if: github.event_name == 'push' || needs.detect-changes.outputs.image-install == 'true'
+    timeout-minutes: 30
+    # The one job that RUNS the web image. `filtered-install-build` proves the
+    # image builds; the tests prove the pages on a full install. Neither would
+    # have seen 2026-12-24, when every law's preview picture answered 502 in the
+    # pod and drew correctly everywhere else. See scripts/ci/web-image-smoke.sh.
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the web image as the deploy builds it
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: tezca-web:smoke
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.tezca.mx/api/v1
+            NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY=${{ secrets.NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_MONETIZATION_ENABLED=true
+            NEXT_PUBLIC_DHANAM_CHECKOUT_URL=https://app.dhan.am/checkout
+          secrets: |
+            npm_token=${{ secrets.NPM_MADFAM_TOKEN }}
+          cache-from: type=gha
+          provenance: false
+          sbom: false
+
+      - name: Run it under the pod's limits and fetch a law's preview picture
+        run: bash scripts/ci/web-image-smoke.sh tezca-web:smoke
+
   test-publication-postgres:
     name: Publication commands on Postgres
     runs-on: ubuntu-24.04
