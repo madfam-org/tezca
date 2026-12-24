@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 // Import SignIn/SignUp from @janua/nextjs (not @janua/ui): the nextjs wrapper is
 // resolved at a version that carries the OIDC "Sign in with Janua" flow
@@ -35,7 +35,7 @@ const content = {
 
 type AuthMode = 'signin' | 'signup';
 
-export default function LoginPage() {
+function LoginForm() {
     const { lang } = useLang();
     const t = content[lang];
     const { isAuthenticated } = useAuth();
@@ -117,5 +117,14 @@ export default function LoginPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+/** The query string is read inside, so this page needs a boundary of its own. */
+export default function LoginPage() {
+    return (
+        <Suspense fallback={null}>
+            <LoginForm />
+        </Suspense>
     );
 }
