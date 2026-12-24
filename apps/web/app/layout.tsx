@@ -102,19 +102,22 @@ export default function RootLayout({
                 <AuthProvider>
                   <BookmarksProvider>
                     <ComparisonProvider>
-                      <Suspense fallback={null}>
-                        <PostHogProvider>
-                          <ReadingProgressBar />
-                          <Navbar />
-                          <main id="main-content" className="flex-1">{children}</main>
-                          <Footer />
-                          <ComparisonFloatingBar />
-                          <BackToTop />
-                          <Toaster theme="system" position="top-right" richColors />
-                          <PmfWidgetMount />
-                          <EcosystemBannerClient />
-                        </PostHogProvider>
-                      </Suspense>
+                      <PostHogProvider>
+                        <ReadingProgressBar />
+                        <Navbar />
+                        <main id="main-content" className="flex-1">
+                          {/* For the pages that read the query string and set no boundary of
+                              their own. It holds the page only, so the header and the footer
+                              are always in the served HTML. */}
+                          <Suspense fallback={null}>{children}</Suspense>
+                        </main>
+                        <Footer />
+                        <ComparisonFloatingBar />
+                        <BackToTop />
+                        <Toaster theme="system" position="top-right" richColors />
+                        <PmfWidgetMount />
+                        <EcosystemBannerClient />
+                      </PostHogProvider>
                     </ComparisonProvider>
                   </BookmarksProvider>
                 </AuthProvider>
