@@ -9,7 +9,7 @@
 // checkout, api.dhan.am for the API). The legacy `dhanam.madfam.io` host was
 // never routed and does not resolve, so the previous default silently produced
 // a dead checkout link. Keep this in sync with the checkout host in
-// `app/cuenta/billing/page.tsx` (which already uses api.dhan.am).
+// `lib/dhanam-catalog.ts` (which uses api.dhan.am).
 const DHANAM_CHECKOUT_URL =
   process.env.NEXT_PUBLIC_DHANAM_CHECKOUT_URL || 'https://app.dhan.am/checkout';
 

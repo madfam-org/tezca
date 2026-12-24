@@ -394,8 +394,8 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 ### Billing UI (`/cuenta/billing`)
 
 - Customer-facing billing surface delegating to Dhanam (Track 4 / `docs/strategy/FEATURE_PARITY_PLAN_2026-04-27.md` §3.3).
-- Tezca holds **zero** Stripe keys. The manage button opens `app.dhan.am/billing` (sign-in there); the invoice table reads `api.dhan.am/v1/invoices`. Dhanam owns subscription state.
-- Two display modes: `MONETIZATION_ENABLED=false` → InterestGate fallback; `MONETIZATION_ENABLED=true` → current-plan card + customer-portal CTA + invoice history table (PDF + CFDI 4.0 XML download links).
+- Tezca holds **zero** Stripe keys. The manage button opens `app.dhan.am/billing` (sign-in there), where the payment history is. Tezca shows no invoices of its own. Dhanam owns subscription state.
+- Two display modes: `MONETIZATION_ENABLED=false` → InterestGate fallback; `MONETIZATION_ENABLED=true` → current-plan card + customer-portal CTA for paid tiers, `TierComparison` for the rest.
 - `apps/api/billing_stream_consumer.py` reads the Redis stream `madfam:billing-events` (consumer group `tezca-consumers`) and only logs what it reads: those events cannot prove whose plan it is, so they never change `APIKey.tier`. Signed-in users are gated on the `tezca_tier` token claim (`apps/api/middleware/tier_permissions.py`).
 
 ### Route Conventions
@@ -605,7 +605,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/chat/retriever.py` | RAG retrieval over articles ES index; builds system prompt with `[law_id#article_id]` citation format |
 | `apps/api/chat/views.py` | `POST /api/v1/chat/preguntar/` view with 4 gating layers (CHAT_ENABLED → auth → RequireFeature("chat") → daily budget) |
 | `apps/api/billing_stream_consumer.py` | Redis Streams consumer for `madfam:billing-events` (log only, never changes a key) |
-| `apps/web/app/cuenta/billing/page.tsx` | Customer-facing billing page — Dhanam-delegated portal CTA + invoice history (PDF + CFDI). Two modes via `MONETIZATION_ENABLED` |
+| `apps/web/app/cuenta/billing/page.tsx` | Customer-facing billing page — current plan + Dhanam-delegated portal CTA. Two modes via `MONETIZATION_ENABLED` |
 | `packages/mcp-server/main.py` | MCP server entry point (FastMCP + uvicorn) |
 | `packages/mcp-server/tools/` | 16 MCP tools proxying REST API |
 | `apps/api/es_index_manager.py` | ES alias management (zero-downtime reindex) |
