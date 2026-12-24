@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { API_BASE_URL } from '@/lib/config';
+import { INTERNAL_API_URL } from '@/lib/config';
+import { lookupLawHead } from '@/lib/law-heads';
 
 export const runtime = 'nodejs';
 export const alt = 'Tezca — Ley';
@@ -18,30 +19,28 @@ export default async function Image({
     params: Promise<{ id: string }>;
 }) {
     const { id } = await params;
-    const lawId = decodeURIComponent(id);
-
-    let lawName = lawId;
-    let tier = 'federal';
-    let category = '';
-    let articleCount = 0;
-
+    let lawId = id;
     try {
-        const res = await fetch(`${API_BASE_URL}/laws/${lawId}/`, {
-            next: { revalidate: 3600 },
-        });
-        if (res.ok) {
-            const data = await res.json();
-            const law = data.law || data;
-            lawName = law.name || lawId;
-            tier = law.tier || 'federal';
-            category = law.category || '';
-            articleCount = data.total || law.article_count || 0;
-        }
+        lawId = decodeURIComponent(id);
     } catch {
-        // Fallback to defaults
+        // A malformed escape: keep the id as it came.
     }
 
-    const tierInfo = TIER_COLORS[tier] || TIER_COLORS.federal;
+    // The law comes from the in-memory inventory (lib/law-heads.ts), as the
+    // page's head does: a request per picture was throttled with the rest.
+    const lookup = await lookupLawHead(INTERNAL_API_URL, lawId);
+    if (lookup.kind === 'missing') {
+        return new Response('Not found', { status: 404 });
+    }
+    const law = lookup.kind === 'found' ? lookup.law : null;
+    const lawName = law?.name ?? 'Legislación mexicana';
+    const tier = law?.tier || 'federal';
+    const category = law?.category || '';
+
+    // A law that could not be read gets no tier: the picture claims nothing it does not know.
+    const tierInfo = law
+        ? TIER_COLORS[tier] || TIER_COLORS.federal
+        : { bg: '#334155', text: '#ffffff', label: 'Ley' };
 
     return new ImageResponse(
         (
@@ -124,20 +123,6 @@ export default async function Image({
                                 }}
                             >
                                 {category}
-                            </div>
-                        )}
-                        {articleCount > 0 && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    padding: '6px 16px',
-                                    borderRadius: '999px',
-                                    background: 'rgba(255,255,255,0.1)',
-                                    color: '#94a3b8',
-                                    fontSize: '16px',
-                                }}
-                            >
-                                {articleCount.toLocaleString('es-MX')} artículos
                             </div>
                         )}
                     </div>
