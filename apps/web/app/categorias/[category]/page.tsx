@@ -3,6 +3,7 @@ import { Card, CardContent, Badge } from '@tezca/ui';
 import type { Metadata } from 'next';
 import { API_BASE_URL } from '@/lib/config';
 import { JsonLd } from '@/components/JsonLd';
+import { OG_CARD } from '@/lib/og-card';
 
 /* ------------------------------------------------------------------ */
 /*  Category metadata                                                  */
@@ -241,6 +242,7 @@ export async function generateMetadata({
       type: 'website',
       url: `${siteUrl}/categorias/${category}`,
       siteName: 'Tezca',
+      images: [OG_CARD],
     },
   };
 }

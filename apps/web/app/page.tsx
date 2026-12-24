@@ -11,6 +11,7 @@ import { RecentlyViewed } from '@/components/RecentlyViewed';
 import { FeaturedLaws } from '@/components/FeaturedLaws';
 import { QuickLinks } from '@/components/QuickLinks';
 import { HomeHeadings } from '@/components/HomeHeadings';
+import { OG_CARD } from '@/lib/og-card';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
@@ -34,6 +35,13 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'Tezca by MADFAM',
     url: SITE_URL,
+    images: [OG_CARD],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Tezca — El Espejo de la Ley',
+    description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
+    images: [OG_CARD],
   },
 };
 

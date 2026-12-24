@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { OG_CARD } from '@/lib/og-card';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -37,6 +38,7 @@ export const metadata: Metadata = {
     description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
     type: 'website',
     siteName: 'Tezca by MADFAM',
+    images: [OG_CARD],
   },
 };
 
