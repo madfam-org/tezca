@@ -128,10 +128,13 @@ body_has() { docker exec "$WEB" grep -qi -- "$1" /tmp/body; }
 alive() { [ "$(docker inspect -f '{{.State.Running}}' "$WEB")" = "true" ] || fail "the container died $1"; }
 
 # The text of the page's <h1> as it is SERVED, before any script runs. What React
-# sends for later is JSON inside <script>, so it does not count.
+# sends for later is JSON inside <script>, so it does not count. With «visible»,
+# neither does what it sends as `<div hidden id="S:…">` for a script to reveal:
+# a reader that skips hidden elements never sees it.
 heading() {
-  docker exec "$WEB" node -e '
-    const html = require("fs").readFileSync("/tmp/body", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
+  docker exec -e MODE="${1:-}" "$WEB" node -e '
+    let html = require("fs").readFileSync("/tmp/body", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
+    if (process.env.MODE === "visible") html = html.split(/<div hidden(?:="")? id="S:/)[0];
     const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
     console.log(h1 ? h1[1].replace(/<[^>]*>/g, "").trim() : "");
   '
@@ -212,8 +215,8 @@ echo "ok: the home page answers 200 and names its canonical address"
 for path in / /precios /acerca-de /desarrolladores; do
   set -- $(get "$path")
   [ "$1" = "200" ] || fail "$path answered $1, not 200"
-  [ -n "$(heading)" ] || fail "$path is served with no heading: its text is left for the browser to draw"
-  echo "ok: $path is served with its heading, «$(heading)»"
+  [ -n "$(heading visible)" ] || fail "$path is served with no visible heading: its text is left for a script to draw or to reveal"
+  echo "ok: $path is served with its heading, «$(heading visible)»"
 done
 
 echo "web_image_smoke=OK image=$IMAGE"

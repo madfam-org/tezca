@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Suspense } from "react";
 import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -105,12 +104,11 @@ export default function RootLayout({
                       <PostHogProvider>
                         <ReadingProgressBar />
                         <Navbar />
-                        <main id="main-content" className="flex-1">
-                          {/* For the pages that read the query string and set no boundary of
-                              their own. It holds the page only, so the header and the footer
-                              are always in the served HTML. */}
-                          <Suspense fallback={null}>{children}</Suspense>
-                        </main>
+                        {/* No <Suspense> and no `loading.tsx` around every page: React sends what
+                            is inside one as a hidden block that a script reveals, so the text
+                            would be there and not visible. A page that reads the query string
+                            sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
+                        <main id="main-content" className="flex-1">{children}</main>
                         <Footer />
                         <ComparisonFloatingBar />
                         <BackToTop />
