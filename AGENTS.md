@@ -666,7 +666,7 @@ type Lang = 'es' | 'en' | 'nah';
 
 13. **`@types/react` lockfile dedup:** The monorepo can end up with multiple `@types/react` versions (e.g. 19.2.10 in workspaces, 19.2.14 at root), causing Radix component type errors (`Key` type mismatch). Fix by removing nested `node_modules/@types/react` entries from `package-lock.json` and running `npm install`.
 
-14. **`Protect` component:** `@janua/nextjs` `Protect` uses `redirectTo` prop, not `redirectUrl`.
+14. **Signed-in pages:** `app/cuenta/layout.tsx` guards everything under `/cuenta` with `RequireSignIn` (`apps/web/components/RequireSignIn.tsx`); pages add no guard of their own. Do not use `Protect` from `@janua/nextjs`: in 0.1.6 `Protect` redirects before the provider knows who the person is. Read any return address through `safeReturnPath` (`apps/web/lib/return-path.ts`).
 
 14a. **Never render `@janua/nextjs`'s `JanuaProvider` directly.** Use the app wrapper (`apps/web/lib/janua.tsx`, `apps/admin/lib/auth.tsx`). It builds the server-side client with `autoRefreshTokens: false`, because `@janua/typescript-sdk` 0.1.x leaks a never-cleared 60 s interval per `JanuaClient` and the provider builds one per server render (tezca-web OOM-restarted every 20–46 h until 2026-11). The decision must stay in the `'use client'` module: the root layout is a server component, where `typeof window` is always `undefined`. Remove the guard after bumping to `@janua/typescript-sdk` 0.1.5 (the characterisation test in `__tests__/lib/janua-config.test.ts` fails then). Details: `docs/deployment/PRODUCTION_DEPLOYMENT.md` Gotcha 14.
 

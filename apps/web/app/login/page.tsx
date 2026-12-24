@@ -10,6 +10,7 @@ import { SignIn, SignUp } from '@janua/nextjs';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { safeReturnPath } from '@/lib/return-path';
 
 const content = {
     es: {
@@ -42,7 +43,7 @@ export default function LoginPage() {
     const searchParams = useSearchParams();
     const [mode, setMode] = useState<AuthMode>('signin');
 
-    const redirectTo = searchParams.get('redirect') || '/cuenta';
+    const redirectTo = safeReturnPath(searchParams.get('redirect'));
 
     useEffect(() => {
         if (isAuthenticated) {

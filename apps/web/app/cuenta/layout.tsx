@@ -1,22 +1,6 @@
-'use client';
+import { RequireSignIn } from '@/components/RequireSignIn';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/components/providers/AuthContext';
-
+/** Every page under /cuenta is for signed-in people; this is their only guard. */
 export default function CuentaLayout({ children }: { children: React.ReactNode }) {
-    const { isAuthenticated } = useAuth();
-    const router = useRouter();
-
-    useEffect(() => {
-        if (!isAuthenticated) {
-            router.replace('/');
-        }
-    }, [isAuthenticated, router]);
-
-    if (!isAuthenticated) {
-        return null;
-    }
-
-    return <>{children}</>;
+    return <RequireSignIn>{children}</RequireSignIn>;
 }
