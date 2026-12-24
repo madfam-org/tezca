@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Protect } from '@janua/nextjs';
 import { CreditCard, ExternalLink, Settings } from 'lucide-react';
 import { Button } from '@tezca/ui';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -73,19 +72,17 @@ export default function BillingPage() {
     const t = content[lang];
 
     return (
-        <Protect redirectTo="/login">
-            <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-                <h1 className="text-2xl font-bold mb-8">{t.title}</h1>
-                {MONETIZATION_ENABLED ? <ActiveBilling t={t} /> : <InactiveBilling t={t} />}
+        <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+            <h1 className="text-2xl font-bold mb-8">{t.title}</h1>
+            {MONETIZATION_ENABLED ? <ActiveBilling t={t} /> : <InactiveBilling t={t} />}
 
-                <div className="mt-10 text-sm text-muted-foreground">
-                    {t.helpText}{' '}
-                    <a href={`mailto:${t.helpEmail}`} className="text-primary hover:underline">
-                        {t.helpEmail}
-                    </a>
-                </div>
-            </main>
-        </Protect>
+            <div className="mt-10 text-sm text-muted-foreground">
+                {t.helpText}{' '}
+                <a href={`mailto:${t.helpEmail}`} className="text-primary hover:underline">
+                    {t.helpEmail}
+                </a>
+            </div>
+        </main>
     );
 }
 
