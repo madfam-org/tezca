@@ -1,16 +1,17 @@
 import { ImageResponse } from 'next/og';
 import { INTERNAL_API_URL } from '@/lib/config';
 import { lookupLawHead } from '@/lib/law-heads';
+import { categoryLabel, knownTier, tierLabel } from '@/lib/law-labels';
 
 export const runtime = 'nodejs';
 export const alt = 'Tezca — Ley';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-const TIER_COLORS: Record<string, { bg: string; text: string; label: string }> = {
-    federal: { bg: '#1e40af', text: '#ffffff', label: 'Federal' },
-    state: { bg: '#047857', text: '#ffffff', label: 'Estatal' },
-    municipal: { bg: '#7c3aed', text: '#ffffff', label: 'Municipal' },
+const TIER_COLORS: Record<'federal' | 'state' | 'municipal', { bg: string; text: string }> = {
+    federal: { bg: '#1e40af', text: '#ffffff' },
+    state: { bg: '#047857', text: '#ffffff' },
+    municipal: { bg: '#7c3aed', text: '#ffffff' },
 };
 
 export default async function Image({
@@ -34,12 +35,14 @@ export default async function Image({
     }
     const law = lookup.kind === 'found' ? lookup.law : null;
     const lawName = law?.name ?? 'Legislación mexicana';
-    const tier = law?.tier || 'federal';
-    const category = law?.category || '';
+    // The chips say words, never the API's keys (`lib/law-labels.ts`): the column
+    // `category` holds raw keys, some of them in English. A category that says
+    // nothing («uncategorized», «otros») gets no chip.
+    const category = categoryLabel(law?.category);
 
     // A law that could not be read gets no tier: the picture claims nothing it does not know.
     const tierInfo = law
-        ? TIER_COLORS[tier] || TIER_COLORS.federal
+        ? { ...TIER_COLORS[knownTier(law.tier)], label: tierLabel(law.tier) }
         : { bg: '#334155', text: '#ffffff', label: 'Ley' };
 
     const address = `tezca.mx/leyes/${lawId.length > 60 ? lawId.slice(0, 57) + '...' : lawId}`;
@@ -112,7 +115,7 @@ export default async function Image({
                         >
                             {tierInfo.label}
                         </div>
-                        {category && (
+                        {category ? (
                             <div
                                 style={{
                                     display: 'flex',
@@ -126,7 +129,7 @@ export default async function Image({
                             >
                                 {category}
                             </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
 

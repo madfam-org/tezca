@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { INTERNAL_API_URL } from '@/lib/config';
 import { lookupLawHead, type LawHead } from '@/lib/law-heads';
+import { categoryLabel, tierLabel } from '@/lib/law-labels';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
@@ -21,7 +22,7 @@ function lawUrl(lawId: string): string {
 }
 
 function tierLabelOf(law: LawHead): string {
-    return law.tier === 'state' ? 'Estatal' : law.tier === 'municipal' ? 'Municipal' : 'Federal';
+    return tierLabel(law.tier);
 }
 
 /**
@@ -38,7 +39,7 @@ function buildJsonLd(law: LawHead, url: string) {
         '@type': 'Legislation',
         name: law.name,
         alternateName: law.shortName || undefined,
-        legislationType: law.category || tierLabelOf(law),
+        legislationType: categoryLabel(law.category) || tierLabelOf(law),
         jurisdiction: {
             '@type': 'AdministrativeArea',
             name: jurisdiction,
@@ -109,7 +110,9 @@ export async function generateMetadata({
     }
 
     const law = lookup.law;
-    const description = `${law.name} — ${tierLabelOf(law)}${law.category ? ` · ${law.category}` : ''}. Texto completo en formato digital.`;
+    // Words, not the API's keys: the description is what a search result prints.
+    const category = categoryLabel(law.category);
+    const description = `${law.name} — ${tierLabelOf(law)}${category ? ` · ${category}` : ''}. Texto completo en formato digital.`;
 
     return {
         title: `${law.name} — Tezca`,

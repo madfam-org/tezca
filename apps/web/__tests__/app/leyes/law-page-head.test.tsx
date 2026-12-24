@@ -59,7 +59,7 @@ describe('app/leyes/[id] head', () => {
 
     expect(meta.title).toBe('Constitución Política de los Estados Unidos Mexicanos — Tezca');
     expect(meta.description).toBe(
-      'Constitución Política de los Estados Unidos Mexicanos — Federal · constitucion. Texto completo en formato digital.',
+      'Constitución Política de los Estados Unidos Mexicanos — Federal · Constitución. Texto completo en formato digital.',
     );
     expect(meta.alternates?.canonical).toBe('https://tezca.mx/leyes/cpeum');
     expect(meta.openGraph).toMatchObject({
@@ -73,7 +73,7 @@ describe('app/leyes/[id] head', () => {
   it('labels a state law as Estatal', async () => {
     stubApi();
     const meta = await generateMetadata(params('30_75167'));
-    expect(meta.description).toContain('— Estatal · ley.');
+    expect(meta.description).toContain('— Estatal · Ley.');
   });
 
   it('renders every law in the inventory with one request to the API, not one per page', async () => {
@@ -139,6 +139,23 @@ describe('app/leyes/[id] head', () => {
       url: 'https://tezca.mx/leyes/30_75167',
       jurisdiction: { name: 'Veracruz, México' },
     });
+  });
+
+  // The column `category` holds the API's keys, some in English (`lib/law-labels.ts`).
+  it.each([
+    ['constitutional', '— Federal · Constitucional.', 'Constitucional'],
+    ['intellectual_property', '— Federal · Propiedad intelectual.', 'Propiedad intelectual'],
+    ['uncategorized', '— Federal. Texto completo', 'Federal'],
+    [null, '— Federal. Texto completo', 'Federal'],
+  ])('says the category «%s» in words, in the description and in the structured data', async (category, inDescription, legislationType) => {
+    stubApi({ heads: { fields: FIELDS, laws: [['una', null, 'Ley de prueba', null, 'federal', category, null, null, null]] } });
+    const meta = await generateMetadata(params('una'));
+    expect(meta.description).toContain(inDescription);
+    if (category) expect(meta.description).not.toContain(category);
+
+    const html = renderToStaticMarkup(await LawDetailPage(params('una')));
+    const json = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
+    expect(JSON.parse(json as string).legislationType).toBe(legislationType);
   });
 
   it('escapes `<` in the structured data', async () => {
