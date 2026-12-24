@@ -36,6 +36,7 @@ jobs:
               - '.npmrc'
               - '**/Dockerfile'
               - 'scripts/ci/filtered-install-check.sh'
+              - 'scripts/ci/web-image-smoke.sh'
               - '.github/workflows/ci.yml'
 
       # The matrix for `filtered-install-build` below is DISCOVERED, not listed:
@@ -142,6 +143,44 @@ jobs:
         env:
           APP: ${{ matrix.app }}
         run: bash scripts/ci/filtered-install-check.sh "$APP"
+
+  web-image-smoke:
+    name: Web image, run like the pod
+    runs-on: ubuntu-24.04
+    needs: detect-changes
+    if: github.event_name == 'push' || needs.detect-changes.outputs.image-install == 'true'
+    timeout-minutes: 30
+    # The one job that RUNS the web image and asks it for pages. Before it,
+    # `filtered-install-build` proved the image builds and the tests proved the
+    # pages piece by piece; nothing asked the running site for a law's preview
+    # picture (502 since 2026-03-17) or for a law that does not exist (200).
+    # See scripts/ci/web-image-smoke.sh.
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the web image as the deploy builds it
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: tezca-web:smoke
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.tezca.mx/api/v1
+            NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY=${{ secrets.NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_MONETIZATION_ENABLED=true
+            NEXT_PUBLIC_DHANAM_CHECKOUT_URL=https://app.dhan.am/checkout
+          secrets: |
+            npm_token=${{ secrets.NPM_MADFAM_TOKEN }}
+          cache-from: type=gha
+          provenance: false
+          sbom: false
+
+      - name: Run it under the pod's limits and fetch a law's preview picture
+        run: bash scripts/ci/web-image-smoke.sh tezca-web:smoke
 
   test-publication-postgres:
     name: Publication commands on Postgres

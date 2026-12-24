@@ -29,20 +29,15 @@ export const metadata: Metadata = {
   title: "Tezca — El Espejo de la Ley",
   description: "Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales en formato digital con búsqueda avanzada y referencias cruzadas. Open Mexican law platform.",
   keywords: ["leyes mexicanas", "legislación mexicana", "leyes federales", "leyes estatales", "código civil", "Akoma Ntoso", "México", "Mexican law", "Tezca"],
-  alternates: {
-    canonical: SITE_URL,
-    languages: {
-      'es': SITE_URL,
-      'en': `${SITE_URL}?lang=en`,
-      'x-default': SITE_URL,
-    },
-  },
+  // NO canonical address and no `og:url` here. Next hands a layout's metadata to
+  // every page under it, so a canonical set here made each page that declares
+  // none (the catalogue, search, the not-found page) say it was a copy of the
+  // home page (found 2026-12-24). The home page declares its own in `app/page.tsx`.
   openGraph: {
     title: 'Tezca — El Espejo de la Ley',
     description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
     type: 'website',
     siteName: 'Tezca by MADFAM',
-    url: SITE_URL,
   },
 };
 
