@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OG_CARD } from '@/lib/og-card';
 
 export const metadata: Metadata = {
     title: 'Planes y Precios — Tezca',
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
         description: 'Accede a 30,000+ leyes mexicanas con el plan ideal para ti.',
         type: 'website',
         siteName: 'Tezca',
+        images: [OG_CARD],
     },
 };
 

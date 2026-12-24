@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 // Import SignIn/SignUp from @janua/nextjs (not @janua/ui): the nextjs wrapper is
 // resolved at a version that carries the OIDC "Sign in with Janua" flow
@@ -10,6 +10,7 @@ import { SignIn, SignUp } from '@janua/nextjs';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { safeReturnPath } from '@/lib/return-path';
 
 const content = {
     es: {
@@ -34,7 +35,7 @@ const content = {
 
 type AuthMode = 'signin' | 'signup';
 
-export default function LoginPage() {
+function LoginForm() {
     const { lang } = useLang();
     const t = content[lang];
     const { isAuthenticated } = useAuth();
@@ -42,7 +43,7 @@ export default function LoginPage() {
     const searchParams = useSearchParams();
     const [mode, setMode] = useState<AuthMode>('signin');
 
-    const redirectTo = searchParams.get('redirect') || '/cuenta';
+    const redirectTo = safeReturnPath(searchParams.get('redirect'));
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -116,5 +117,14 @@ export default function LoginPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+/** The query string is read inside, so this page needs a boundary of its own. */
+export default function LoginPage() {
+    return (
+        <Suspense fallback={null}>
+            <LoginForm />
+        </Suspense>
     );
 }

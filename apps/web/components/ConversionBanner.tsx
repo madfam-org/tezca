@@ -13,17 +13,17 @@ import { trackEvent } from '@/lib/analytics/posthog';
 
 const content = {
     es: {
-        headline: 'Prueba cualquier plan gratis por 3 dias',
+        headline: 'Planes y precios',
         cta: 'Ver planes',
         pills: ['Busqueda completa', '6 formatos de descarga', 'Acceso API'],
     },
     en: {
-        headline: 'Try any plan free for 3 days',
+        headline: 'Plans and pricing',
         cta: 'View plans',
         pills: ['Full search', '6 export formats', 'API access'],
     },
     nah: {
-        headline: 'Xicyeyeco tlaxtlahuilli 3 tonalli',
+        headline: 'Tlaxtlahuilli ihuan patiyotl',
         cta: 'Xiquitta tlaxtlahuilli',
         pills: ['Tlatemoliztli', 'Temohuiliztli', 'API'],
     },

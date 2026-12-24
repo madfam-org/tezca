@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
+import { OG_CARD } from '@/lib/og-card';
 
 export const metadata: Metadata = {
     title: 'Buscar Leyes — Tezca',
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
         description: 'Busqueda avanzada en el marco juridico mexicano digitalizado.',
         type: 'website',
         siteName: 'Tezca',
+        images: [OG_CARD],
     },
 };
 

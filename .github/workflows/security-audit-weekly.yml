@@ -53,7 +53,10 @@ jobs:
         id: audit
         run: |
           # Same invocation as the PR-blocking CI step (ci.yml), kept in
-          # sync manually — including the toolchain-CVE ignore.
+          # sync manually — including the toolchain-CVE ignore. One
+          # deliberate difference: an advisory that ci.yml ignores only
+          # because no fixed release exists yet is NOT ignored here, so
+          # this sweep keeps reporting it until the fix can be locked.
           poetry run pip install --upgrade pip
           poetry run pip install pip-audit
           poetry run pip-audit --ignore-vuln CVE-2026-3219 2>&1 | tee audit.txt

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Scale, ArrowRight, Mail, BookOpen } from 'lucide-react';
@@ -102,7 +102,7 @@ const content = {
     },
 };
 
-export default function BienvenidaPage() {
+function Bienvenida() {
     const { lang } = useLang();
     const { isAuthenticated } = useAuth();
     const searchParams = useSearchParams();
@@ -265,5 +265,14 @@ export default function BienvenidaPage() {
                 />
             </div>
         </div>
+    );
+}
+
+/** The query string is read inside, so this page needs a boundary of its own. */
+export default function BienvenidaPage() {
+    return (
+        <Suspense fallback={null}>
+            <Bienvenida />
+        </Suspense>
     );
 }

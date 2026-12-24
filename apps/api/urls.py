@@ -66,7 +66,7 @@ from .judicial_views import (
     judicial_stats,
 )
 from .labor_views import labor_rules_list, law_article_vigente, sat_catalogos_list
-from .law_index_views import law_index
+from .law_index_views import law_heads, law_index
 from .law_views import (
     LawDetailView,
     LawListView,
@@ -183,6 +183,7 @@ urlpatterns = [
     path("stats/", law_stats, name="law-stats"),
     path("laws/exists/", laws_exist, name="laws-exist"),
     path("law-index/", law_index, name="law-index"),
+    path("law-heads/", law_heads, name="law-heads"),
     path("laws/", LawListView.as_view(), name="law-list"),
     path("laws/<str:law_id>/", LawDetailView.as_view(), name="law-detail"),
     path("laws/<str:law_id>/search/", law_search, name="law-search"),

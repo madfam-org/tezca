@@ -127,6 +127,32 @@ def extract_last_reform_date(text: Optional[str]) -> Optional[date]:
         return None
 
 
+def reform_in_force_date(entry: Optional[dict], last_reform: Optional[date]):
+    """When the consolidated text current to ``last_reform`` enters into force.
+
+    A registry entry may map a reform's DOF publication date to the date its
+    decree enters into force, when the two differ::
+
+        "reforms_in_force": {"2026-11-13": "2027-01-01"}
+
+    The Chamber updates its consolidated PDF on publication, so between the two
+    dates the PDF carries text that is not yet law. ``None`` when the entry
+    states nothing for this reform (the text is taken to be in force from its
+    publication, as before) or the stated date is not a real one. The mapping
+    is keyed by reform so a later reform never inherits an earlier one's date.
+    """
+    if not entry or last_reform is None:
+        return None
+    mapping = entry.get("reforms_in_force") or {}
+    value = mapping.get(last_reform.isoformat())
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
 def _last_line_counter(lines: Sequence[str]):
     """``(index, n, m)`` of a page's last non-empty line if it is ``N de M``."""
     last = len(lines) - 1

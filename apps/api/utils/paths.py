@@ -226,11 +226,7 @@ def data_exists(relative_path: str) -> bool:
         from apps.api.storage import get_storage_backend
 
         storage = get_storage_backend()
-        key = _strip_host_prefix(relative_path)
-        key = key.lstrip("/")
-        if key.startswith("data/"):
-            key = key[5:]
-        return storage.exists(key)
+        return storage.exists(_storage_key(relative_path))
 
     return False
 
@@ -258,6 +254,25 @@ def read_metadata_json(filename: str) -> dict | None:
         return json.loads(content)
 
     return None
+
+
+def _storage_key(path_str: str) -> str:
+    """Storage key for a data path, however the path was recorded.
+
+    Storage keys mirror the ``data/`` directory (``federal/mx-fed-liva-v2.xml``).
+    A path can reach us in four shapes: already relative to ``data/``, prefixed
+    with ``data/``, absolute on a developer's host (``/Users/.../tezca/data/...``),
+    or absolute inside the container (``/app/data/...``), which is what the
+    ingestion pipeline records for a version it has just written. The last one
+    used to become the key ``app/data/...``, which never exists: any pod other
+    than the one that wrote the file reported the law's XML as missing.
+    """
+    key = _strip_host_prefix(path_str).lstrip("/")
+    if key.startswith("app/"):
+        key = key[4:]
+    if key.startswith("data/"):
+        key = key[5:]
+    return key
 
 
 def read_data_content(relative_path: str, encoding: str = "utf-8") -> str | None:
@@ -291,12 +306,8 @@ def read_data_content(relative_path: str, encoding: str = "utf-8") -> str | None
         from apps.api.storage import get_storage_backend
 
         storage = get_storage_backend()
-        # Normalize the key: strip host prefix and leading data/ prefix,
-        # since R2 keys mirror the data/ directory structure
-        key = _strip_host_prefix(relative_path)
-        key = key.lstrip("/")
-        if key.startswith("data/"):
-            key = key[5:]
+        # R2 keys mirror the data/ directory structure (see _storage_key).
+        key = _storage_key(relative_path)
 
         try:
             data = storage.get(key)

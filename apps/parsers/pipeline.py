@@ -40,6 +40,7 @@ from apps.parsers.akn_generator_v2 import AkomaNtosoGeneratorV2
 from apps.parsers.diputados_pdf import (
     extract_last_reform_date,
     join_pages,
+    reform_in_force_date,
     strip_furniture,
 )
 from apps.parsers.quality import QualityCalculator, QualityMetrics
@@ -647,10 +648,37 @@ class IngestionPipeline:
             print(f"   ⚠️  OCR extraction failed: {e}")
             return ""
 
+    @staticmethod
+    def xml_file_name(law_metadata: Dict, today=None) -> str:
+        """File name of the AKN XML for this parse.
+
+        ``mx-fed-<id>-v2.xml``, except for a text that is not in force yet (a
+        reform whose registry ``reforms_in_force`` date is still ahead): that
+        one is written beside it as ``mx-fed-<id>-v2-<in-force date>.xml``.
+        Every version of a law shared one path, so parsing the Chamber's PDF
+        the day a reform was published overwrote the XML of the version still
+        in force, and the indexer would have served the future text.
+        """
+        from datetime import date as _date
+
+        law_id = law_metadata["id"]
+        last_reform = law_metadata.get("last_reform_date")
+        in_force = None
+        if last_reform:
+            try:
+                in_force = reform_in_force_date(
+                    law_metadata, _date.fromisoformat(str(last_reform))
+                )
+            except ValueError:
+                in_force = None
+        if in_force and in_force > (today or _date.today()):
+            return f"mx-fed-{law_id}-v2-{in_force.isoformat()}.xml"
+        return f"mx-fed-{law_id}-v2.xml"
+
     def _parse_to_xml(self, law_metadata: Dict, text: str) -> Path:
         """Parse text to Akoma Ntoso XML."""
         law_id = law_metadata["id"]
-        xml_path = self.xml_dir / f"mx-fed-{law_id}-v2.xml"
+        xml_path = self.xml_dir / self.xml_file_name(law_metadata)
 
         # Create FRBR metadata
         # V2 uses a more comprehensive dictionary

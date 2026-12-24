@@ -26,6 +26,29 @@ Cost and limits:
   call per refresh, not 150, so it neither spends nor is limited by the
   per-tier quotas of the paginated API, and the body (megabytes) cannot be
   pulled in a loop.
+
+``GET /api/v1/law-heads/`` is the same inventory with what a law page's head
+needs, for a server that renders 30,000+ law pages::
+
+    {"count": 30579,
+     "generated_at": "2026-12-24T10:00:00Z",
+     "fields": ["id", "updated_at", "name", "short_name", "tier", "category",
+                "state", "status", "source_url"],
+     "laws": [["cpeum", "2026-11-20T08:15:00Z", "Constitución Política ...",
+               null, "federal", "constitucion", null, "vigente", "https://..."],
+              ...]}
+
+Each row follows ``fields``; a reader maps by name, so a field added later
+does not break it. ``state`` is the model's own column, not the guess
+``/laws/<id>/`` derives from the id.
+
+Why it exists: the web server used to ask ``/laws/<id>/`` once per law page it
+rendered, as one anonymous client. At 10 requests a minute almost every such
+read answered 429, and the page's title, description, canonical address and
+structured data were rendered as «Ley no encontrada» (found 2026-12-24). The
+web server now keeps this inventory in memory (``apps/web/lib/law-heads.ts``)
+and asks ``/laws/<id>/`` only for an id the inventory does not hold. It shares
+``LawIndexThrottle``'s budget and is cached the same way, under its own key.
 """
 
 import json
@@ -44,6 +67,22 @@ from .tier_throttles import _get_client_ip
 LAW_INDEX_CACHE_KEY = "law-index:v1"
 LAW_INDEX_CACHE_SECONDS = 60 * 60
 LAW_INDEX_RATE = "30/hour"
+
+LAW_HEADS_CACHE_KEY = "law-heads:v1"
+#: The response's ``fields``, in row order. Appending is safe for readers;
+#: renaming, removing or reordering one needs a new cache key and a reader
+#: that already knows the new shape.
+LAW_HEAD_FIELDS = (
+    "id",
+    "updated_at",
+    "name",
+    "short_name",
+    "tier",
+    "category",
+    "state",
+    "status",
+    "source_url",
+)
 
 _TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -99,6 +138,61 @@ def law_index(request):
     if body is None:
         body = render_law_index()
         cache.set(LAW_INDEX_CACHE_KEY, body, LAW_INDEX_CACHE_SECONDS)
+    response = HttpResponse(body, content_type="application/json")
+    response["Cache-Control"] = f"public, max-age={LAW_INDEX_CACHE_SECONDS}"
+    return response
+
+
+def render_law_heads() -> bytes:
+    """Build the ``/law-heads/`` body from the database (no cache)."""
+    rows = (
+        Law.objects.order_by("official_id")
+        .values_list(
+            "official_id",
+            "updated_at",
+            "name",
+            "short_name",
+            "tier",
+            "category",
+            "state",
+            "status",
+            "source_url",
+        )
+        .iterator(chunk_size=5000)
+    )
+    laws = [
+        [official_id, _stamp(updated_at), *(value or None for value in rest)]
+        for official_id, updated_at, *rest in rows
+    ]
+    body = {
+        "count": len(laws),
+        "generated_at": _stamp(timezone.now()),
+        "fields": list(LAW_HEAD_FIELDS),
+        "laws": laws,
+    }
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+@extend_schema(
+    tags=["Laws"],
+    summary="Every law's head",
+    description=(
+        "All laws with what a page's head needs (name, tier, category, state, "
+        "status, source), in one response: "
+        '`{"count", "generated_at", "fields": [...], "laws": [[...], ...]}`; '
+        "each row follows `fields`. "
+        f"Cached for {LAW_INDEX_CACHE_SECONDS} s; shares the law index's limit "
+        f"of {LAW_INDEX_RATE} per client IP instead of the tier limits."
+    ),
+    responses={200: OpenApiTypes.OBJECT},
+)
+@api_view(["GET"])
+@throttle_classes([LawIndexThrottle])
+def law_heads(request):
+    body = cache.get(LAW_HEADS_CACHE_KEY)
+    if body is None:
+        body = render_law_heads()
+        cache.set(LAW_HEADS_CACHE_KEY, body, LAW_INDEX_CACHE_SECONDS)
     response = HttpResponse(body, content_type="application/json")
     response["Cache-Control"] = f"public, max-age={LAW_INDEX_CACHE_SECONDS}"
     return response

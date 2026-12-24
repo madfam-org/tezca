@@ -27,6 +27,12 @@ before its network rules apply). Read the output with `enclii jobs logs` once
 `enclii jobs get` shows the job finished. Another in-pod command runs the same
 way with its own `--name` and `--command`.
 
+> **Federal fiscal laws (2026-12-11).** The re-parse and re-index of `lisr`,
+> `liva`, `cff` and `lgsm` after the parser fixes of branch
+> `fix/federal-corpus-source-parity`, the LISR version in force from
+> 01-01-2027, and the read-only `check_source_parity` post-verify are in
+> [`federal-fiscal-laws-source-parity.md`](./federal-fiscal-laws-source-parity.md).
+
 Operator runbook for the side-effectful backfills that three data-quality
 mechanism fixes on branch `fix/lfpdppp-transitorio-collision` deliberately do
 **not** perform. These are corpus-wide (not one-law) fixes, so they live here

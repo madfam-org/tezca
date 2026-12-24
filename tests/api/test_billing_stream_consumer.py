@@ -1,6 +1,6 @@
 """Tests for ``apps.api.billing_stream_consumer``.
 
-The handlers that update APIKey.tier need Django DB access; this file
+The consumer changes no key (see ``test_billing_product_events.py``); this file
 targets the pure routing + DLQ + Redis-mocked code paths.
 """
 
@@ -13,30 +13,6 @@ import pytest
 import redis
 
 from apps.api import billing_stream_consumer as bsc
-
-# ---------------------------------------------------------------------------
-# Constants / mappings
-# ---------------------------------------------------------------------------
-
-
-def test_plan_to_tier_mapping_includes_all_tiers():
-    """Every Tezca tier must be mappable from at least one Dhanam plan."""
-    expected_tiers = {
-        "free_member",
-        "community",
-        "essentials",
-        "academic",
-        "institutional",
-        "madfam",
-    }
-    actual_tiers = set(bsc.PLAN_TO_TIER.values())
-    assert expected_tiers.issubset(actual_tiers)
-
-
-def test_legacy_plan_aliases_resolved():
-    """`tezca_pro` is the legacy name for academic — must still map."""
-    assert bsc.PLAN_TO_TIER["tezca_pro"] == "academic"
-
 
 # ---------------------------------------------------------------------------
 # _get_redis_client

@@ -28,6 +28,8 @@ from apps.api.models import (
     APIUsageLog,
     ExportLog,
     FeatureInterest,
+    KeyHolder,
+    KeySubscription,
     NewsletterSubscription,
     Notification,
     UserAlert,
@@ -94,6 +96,15 @@ def _seed_account(janua_user_id, marker):
         feature_key="webhooks",
         wishlist=f"wish-{marker}",
     )
+    KeySubscription.objects.create(
+        reference=f"sub-{marker}",
+        holder=KeyHolder.objects.create(janua_user_id=janua_user_id),
+        plan="tezca_academic",
+        tier="academic",
+        highest_tier="academic",
+        last_event_id=f"evt-{marker}",
+        last_event_at=timezone.now(),
+    )
     WebhookSubscription.objects.create(
         api_key=key,
         url=f"https://{marker}.example.test/hook",
@@ -157,6 +168,7 @@ class TestEgressEnvelope:
             "feature_interests": 0,
             "newsletter_subscriptions": 0,
             "notifications": 0,
+            "plan_subscriptions": 0,
             "webhook_subscriptions": 0,
         }
         assert data["usage"]["api_calls"]["total"] == 0
@@ -176,6 +188,7 @@ class TestEgressEnvelope:
         assert len(collections["notifications"]) == 1
         assert len(collections["newsletter_subscriptions"]) == 1
         assert len(collections["feature_interests"]) == 1
+        assert [s["reference"] for s in collections["plan_subscriptions"]] == ["sub-aa"]
         assert len(collections["webhook_subscriptions"]) == 1
 
         assert collections["annotations"][0]["text"] == "note-aa"

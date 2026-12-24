@@ -65,6 +65,8 @@ class Command(BaseCommand):
             owner_email=options["email"],
             organization=options["org"],
             tier=options["tier"],
+            own_tier=options["tier"],
+            own_tier_by_operator=True,
             scopes=scopes,
             allowed_domains=domains,
         )

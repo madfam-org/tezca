@@ -137,6 +137,15 @@ class DatabaseSaver:
             # downgrade an explicitly-curated status back to "unknown".
             if status != Law.Status.UNKNOWN or not law.status:
                 law.status = status
+            # A law first created from a discovery entry kept "uncategorized"
+            # after its registry entry was curated (LIVA until 2026-12).
+            category = law_metadata.get("category")
+            if (
+                category
+                and category != "uncategorized"
+                and (not law.category or law.category == "uncategorized")
+            ):
+                law.category = category
             law.save()
 
         # 2. Extract dates
@@ -159,12 +168,24 @@ class DatabaseSaver:
         # exists, stays as it is and has its validity closed below.
         last_reform = self._parse_last_reform(law_metadata.get("last_reform_date"))
         change_summary = None
+        valid_from = None
         if last_reform and pub_date and last_reform > pub_date:
             change_summary = (
                 "Texto consolidado. Última reforma DOF "
                 f"{last_reform.strftime('%d-%m-%Y')}."
             )
             pub_date = last_reform
+            # A reform in force on a later date than its publication (the
+            # registry's ``reforms_in_force``) starts its version then; the
+            # prior version stays in force until that day (half-open, closed
+            # below by _close_superseded_version_validity).
+            from apps.parsers.diputados_pdf import reform_in_force_date
+
+            valid_from = reform_in_force_date(law_metadata, last_reform)
+            if valid_from and valid_from != last_reform:
+                change_summary += (
+                    f" En vigor a partir del {valid_from.strftime('%d-%m-%Y')}."
+                )
 
         # 3. Create Version
         # Check if version exists to avoid duplicates
@@ -174,7 +195,8 @@ class DatabaseSaver:
             defaults={
                 "dof_url": law_metadata.get("url"),
                 "xml_file_path": str(xml_path),
-                "valid_from": pub_date,  # Default to publication date
+                # Publication date unless the reform enters into force later.
+                "valid_from": valid_from or pub_date,
                 "change_summary": change_summary,
             },
         )
@@ -183,6 +205,17 @@ class DatabaseSaver:
             # Update paths
             version.xml_file_path = str(xml_path)
             version.dof_url = law_metadata.get("url")
+            if valid_from and version.valid_from != valid_from:
+                # The registry learnt the in-force date after a first ingest:
+                # move the start, and the end of the prior version with it.
+                old_start = version.valid_from
+                version.valid_from = valid_from
+                version.change_summary = change_summary
+                LawVersion.objects.filter(
+                    law=law,
+                    publication_date__lt=version.publication_date,
+                    valid_to=old_start,
+                ).update(valid_to=valid_from)
             version.save()
         else:
             # A genuinely NEW version landed. Close the validity interval of the

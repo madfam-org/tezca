@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Hero } from '@/components/Hero';
 import { JurisdictionCards } from '@/components/JurisdictionCards';
 import { DashboardStatsGrid, RecentLawsList } from '@/components/DashboardStats';
@@ -10,8 +11,39 @@ import { RecentlyViewed } from '@/components/RecentlyViewed';
 import { FeaturedLaws } from '@/components/FeaturedLaws';
 import { QuickLinks } from '@/components/QuickLinks';
 import { HomeHeadings } from '@/components/HomeHeadings';
+import { OG_CARD } from '@/lib/og-card';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
+
+/**
+ * The home page's own canonical address and `og:url`. They live here and not in
+ * the root layout, which every other page inherits from (see `app/layout.tsx`).
+ * The rest of the home page's head is the layout's.
+ */
+export const metadata: Metadata = {
+  alternates: {
+    canonical: SITE_URL,
+    languages: {
+      'es': SITE_URL,
+      'en': `${SITE_URL}?lang=en`,
+      'x-default': SITE_URL,
+    },
+  },
+  openGraph: {
+    title: 'Tezca — El Espejo de la Ley',
+    description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
+    type: 'website',
+    siteName: 'Tezca by MADFAM',
+    url: SITE_URL,
+    images: [OG_CARD],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Tezca — El Espejo de la Ley',
+    description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
+    images: [OG_CARD],
+  },
+};
 
 function HomeJsonLd() {
   const webSiteSchema = {

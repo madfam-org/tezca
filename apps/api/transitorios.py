@@ -184,6 +184,31 @@ def derive_article_id(node, has_numeric_articles=True):
     return transitorio_id(number, block), True
 
 
+def suffixed_id_from_heading(text, derived_id):
+    """The letter/Latin-suffixed id the article's own heading states, if any.
+
+    XMLs built before the parser read «Artículo 1o.-A.-», «Artículo 113-E.» or
+    «Artículo 18-H BIS.» serialised those articles as ``<num>Artículo 1o.</num>``
+    / ``<num>Artículo 113</num>`` with the full heading still opening the text.
+    Their derived id is the base number, so LIVA 1o.-A…1o.-C and LISR
+    113-A…113-J overwrote each other (live, 2026-12-11: ``liva/1o`` served
+    1o.-C, ``lisr/113`` served 113-J). When the text's heading names a
+    suffixed article of the same base number, that is the article's id.
+    Anything else returns ``derived_id`` unchanged.
+    """
+    from apps.parsers.source_parity import parse_heading
+
+    if not text or not derived_id or "-" in derived_id:
+        return derived_id
+    heading = parse_heading(text.lstrip().split("\n", 1)[0])
+    if not heading or "-" not in heading[0]:
+        return derived_id
+    base = heading[0].split("-", 1)[0]
+    if derived_id.rstrip("oº°") != base:
+        return derived_id
+    return heading[0]
+
+
 def split_ordinal_heading(text):
     """``(number, remainder)`` if ``text`` opens with an ordinal heading.
 
