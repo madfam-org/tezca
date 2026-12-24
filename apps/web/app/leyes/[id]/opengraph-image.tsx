@@ -42,6 +42,8 @@ export default async function Image({
         ? TIER_COLORS[tier] || TIER_COLORS.federal
         : { bg: '#334155', text: '#ffffff', label: 'Ley' };
 
+    const address = `tezca.mx/leyes/${lawId.length > 60 ? lawId.slice(0, 57) + '...' : lawId}`;
+
     return new ImageResponse(
         (
             <div
@@ -128,15 +130,19 @@ export default async function Image({
                     </div>
                 </div>
 
-                {/* Bottom: URL */}
+                {/* Bottom: URL. ONE string, in a flex box: the renderer refuses a
+                    <div> with more than one child and no `display`, and literal text
+                    beside an expression is two children. That refusal, raised while
+                    the picture streamed, was every law's 502 until 2026-12-24. */}
                 <div
                     style={{
+                        display: 'flex',
                         fontSize: '18px',
                         opacity: 0.4,
                         letterSpacing: '0.02em',
                     }}
                 >
-                    tezca.mx/leyes/{lawId.length > 60 ? lawId.slice(0, 57) + '...' : lawId}
+                    {address}
                 </div>
             </div>
         ),
