@@ -12,8 +12,14 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+// The page reads the visitor's address to ask for the law's text on their behalf.
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ 'cf-connecting-ip': '203.0.113.9' }),
+}));
+
 import LawDetailPage, { generateMetadata } from '@/app/leyes/[id]/page';
 import { resetLawHeads } from '@/lib/law-heads';
+import { resetLawTextForTests } from '@/lib/law-text';
 
 const FIELDS = ['id', 'updated_at', 'name', 'short_name', 'tier', 'category', 'state', 'status', 'source_url'];
 const HEADS = {
@@ -43,12 +49,14 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 describe('app/leyes/[id] head', () => {
   beforeEach(() => {
     resetLawHeads();
+    resetLawTextForTests();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
     resetLawHeads();
+    resetLawTextForTests();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -76,13 +84,16 @@ describe('app/leyes/[id] head', () => {
     expect(meta.description).toContain('— Estatal · Ley.');
   });
 
-  it('renders every law in the inventory with one request to the API, not one per page', async () => {
+  it('renders the head of every law in the inventory with one request to the API, not one per page', async () => {
     const fetchMock = stubApi();
     await generateMetadata(params('cpeum'));
     await generateMetadata(params('30_75167'));
     await LawDetailPage(params('cpeum'));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/law-heads\/$/);
+
+    // The law's text is its own read, on the visitor's behalf (law-page-text.test.tsx).
+    const forTheHead = fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => !url.endsWith('/articles/'));
+    expect(forTheHead).toHaveLength(1);
+    expect(forTheHead[0]).toMatch(/\/law-heads\/$/);
   });
 
   // The fault of 2026-12-24: a throttled API made every law «Ley no encontrada»

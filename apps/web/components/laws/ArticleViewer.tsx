@@ -11,12 +11,12 @@ import { useLang, LOCALE_MAP, type Lang } from '@/components/providers/LanguageC
 import { useBatchCrossRefs, type BatchCrossRefs } from '@/hooks/useBatchCrossRefs';
 import type { CrossReferenceData } from '@/lib/api';
 import { COPY_FEEDBACK_DURATION_MS, SCROLL_INTO_VIEW_DEBOUNCE_MS } from '@/lib/constants';
+import { ARTICLE_WORDS, articleLabel as labelOf } from './article-label';
 
 const content = {
     es: {
         noArticles: 'No hay artículos disponibles para visualizar.',
-        fullText: 'Texto Completo',
-        articlePrefix: 'Artículo',
+        ...ARTICLE_WORDS.es,
         copyLink: 'Copiar enlace directo al artículo',
         copyLinkShort: 'Copiar enlace directo',
         copyCitation: 'Copiar cita legal',
@@ -27,8 +27,7 @@ const content = {
     },
     en: {
         noArticles: 'No articles available to display.',
-        fullText: 'Full Text',
-        articlePrefix: 'Article',
+        ...ARTICLE_WORDS.en,
         copyLink: 'Copy direct link to article',
         copyLinkShort: 'Copy direct link',
         copyCitation: 'Copy legal citation',
@@ -39,8 +38,7 @@ const content = {
     },
     nah: {
         noArticles: 'Ahmo oncah tlanahuatilli ic tlachiyaliztli.',
-        fullText: 'Mochi Tlahcuilōlli',
-        articlePrefix: 'Tlanahuatilli',
+        ...ARTICLE_WORDS.nah,
         copyLink: 'Xiccopīna tlanahuatilli tlahcuilōltzintli',
         copyLinkShort: 'Xiccopīna tlahcuilōltzintli',
         copyCitation: 'Xiccopīna tlanāhuatīlli',
@@ -222,11 +220,7 @@ function SingleArticle({
         clearCopied();
     };
 
-    const articleLabel = article.article_id === 'texto_completo' || article.article_id === 'full_text'
-        ? t.fullText
-        : /^Art[ií]culo/i.test(article.article_id)
-            ? article.article_id
-            : `${t.articlePrefix} ${article.article_id}`;
+    const articleLabel = labelOf(article.article_id, t);
 
     return (
         <article

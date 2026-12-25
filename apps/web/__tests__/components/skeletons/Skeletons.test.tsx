@@ -53,6 +53,28 @@ describe('LawDetailSkeleton', () => {
         expect(container.firstChild).toHaveClass('animate-pulse');
     });
 
+    it('shows the law\'s text in place of the article placeholders', () => {
+        const head = { name: 'Ley de prueba', labels: ['Fiscal'] };
+        const { container } = render(
+            <LawDetailSkeleton head={head} text={<p data-testid="texto">Artículo 1. Texto de la ley.</p>} />,
+        );
+        expect(container.querySelector('main')).toHaveTextContent('Artículo 1. Texto de la ley.');
+        // No article placeholder is left; the table of contents is still one, and only it pulses.
+        expect(container.querySelectorAll('main .h-5.w-32.rounded.bg-muted')).toHaveLength(0);
+        expect(container.querySelector('aside')).toHaveClass('animate-pulse');
+        expect(container.querySelector('main')?.closest('.animate-pulse')).toBeNull();
+    });
+
+    it('promises nothing more when nothing more is coming', () => {
+        const head = { name: 'Ley de prueba', labels: ['Fiscal'] };
+        const { container } = render(
+            <LawDetailSkeleton head={head} text={<p>Texto de la ley.</p>} pending={false} />,
+        );
+        expect(container.querySelector('aside')).toBeNull();
+        expect(container.querySelector('.animate-pulse')).toBeNull();
+        expect(container.querySelector('main')).toHaveTextContent('Texto de la ley.');
+    });
+
     it('shows the law it is loading when the server knows it', () => {
         const head = { name: 'Ley de prueba', labels: ['Fiscal', 'Estatal', 'Jalisco'] };
         const { container } = render(<LawDetailSkeleton head={head} />);

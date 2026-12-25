@@ -68,7 +68,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 docker network create --internal "$NET" >/dev/null
 
 # The stub API. `law-heads` is the inventory; `ley_nueva` is a law ingested
-# after the inventory was read; everything else does not exist.
+# after the inventory was read; `cpeum` has a text of two articles, and its
+# second article says on whose behalf it was asked for; everything else does
+# not exist.
 STUB_JS='
 const http = require("http");
 const fields = ["id","updated_at","name","short_name","tier","category","state","status","source_url"];
@@ -81,6 +83,10 @@ http.createServer((req, res) => {
   const json = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
   if (path === "/api/v1/law-heads/") return json(200, heads);
   if (path === "/api/v1/laws/ley_nueva/") return json(200, { id: "ley_nueva", name: "Ley nueva de prueba del humo", tier: "federal" });
+  if (path === "/api/v1/laws/cpeum/articles/") return json(200, { law_id: "cpeum", total: 2, articles: [
+    { article_id: "1", kind: "articulo", text: "Texto de prueba del humo, articulo uno." },
+    { article_id: "2", kind: "articulo", text: "Leido para " + (req.headers["x-forwarded-for"] || "nadie") + "." },
+  ] });
   json(404, { detail: "Not found." });
 }).listen(8000, "0.0.0.0");
 '
@@ -123,7 +129,29 @@ get() {
   '
 }
 
+# The same, as a visitor at address $1, named as the edge names it.
+get_from() {
+  docker exec -e TARGET="$ORIGIN$2" -e VISITOR="$1" "$WEB" node -e '
+    fetch(process.env.TARGET, { headers: { "cf-connecting-ip": process.env.VISITOR }, signal: AbortSignal.timeout(60000) })
+      .then(async (res) => {
+        const body = Buffer.from(await res.arrayBuffer());
+        require("fs").writeFileSync("/tmp/body", body);
+        console.log(res.status + " " + body.length);
+      })
+      .catch(() => console.log("000 0"));
+  '
+}
+
 body_has() { docker exec "$WEB" grep -qi -- "$1" /tmp/body; }
+
+# Whether the page carries $1 as SERVED: in its markup, not in what React sends
+# as JSON inside <script> for the browser to draw later.
+served_has() {
+  docker exec -e NEEDLE="$1" "$WEB" node -e '
+    const html = require("fs").readFileSync("/tmp/body", "utf8").replace(/<script[\s\S]*?<\/script>/g, "");
+    process.exit(html.includes(process.env.NEEDLE) ? 0 : 1);
+  '
+}
 
 alive() { [ "$(docker inspect -f '{{.State.Running}}' "$WEB")" = "true" ] || fail "the container died $1"; }
 
@@ -187,7 +215,18 @@ for _ in $(seq 1 20); do
 done
 [ -n "$stub_up" ] || { docker logs "$STUB" 2>&1 | tail -n 20; fail "the stub API never answered"; }
 start_web
+# The law's text is in the page as served, and it was read on the visitor's
+# behalf. Until 2026-12-25 a law page was served with the law's name and none of
+# its text, so a search engine or an assistant read no article. This is the
+# first read of the law here: a later one is answered from memory.
+set -- $(get_from 203.0.113.9 /leyes/cpeum)
+[ "$1" = "200" ] || fail "/leyes/cpeum answered $1, not 200"
+served_has "Texto de prueba del humo, articulo uno." || fail "/leyes/cpeum is served without the law's text"
+served_has "Leido para 203.0.113.9." || fail "the law's text was not asked for on the visitor's behalf"
+echo "ok: /leyes/cpeum is served with the law's text, read on the visitor's behalf"
 check_page cpeum "Constitucion de prueba del humo"
+served_has "Texto de prueba del humo, articulo uno." || fail "/leyes/cpeum lost the law's text on its second read"
+echo "ok: a second reader of /leyes/cpeum is served the text too"
 check_picture cpeum
 check_page 30_75167 "Ley estatal de prueba del humo"
 check_picture 30_75167
