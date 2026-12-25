@@ -16,6 +16,7 @@ from apps.api.fiscal_dof_referencias import (
     UDI_AVISO_2026_11_10,
     UDI_AVISO_2026_11_25,
     UDI_AVISO_2026_12_10,
+    UDI_AVISO_2026_12_24,
     UDI_AVISOS,
     retencion_rows,
     udi_rows,
@@ -52,16 +53,20 @@ class TestTranscripcion:
     """Lo que el módulo afirma haber leído del DOF."""
 
     @pytest.mark.parametrize(
-        "aviso, first, last",
+        "aviso, first, last, count",
         [
-            (UDI_AVISO_2026_11_10, date(2026, 11, 11), date(2026, 11, 25)),
-            (UDI_AVISO_2026_11_25, date(2026, 11, 26), date(2026, 12, 10)),
-            (UDI_AVISO_2026_12_10, date(2026, 12, 11), date(2026, 12, 25)),
+            (UDI_AVISO_2026_11_10, date(2026, 11, 11), date(2026, 11, 25), 15),
+            (UDI_AVISO_2026_11_25, date(2026, 11, 26), date(2026, 12, 10), 15),
+            (UDI_AVISO_2026_12_10, date(2026, 12, 11), date(2026, 12, 25), 15),
+            # Del 26 al 10 en un mes de 31 días: dieciséis, y cruza el año.
+            (UDI_AVISO_2026_12_24, date(2026, 12, 26), date(2027, 1, 10), 16),
         ],
     )
-    def test_el_aviso_cubre_quince_dias_seguidos(self, aviso, first, last):
+    def test_el_aviso_cubre_los_dias_seguidos_de_su_periodo(
+        self, aviso, first, last, count
+    ):
         days = [date.fromisoformat(day) for day, _ in aviso["values"]]
-        assert len(days) == 15
+        assert len(days) == count == (last - first).days + 1
         assert days[0] == first and days[-1] == last
         assert all(b - a == timedelta(days=1) for a, b in zip(days, days[1:]))
 
@@ -79,12 +84,14 @@ class TestTranscripcion:
         assert dict(UDI_AVISO_2026_11_10["values"])["2026-11-20"] == "8.920859"
         assert dict(UDI_AVISO_2026_11_25["values"])["2026-12-01"] == "8.951775"
         assert dict(UDI_AVISO_2026_12_10["values"])["2026-12-16"] == "8.984004"
+        assert dict(UDI_AVISO_2026_12_24["values"])["2027-01-01"] == "9.028803"
 
     def test_cada_fila_cita_su_aviso(self):
         avisos = {
             "2026-11-10": "5803350",
             "2026-11-25": "5805263",
             "2026-12-10": "5807260",
+            "2026-12-24": "5808933",
         }
         assert {a["dof_date"]: a["dof_codigo"] for a in UDI_AVISOS} == avisos
         rows = udi_rows()
@@ -141,7 +148,7 @@ class TestPublicacion:
 
     def test_publica_y_es_idempotente(self, monkeypatch):
         udi_count, retencion_count = len(udi_rows()), len(retencion_rows())
-        assert udi_count == 45 and retencion_count == 2
+        assert udi_count == 61 and retencion_count == 2
         expected = udi_count + retencion_count
         assert f"Published: {expected} filas nuevas" in _publish(monkeypatch)
         assert (
@@ -239,7 +246,7 @@ class TestUdiEndpoints:
 
     def test_hoy_falla_cerrado_si_no_hay_fila(self):
         last = max(_udi_days())
-        assert last == date(2026, 12, 25)
+        assert last == date(2027, 1, 10)
         with patch(AUTH_PATCH, return_value=(self.user, "k")), patch(
             "apps.api.fiscal_reference_views.timezone.localdate",
             return_value=last + timedelta(days=1),
