@@ -1,3 +1,4 @@
+import type React from 'react';
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LawDetail } from '@/components/laws/LawDetail';
@@ -87,8 +88,14 @@ vi.mock('@/components/FontSizeControl', () => ({
     FontSizeControl: () => null,
 }));
 
+// A shallow skeleton that still shows what it is handed: the law's name and the text the server read.
 vi.mock('@/components/skeletons/LawDetailSkeleton', () => ({
-    LawDetailSkeleton: () => <div data-testid="law-detail-skeleton" />,
+    LawDetailSkeleton: ({ head, text, pending = true }: { head?: { name: string }; text?: React.ReactNode; pending?: boolean }) => (
+        <div data-testid="law-detail-skeleton" data-pending={String(pending)} data-has-text={String(Boolean(text))}>
+            {head && <h1>{head.name}</h1>}
+            {text}
+        </div>
+    ),
 }));
 
 vi.mock('@/components/RecentlyViewed', () => ({
@@ -459,5 +466,92 @@ describe('LawDetail data flow', () => {
         // Both API methods should have been called exactly once
         expect(api.getLawDetail).toHaveBeenCalledTimes(1);
         expect(api.getLawArticles).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('LawDetail with the text the server read', () => {
+    const served = {
+        articles: [
+            { article_id: '1', text: 'En los Estados Unidos Mexicanos todas las personas gozarán de los derechos humanos.' },
+            { article_id: '2', text: 'La Nación Mexicana es única e indivisible.' },
+        ],
+        total: 2,
+        complete: true,
+    };
+    const head = { name: 'Constitución Política de los Estados Unidos Mexicanos', labels: ['Constitución', 'Federal'] };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('shows the law\'s text while the reader\'s tools load', () => {
+        vi.mocked(api.getLawDetail).mockReturnValue(new Promise(() => {}));
+
+        renderWithLang(<LawDetail lawId="cpeum" head={head} served={served} />);
+
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(head.name);
+        expect(screen.getByRole('article', { name: 'Artículo 1' })).toHaveTextContent('todas las personas gozarán');
+        expect(screen.getByRole('article', { name: 'Artículo 2' })).toHaveTextContent('única e indivisible');
+        expect(screen.queryByTestId('article-viewer')).not.toBeInTheDocument();
+    });
+
+    it('does not ask for the articles the server already read', async () => {
+        vi.mocked(api.getLawDetail).mockResolvedValue(makeLawApiResponse());
+
+        await act(async () => {
+            renderWithLang(<LawDetail lawId="cpeum" head={head} served={served} />);
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('article-viewer')).toHaveAttribute('data-article-count', '2');
+        });
+        expect(screen.getByTestId('toc')).toHaveAttribute('data-article-count', '2');
+        expect(api.getLawDetail).toHaveBeenCalledTimes(1);
+        expect(api.getLawArticles).not.toHaveBeenCalled();
+    });
+
+    it('asks for the articles itself when the server\'s copy is not complete', async () => {
+        vi.mocked(api.getLawDetail).mockResolvedValue(makeLawApiResponse());
+        vi.mocked(api.getLawArticles).mockResolvedValue(makeArticlesApiResponse(10));
+
+        await act(async () => {
+            renderWithLang(<LawDetail lawId="cpeum" head={head} served={{ ...served, complete: false }} />);
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('article-viewer')).toHaveAttribute('data-article-count', '10');
+        });
+        expect(api.getLawArticles).toHaveBeenCalledTimes(1);
+    });
+
+    // A reader over their allowance used to lose the page to an error screen.
+    it('keeps the law\'s text on screen when the reader\'s tools cannot load', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(api.getLawDetail).mockRejectedValue(new Error('API error: 429'));
+
+        await act(async () => {
+            renderWithLang(<LawDetail lawId="cpeum" head={head} served={served} />);
+        });
+
+        await waitFor(() => {
+            expect(api.getLawDetail).toHaveBeenCalledTimes(1);
+        });
+        expect(screen.getByRole('article', { name: 'Artículo 1' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(head.name);
+        expect(screen.queryByText('API error: 429')).not.toBeInTheDocument();
+        // Nothing still promises to load.
+        expect(screen.getByTestId('law-detail-skeleton')).toHaveAttribute('data-pending', 'false');
+    });
+
+    it('falls back to the placeholders when the server read no article', () => {
+        vi.mocked(api.getLawDetail).mockReturnValue(new Promise(() => {}));
+        vi.mocked(api.getLawArticles).mockReturnValue(new Promise(() => {}));
+
+        const { container } = renderWithLang(
+            <LawDetail lawId="cpeum" head={head} served={{ articles: [], total: 0, complete: true }} />,
+        );
+
+        expect(container.querySelectorAll('article')).toHaveLength(0);
+        expect(screen.getByTestId('law-detail-skeleton')).toHaveAttribute('data-has-text', 'false');
     });
 });

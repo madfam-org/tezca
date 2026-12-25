@@ -11,6 +11,8 @@ import { FontSizeControl } from '@/components/FontSizeControl';
 import { api } from '@/lib/api';
 import type { FontSize } from '@/components/FontSizeControl';
 import { LawDetailSkeleton, type LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
+import { ServedLawText } from './ServedLawText';
+import type { ServedLawText as ServedText } from '@/lib/law-text';
 import { ArticleSearch } from './ArticleSearch';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { RelatedLaws } from './RelatedLaws';
@@ -63,9 +65,14 @@ interface LawDetailProps {
     lawId: string;
     /** The law's name and labels, when the server knows them: shown while the text loads. */
     head?: LawDetailHead;
+    /**
+     * The law's text, when the server read it. It is shown at once, and when
+     * it is complete the browser does not ask for the articles again.
+     */
+    served?: ServedText;
 }
 
-export function LawDetail({ lawId, head }: LawDetailProps) {
+export function LawDetail({ lawId, head, served }: LawDetailProps) {
     const { lang } = useLang();
     const t = content[lang];
     const [data, setData] = useState<LawDetailData | null>(null);
@@ -83,9 +90,13 @@ export function LawDetail({ lawId, head }: LawDetailProps) {
             try {
                 setLoading(true);
 
+                // What the server already read is not asked for twice: the same
+                // request from here would spend the reader's allowance again.
                 const [lawData, articlesData] = await Promise.all([
                     api.getLawDetail(lawId),
-                    api.getLawArticles(lawId),
+                    served?.complete
+                        ? Promise.resolve({ articles: served.articles, total: served.total, degraded: false })
+                        : api.getLawArticles(lawId),
                 ]);
 
                 const raw = (lawData.law || lawData) as Record<string, unknown>;
@@ -128,8 +139,15 @@ export function LawDetail({ lawId, head }: LawDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lawId]);
 
+    const servedText = served && served.articles.length > 0 ? <ServedLawText served={served} /> : undefined;
+
     if (loading) {
-        return <LawDetailSkeleton head={head} />;
+        return <LawDetailSkeleton head={head} text={servedText} />;
+    }
+
+    // The reader's tools could not load, but the law's text is here: it stays.
+    if ((error || !data) && servedText) {
+        return <LawDetailSkeleton head={head} text={servedText} pending={false} />;
     }
 
     if (error || !data) {

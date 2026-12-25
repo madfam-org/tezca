@@ -1,9 +1,11 @@
 import { LawDetail } from '@/components/laws/LawDetail';
 import type { LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { INTERNAL_API_URL } from '@/lib/config';
 import { lookupLawHead, type LawHead } from '@/lib/law-heads';
+import { clientAddress, readLawText } from '@/lib/law-text';
 import { categoryLabel, tierLabel } from '@/lib/law-labels';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -151,6 +153,16 @@ export default async function LawDetailPage({
     const lookup = await lookupLawHead(INTERNAL_API_URL, lawId);
     if (lookup.kind === 'missing') notFound();
 
+    // The law's text, read on the visitor's behalf so the page carries it as
+    // served (`lib/law-text.ts`). When it cannot be read the page is served
+    // with the law's name alone and the browser asks for the text.
+    const requestHeaders = await headers();
+    const read = await readLawText(
+        INTERNAL_API_URL,
+        lawId,
+        clientAddress((name) => requestHeaders.get(name)),
+    );
+
     return (
         <>
             {lookup.kind === 'found' && (
@@ -162,7 +174,11 @@ export default async function LawDetailPage({
                     }}
                 />
             )}
-            <LawDetail lawId={lawId} head={lookup.kind === 'found' ? headOf(lookup.law) : undefined} />
+            <LawDetail
+                lawId={lawId}
+                head={lookup.kind === 'found' ? headOf(lookup.law) : undefined}
+                served={read.kind === 'found' ? read.text : undefined}
+            />
         </>
     );
 }
