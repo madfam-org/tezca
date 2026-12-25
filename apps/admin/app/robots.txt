@@ -1,0 +1,38 @@
+# Internal console. It is kept out of search engines by the X-Robots-Tag
+# header (noindex, nofollow) that every response carries; see next.config.mjs.
+#
+# User-agent: * stays open on purpose. A crawler has to fetch a page to read
+# that header. With "Disallow: /" here it could not, and the bare address
+# would stay listed in search results.
+#
+# The AI crawlers below are closed: they have no reason to read this host.
+
+User-agent: *
+Allow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: OAI-SearchBot
+Disallow: /
+
+User-agent: ChatGPT-User
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /

@@ -31,7 +31,7 @@ Authentication uses `@janua/nextjs` with server-side OIDC and a module-level tok
 - **Callback** (`app/api/auth/callback/route.ts`): Exchanges authorization code for tokens server-side, creates `janua-session` cookie (HS256 JWT), splits larger signed sessions into bounded HTTP-only cookies and sets a short-lived `janua-session-changed` flag, redirects to `/`.
 - **`AdminAuthBridge`** (`lib/auth.tsx`): Wraps the app in `layout.tsx`. On mount, uses the change flag to hydrate SDK localStorage via the verified same-origin session endpoint, then wires `client.getAccessToken()` into the API client via `setTokenSource()`.
 - **`setTokenSource()`** (`lib/api.ts`): Module-level setter that injects Bearer tokens into all API requests. Includes 401 retry (re-fetches token in case the SDK auto-refreshed).
-- **Middleware** (`middleware.ts`): When `JANUA_SECRET_KEY` is set, protects all routes except `/sign-in`, `/api/health`, and `/api/auth/*`. When absent, all routes are open (dev mode).
+- **Middleware** (`middleware.ts`): When `JANUA_SECRET_KEY` is set, protects all routes except `/sign-in`, `/api/health`, `/api/auth/*`, `/api/v1/auth/*`, and `/robots.txt`. When absent, all routes are open (dev mode).
 - **`useAdminAuth()`** (`lib/auth.tsx`): Convenience hook returning `{ isAuthenticated, isLoading, user, signOut }`.
 
 ### Env Vars
@@ -44,12 +44,16 @@ Authentication uses `@janua/nextjs` with server-side OIDC and a module-level tok
 
 When none are set, the admin panel runs in open dev mode with no auth.
 
+## Search Engines
+
+This host must not be indexed. `next.config.mjs` sends `X-Robots-Tag: noindex, nofollow` on every response, and `app/robots.txt` keeps `User-agent: *` open so that crawlers can read it. See "Admin host and search engines" in the root [`AGENTS.md`](../../AGENTS.md).
+
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
 - **UI**: React 19, Tailwind CSS 4, @tezca/ui (Shadcn)
 - **Auth**: @janua/nextjs (optional, open dev mode when unconfigured)
 - **State**: React Hooks for polling and data fetching
-- **Testing**: Vitest + @testing-library/react (10 test files, 72 tests)
+- **Testing**: Vitest + @testing-library/react (17 test files, 110 tests)
 
 ## Development
 
