@@ -13,6 +13,10 @@ the fix, so they stay coherent with each container's memory limit:
   GC pause);
 - the Enclii service specs in ``deployment/enclii/`` mirror the same cap.
 
+They also pin that the admin image serves only ``admin.tezca.mx``: its
+``X-Robots-Tag: noindex`` header (``apps/admin/next.config.mjs``) applies to
+every host the image answers.
+
 Pure YAML reads: no Django, no cluster.
 """
 
@@ -67,6 +71,17 @@ def test_admin_uses_the_public_janua_issuer_for_server_requests() -> None:
     """The namespace allows HTTPS egress to the issuer used for browser SSO."""
     admin_env = _env(_container("tezca-admin")["env"])
     assert "JANUA_INTERNAL_URL" not in admin_env
+
+
+def test_admin_image_serves_no_indexable_host() -> None:
+    """The admin noindex header has no Host condition, so a second host here
+    (a landing page, docs) would silently drop out of search engines."""
+    domains = yaml.safe_load((ROOT / "enclii.yaml").read_text())["spec"]["domains"]
+    admin_port = _container("tezca-admin")["ports"][0]["containerPort"]
+    assert [d["name"] for d in domains if d["port"] == admin_port] == ["admin.tezca.mx"]
+    assert yaml.safe_load(APPS["tezca-admin"][1].read_text())["domains"] == [
+        "admin.tezca.mx"
+    ]
 
 
 @pytest.mark.parametrize("app", sorted(APPS))

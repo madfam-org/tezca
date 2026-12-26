@@ -176,7 +176,7 @@ python manage.py check_source_parity --law-id liva --source-url https://www.dipu
 # Web (vitest, 976 tests across 108 files as of 2026-11-09; 63% coverage with all:true)
 cd apps/web && npx vitest run
 
-# Admin (vitest, 92 tests across 15 files as of 2026-11-09)
+# Admin (vitest, 110 tests across 17 files as of 2026-12-25)
 cd apps/admin && npx vitest run
 
 # MCP server (pytest + respx, 25 passed / 8 skipped; the 8 are live-API tests gated on TEZCA_API_URL)
@@ -519,6 +519,15 @@ Spanish accents are required in all user-facing text:
 ### Admin Components
 
 Presentational components in `apps/admin` should NOT have `'use client'` unless they use React hooks or event handlers.
+
+### Admin host and search engines
+
+`admin.tezca.mx` stays out of search engines; `tezca.mx` (`apps/web`) stays indexable. Two pieces work together:
+
+- `apps/admin/next.config.mjs` sends `X-Robots-Tag: noindex, nofollow` on every response, with no Host condition, because the admin image serves only that host. Do not point an indexable host at it (`tests/test_web_runtime_manifests.py` fails if `enclii.yaml` does).
+- `apps/admin/app/robots.txt` leaves `User-agent: *` open and closes nine AI crawlers. Do not add `Disallow: /` for `*`: a crawler that cannot fetch a page never reads the header, and the bare address stays listed. `/robots.txt` is a public route in `apps/admin/middleware.ts`. Cloudflare puts its own managed block above this file on the live host.
+
+Tests: `apps/admin/__tests__/lib/search-indexing.test.ts`. Check after a deploy: `curl -sI https://admin.tezca.mx/ | grep -i x-robots-tag`.
 
 ---
 

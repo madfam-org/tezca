@@ -4,7 +4,7 @@ import { createJanuaMiddleware } from '@janua/nextjs/middleware';
 
 const verifySession = createJanuaMiddleware({
     jwtSecret: process.env.JANUA_SECRET_KEY || '',
-    publicRoutes: ['/sign-in', '/sign-in/*', '/api/auth/*', '/api/v1/auth/*', '/api/health'],
+    publicRoutes: ['/sign-in', '/sign-in/*', '/api/auth/*', '/api/v1/auth/*', '/api/health', '/robots.txt'],
     redirectUrl: '/sign-in',
 });
 
