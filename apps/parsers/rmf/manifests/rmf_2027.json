@@ -1,0 +1,43 @@
+{
+  "official_id": "rmf_2027",
+  "name": "Resolución Miscelánea Fiscal para 2027",
+  "short_name": "RMF 2027",
+  "work_date": "2026-12-29",
+  "vigencia": {
+    "from": "2027-01-01",
+    "to": "2027-12-31",
+    "basis": "Transitorio Primero de la RMF 2027 (DOF del 29 de diciembre de 2026, edición vespertina, p. 676)."
+  },
+  "validity_convention": "Half-open [valid_from, valid_to). Individual rules and transitory provisions can have their own effective dates.",
+  "versions": [
+    {
+      "key": "dof-2026-12-29",
+      "kind": "dof",
+      "label": "RMF 2027 as published in the DOF, evening edition",
+      "publication_date": "2026-12-29",
+      "valid_from": "2027-01-01",
+      "valid_to": "2028-01-01",
+      "document_url": "https://dof.gob.mx/abrirPDF.php?archivo=29122026-VES.pdf&anio=2026&repo=",
+      "filename": "29122026-VES.pdf",
+      "sha256": "ce56b834f6a9a40a136cedbd9e8b8a65b6e1b9f63359d3b7d7cbe1ba37987188",
+      "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5809324&fecha=29/12/2026",
+      "source_pages": [
+        2,
+        684
+      ],
+      "change_summary": "Texto original de la RMF para 2027 (DOF, edición vespertina, código 5809324). El transitorio Quinto regula la aplicación del artículo 86-D del CFF a partir del 1 de enero de 2028 en los supuestos indicados. No amplía los plazos para declarar ni pagar."
+    }
+  ],
+  "pending": [],
+  "instruments": [
+    {
+      "instrument": "Resolución Miscelánea Fiscal para 2027 y sus anexos 3, 4, 5, 6, 7, 8, 15 y 25",
+      "dof_date": "2026-12-29",
+      "in_force": "2027-01-01",
+      "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5809324&fecha=29/12/2026",
+      "document_url": "https://dof.gob.mx/abrirPDF.php?archivo=29122026-VES.pdf&anio=2026&repo=",
+      "sha256": "ce56b834f6a9a40a136cedbd9e8b8a65b6e1b9f63359d3b7d7cbe1ba37987188"
+    }
+  ],
+  "out_of_scope": "Se excluyen la portada y el índice (p. 1), los anexos y el resto del ejemplar (desde la p. 685). Se conserva la numeración del PDF íntegro del DOF."
+}

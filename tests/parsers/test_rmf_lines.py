@@ -1,5 +1,7 @@
 """RMF PDF line model: font style, alignment and page-furniture removal."""
 
+import pytest
+
 from apps.parsers.rmf.lines import (
     ALIGN_BODY,
     ALIGN_HANGING,
@@ -109,5 +111,38 @@ def test_extract_lines_reopens_the_pdf_per_chunk(monkeypatch):
 
     monkeypatch.setattr(module, "extract_raw", fake_raw)
     lines = extract_lines("rmf.pdf", chunk_pages=40)
-    assert calls == [(1, 40), (41, 80), (81, 120)]
+    assert calls == [(1, 40), (41, 80), (81, 95)]
     assert [line.page for line in lines] == [1, 41, 81]
+
+
+def test_official_issue_keeps_original_pages_and_excludes_annexes(monkeypatch):
+    import apps.parsers.rmf.lines as module
+
+    calls = []
+    monkeypatch.setattr(module, "page_count", lambda _path: 1054)
+
+    def fake_raw(_path, first, last):
+        calls.append((first, last))
+        return [
+            (i, f"página {i}", STYLE_REGULAR, 128.0) for i in range(first, last + 1)
+        ]
+
+    monkeypatch.setattr(module, "extract_raw", fake_raw)
+    lines = extract_lines("issue.pdf", source_pages=(2, 684))
+    assert [line.page for line in lines] == list(range(2, 685))
+    assert calls[0] == (2, 41)
+    assert calls[-1] == (682, 684)
+    with pytest.raises(ValueError, match="1054 pages"):
+        extract_lines("issue.pdf", source_pages=(2, 1055))
+    assert len(calls) == 18
+
+
+def test_evening_edition_numbered_headers_leave_body_intact():
+    day = "Martes 29 de diciembre de 2026"
+    page = [
+        SourceLine(f"2 (Edición Vespertina) DIARIO OFICIAL {day}", page=2),
+        SourceLine("2.2.7. Procedimiento", page=2),
+        SourceLine(f"{day} DIARIO OFICIAL (Edición Vespertina) 3", page=3),
+        SourceLine("Publicado en el DIARIO OFICIAL", page=3),
+    ]
+    assert drop_page_furniture(page) == [page[1], page[3]]

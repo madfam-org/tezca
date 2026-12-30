@@ -92,10 +92,10 @@ _COMPILED_FOOTER_RE = re.compile(r"^NOTA: Este documento constituye una compilac
 # DOF running head: "Domingo 28 de diciembre de 2025 DIARIO OFICIAL" (either
 # order), sometimes with "(Edición Vespertina)".
 _DOF_HEAD_RE = re.compile(
-    r"^(?:\(Edición Vespertina\)\s*)?"
+    r"^(?:\d+\s+)?(?:\(Edición Vespertina\)\s*)?"
     r"(?:(?:Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)\s+\d{1,2}\s+de\s+\w+\s+de\s+\d{4}\s+DIARIO OFICIAL"
     r"|DIARIO OFICIAL\s+(?:Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)\s+\d{1,2}\s+de\s+\w+\s+de\s+\d{4})"
-    r"(?:\s*\(Edición Vespertina\))?$"
+    r"(?:\s*\(Edición Vespertina\))?(?:\s+\d+)?$"
 )
 
 
@@ -157,9 +157,16 @@ def extract_raw(pdf_path: Path | str, first: int, last: int) -> List[tuple]:
 
 
 def extract_lines(
-    pdf_path: Path | str, chunk_pages: int = DEFAULT_CHUNK_PAGES
+    pdf_path: Path | str,
+    chunk_pages: int = DEFAULT_CHUNK_PAGES,
+    *,
+    source_pages: tuple[int, int] | None = None,
 ) -> List[SourceLine]:
-    """Read every page of an RMF PDF into ``SourceLine`` records.
+    """Read the full PDF or a 1-based, inclusive range of its original pages.
+
+    A complete DOF issue can include a cover, annexes and unrelated texts.
+    Keep page references in the source's numbering and measure indentation
+    only within the resolution. Never crop or re-save the signed PDF.
 
     The PDF is read ``chunk_pages`` pages per open (see
     ``DEFAULT_CHUNK_PAGES``). The body indent is measured once per document
@@ -168,9 +175,12 @@ def extract_lines(
     of fracciones.
     """
     total = page_count(pdf_path)
+    start, end = (1, total) if source_pages is None else source_pages
+    if not 1 <= start <= end <= total:
+        raise ValueError(f"Invalid RMF page range {start}..{end} for {total} pages")
     raw: List[tuple] = []
-    for first in range(1, total + 1, chunk_pages):
-        raw.extend(extract_raw(pdf_path, first, first + chunk_pages - 1))
+    for first in range(start, end + 1, chunk_pages):
+        raw.extend(extract_raw(pdf_path, first, min(first + chunk_pages - 1, end)))
     return lines_from_raw(raw)
 
 
