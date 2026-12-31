@@ -827,3 +827,43 @@ def expire_trials():
     if count:
         logger.info("Expired %d trial(s)", count)
     return count
+
+
+# ---------------------------------------------------------------------------
+# Request log retention
+# ---------------------------------------------------------------------------
+
+PURGE_BATCH_SIZE = 5000
+
+
+@shared_task(name="apps.api.tasks.purge_request_logs")
+def purge_request_logs(dry_run=False):
+    """Delete usage and search rows older than REQUEST_LOG_RETENTION_DAYS.
+
+    Counts and deletes nothing when ``dry_run`` is true or while
+    REQUEST_LOG_PURGE_ENABLED is off (the default). Not in CELERY_BEAT_SCHEDULE.
+    """
+    from django.conf import settings
+
+    from .models import APIUsageLog, SearchQuery
+
+    dry_run = dry_run or not settings.REQUEST_LOG_PURGE_ENABLED
+    cutoff = timezone.now() - timezone.timedelta(
+        days=settings.REQUEST_LOG_RETENTION_DAYS
+    )
+    result = {"dry_run": dry_run, "cutoff": cutoff.isoformat()}
+    for model in (APIUsageLog, SearchQuery):
+        expired = model.objects.filter(created_at__lt=cutoff)
+        if dry_run:
+            count = expired.count()
+        else:
+            # In batches, so that a first run over a long backlog does not hold
+            # one long transaction.
+            count = 0
+            while ids := list(
+                expired.order_by("pk").values_list("pk", flat=True)[:PURGE_BATCH_SIZE]
+            ):
+                count += model.objects.filter(pk__in=ids).delete()[0]
+        result[model.__name__] = count
+    logger.info("Request log purge: %s", result)
+    return result
