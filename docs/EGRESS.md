@@ -111,8 +111,12 @@ silently claims to be complete when it is not.
 
 `usage` reports aggregates (counts by format, counts by endpoint, first/last
 timestamps) rather than raw per-request rows. Raw `APIUsageLog` rows are
-operational telemetry containing IP addresses; the customer-meaningful fact is
-how much they used and of what.
+operational telemetry; the customer-meaningful fact is how much they used and of
+what. New rows do not store the caller's address.
+
+`api_calls` counts the `APIUsageLog` rows that exist. If the 90-day purge
+(`apps.api.tasks.purge_request_logs`, off by default) is switched on, that total
+covers the last 90 days.
 
 ---
 

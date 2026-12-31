@@ -373,7 +373,14 @@ class KeySubscription(models.Model):
 
 
 class APIUsageLog(models.Model):
-    """Tracks API usage for analytics and rate limiting."""
+    """Tracks API usage per API key: the customer's own export and the chat budget.
+
+    The caller's address is not kept, because nothing reads it: rate limits count
+    in the cache (`tier_throttles.py`). The column stays, for the rows it already
+    holds, and new rows write ``ADDRESS_NOT_STORED`` in it.
+    """
+
+    ADDRESS_NOT_STORED = "0.0.0.0"
 
     api_key_prefix = models.CharField(
         max_length=8, blank=True, default="", db_index=True
@@ -402,6 +409,7 @@ class SearchQuery(models.Model):
     filters = models.JSONField(default=dict, blank=True)
     result_count = models.IntegerField(default=0)
     response_time_ms = models.IntegerField(null=True, blank=True)
+    # No longer written, and nothing reads it: the analytics group by the words.
     session_id = models.CharField(
         max_length=64,
         blank=True,

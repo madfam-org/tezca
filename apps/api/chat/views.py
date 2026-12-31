@@ -95,7 +95,6 @@ def _used_today(api_key_prefix: str) -> int:
 
 def _record_usage(
     api_key_prefix: str,
-    ip_address: str,
     prompt_tokens: int,
     completion_tokens: int,
 ) -> None:
@@ -107,7 +106,7 @@ def _record_usage(
     """
     APIUsageLog.objects.create(
         api_key_prefix=api_key_prefix,
-        ip_address=ip_address or "0.0.0.0",
+        ip_address=APIUsageLog.ADDRESS_NOT_STORED,
         endpoint="chat.preguntar",
         method="POST",
         status_code=200,
@@ -227,7 +226,6 @@ def preguntar(request: Request) -> Response:
         try:
             _record_usage(
                 api_key_prefix,
-                request.META.get("REMOTE_ADDR", ""),
                 completion.prompt_tokens,
                 completion.completion_tokens,
             )

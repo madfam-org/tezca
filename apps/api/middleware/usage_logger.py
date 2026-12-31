@@ -1,6 +1,8 @@
 """
 DRF middleware that logs API usage to APIUsageLog.
 
+A row says which key called what, never the address it called from.
+
 Uses batched inserts to avoid per-request DB writes.
 """
 
@@ -33,7 +35,10 @@ def _flush_buffer():
         from ..models import APIUsageLog
 
         APIUsageLog.objects.bulk_create(
-            [APIUsageLog(**entry) for entry in entries],
+            [
+                APIUsageLog(ip_address=APIUsageLog.ADDRESS_NOT_STORED, **entry)
+                for entry in entries
+            ],
             ignore_conflicts=True,
         )
     except Exception:
@@ -45,7 +50,6 @@ def _flush_buffer():
 def log_api_usage(
     *,
     api_key_prefix: str = "",
-    ip_address: str,
     endpoint: str,
     method: str = "GET",
     status_code: int = 200,
@@ -56,7 +60,6 @@ def log_api_usage(
 
     entry = {
         "api_key_prefix": api_key_prefix,
-        "ip_address": ip_address,
         "endpoint": endpoint,
         "method": method,
         "status_code": status_code,
@@ -98,16 +101,8 @@ class UsageLoggingMiddleware:
         if user and getattr(user, "is_authenticated", False):
             api_key_prefix = getattr(user, "api_key_prefix", "")
 
-        xff = request.META.get("HTTP_X_FORWARDED_FOR")
-        ip = (
-            xff.split(",")[0].strip()
-            if xff
-            else request.META.get("REMOTE_ADDR", "127.0.0.1")
-        )
-
         log_api_usage(
             api_key_prefix=api_key_prefix,
-            ip_address=ip,
             endpoint=request.path[:200],
             method=request.method,
             status_code=response.status_code,

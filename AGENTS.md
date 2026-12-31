@@ -140,6 +140,7 @@ npm run dev:all                     # both concurrently
 | `NEXT_PUBLIC_MONETIZATION_ENABLED` | `false` | When `true`, enables full tier checkout flows. When `false` (default), shows interest-capture forms instead of paywalls |
 | `CRM_WEBHOOK_URL` | `""` | Phynd-CRM webhook URL (e.g. `https://crm.madfam.io/api/webhooks/tezca`). No-ops when empty |
 | `CRM_WEBHOOK_SECRET` | `""` | HMAC-SHA256 secret for CRM webhook signing. No-ops when empty |
+| `REQUEST_LOG_PURGE_ENABLED` | `false` | Lets the `apps.api.tasks.purge_request_logs` task delete `APIUsageLog` and `SearchQuery` rows older than 90 days. While `false` the task only counts them. The task is not in `CELERY_BEAT_SCHEDULE` |
 | `CHAT_ENABLED` | `false` | Master kill-switch for `/api/v1/chat/preguntar/`. Flip to `true` once Selva onboarding lands |
 | `CHAT_BACKEND` | `mock` | `mock` (deterministic, dev/test) or `selva` (production OpenAI-compatible /v1) |
 | `SELVA_API_URL` | `https://selva.town/v1` | Selva endpoint when `CHAT_BACKEND=selva` (canonical public domain) |

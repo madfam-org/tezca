@@ -1,4 +1,3 @@
-import hashlib
 import logging
 import math
 import time
@@ -18,19 +17,16 @@ from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 logger = logging.getLogger(__name__)
 
 
-def _log_search_query(query, filters, result_count, response_time_ms, request):
-    """Fire-and-forget search query logging."""
+def _log_search_query(query, filters, result_count, response_time_ms):
+    """Fire-and-forget search query logging. Records the search, not who made it."""
     try:
         from .models import SearchQuery
 
-        ip = request.META.get("REMOTE_ADDR", "")
-        session_id = hashlib.sha256(ip.encode()).hexdigest()[:16] if ip else ""
         SearchQuery.objects.create(
             query=query[:500],
             filters=filters,
             result_count=result_count,
             response_time_ms=response_time_ms,
-            session_id=session_id,
         )
     except (
         Exception
@@ -396,7 +392,7 @@ class SearchView(APIView):
                 _filters["state"] = state_filter
             if law_type and law_type != "all":
                 _filters["law_type"] = law_type
-            _log_search_query(query, _filters, total, _elapsed_ms, request)
+            _log_search_query(query, _filters, total, _elapsed_ms)
             posthog_analytics.track(
                 posthog_analytics.get_distinct_id(request),
                 "search.query",

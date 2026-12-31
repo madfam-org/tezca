@@ -309,6 +309,20 @@ DOF_FX_SOURCE = os.environ.get("DOF_FX_SOURCE", "operator").strip().lower()
 # baseline. Provisioned "soon" per the FX SoC rollout.
 BANXICO_SIE_TOKEN = os.environ.get("BANXICO_SIE_TOKEN", "")
 
+# ── Request log retention ────────────────────────────────────────────────
+# How long `APIUsageLog` and `SearchQuery` rows are kept. 90 days is the longest
+# period the search analytics endpoint offers.
+REQUEST_LOG_RETENTION_DAYS = 90
+# Lets apps.api.tasks.purge_request_logs delete. Default OFF: the task then only
+# counts what it would delete. Nothing schedules the task yet.
+REQUEST_LOG_PURGE_ENABLED = os.environ.get(
+    "REQUEST_LOG_PURGE_ENABLED", "false"
+).lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
 # ── CRM Sync (Phynd-CRM) ────────────────────────────────────────────
 CRM_WEBHOOK_URL = os.environ.get("CRM_WEBHOOK_URL", "")
 CRM_WEBHOOK_SECRET = os.environ.get("CRM_WEBHOOK_SECRET", "")
