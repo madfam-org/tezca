@@ -1,10 +1,14 @@
 """Tests for feature interest capture endpoints."""
 
+from unittest.mock import patch
+
 import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.api.models import FeatureInterest
+from apps.api.apikeys import generate_api_key
+from apps.api.middleware.janua_auth import JanuaUser
+from apps.api.models import APIKey, FeatureInterest
 
 
 @pytest.mark.django_db
@@ -144,7 +148,6 @@ class TestRegisterInterest:
                 "email": "user@example.com",
                 "feature_key": "latex_export",
                 "use_case": "research",
-                "janua_user_id": "uid_123",
                 "source_page": "pricing",
             },
             format="json",
@@ -155,7 +158,6 @@ class TestRegisterInterest:
             email="user@example.com", feature_key="latex_export"
         )
         assert interest.use_case == "research"
-        assert interest.janua_user_id == "uid_123"
         assert interest.source_page == "pricing"
 
     def test_supplementary_fields_not_overwritten(self):
@@ -295,3 +297,67 @@ class TestRegisterInterest:
             email="user@example.com", feature_key="webhooks"
         )
         assert interest.wishlist == "Original wishlist text"
+
+
+@pytest.mark.django_db
+class TestInterestAccount:
+    """The account on a row is the caller's verified one, never the body's."""
+
+    def setup_method(self):
+        self.client = APIClient()
+        self.url = reverse("register-interest")
+        self.body = {
+            "email": "user@example.com",
+            "feature_key": "latex_export",
+            "janua_user_id": "uid_from_body",
+        }
+
+    def _signed_in(self, sub):
+        user = JanuaUser({"sub": sub, "email": "user@example.com"})
+        return patch(
+            "apps.api.middleware.combined_auth.JanuaJWTAuthentication.authenticate",
+            return_value=(user, "token"),
+        )
+
+    def _account(self):
+        return FeatureInterest.objects.get(email="user@example.com").janua_user_id
+
+    def test_body_account_is_ignored_without_failing(self):
+        response = self.client.post(self.url, self.body, format="json")
+
+        assert response.status_code == 201
+        assert self._account() == ""
+
+    def test_signed_in_account_wins_over_the_body(self):
+        with self._signed_in("uid_signed_in"):
+            response = self.client.post(self.url, self.body, format="json")
+
+        assert response.status_code == 201
+        assert self._account() == "uid_signed_in"
+
+    def test_api_key_files_under_the_account_it_is_linked_to(self):
+        full_key, prefix, hashed = generate_api_key()
+        APIKey.objects.create(
+            prefix=prefix,
+            hashed_key=hashed,
+            name="k",
+            owner_email="user@example.com",
+            janua_user_id="uid_of_key",
+        )
+
+        response = self.client.post(
+            self.url, self.body, format="json", HTTP_X_API_KEY=full_key
+        )
+
+        assert response.status_code == 201
+        assert self._account() == "uid_of_key"
+
+    def test_reregistration_does_not_change_the_account(self):
+        """Neither the body nor another signed-in caller takes an existing row."""
+        self.client.post(self.url, self.body, format="json")
+        assert self.client.post(self.url, self.body, format="json").status_code == 200
+        with self._signed_in("uid_someone_else"):
+            response = self.client.post(self.url, self.body, format="json")
+
+        assert response.status_code == 200
+        assert self._account() == ""

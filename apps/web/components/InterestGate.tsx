@@ -6,6 +6,7 @@ import { Button, Badge, Card, CardContent } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { API_BASE_URL } from '@/lib/config';
+import { getAuthToken } from '@/lib/auth-token';
 import { getFeatureLabel } from '@/lib/feature-labels';
 import { trackEvent } from '@/lib/analytics/posthog';
 
@@ -86,6 +87,27 @@ const content = {
     },
 };
 
+/**
+ * Post to the public interest endpoint. A signed-in visitor's token goes along,
+ * so the API can file the request under their account. A token the API refuses
+ * must not stop the form, so the request is then sent again without it.
+ */
+async function postInterest(body: Record<string, string>): Promise<Response | null> {
+    const send = (token: string | null) =>
+        fetch(`${API_BASE_URL}/interest/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify(body),
+        }).catch(() => null);
+
+    const token = getAuthToken();
+    const res = await send(token);
+    return token && res?.status === 401 ? send(null) : res;
+}
+
 type SubmitState = 'idle' | 'submitting' | 'success' | 'error' | 'already_registered';
 
 interface InterestGateProps {
@@ -116,7 +138,7 @@ export function InterestGate({
     className = '',
 }: InterestGateProps) {
     const { lang } = useLang();
-    const { email: userEmail, userId, isAuthenticated } = useAuth();
+    const { email: userEmail, isAuthenticated } = useAuth();
     const t = content[lang];
 
     const [email, setEmail] = useState(userEmail ?? '');
@@ -160,18 +182,13 @@ export function InterestGate({
             use_case: useCase,
         });
 
-        const res = await fetch(`${API_BASE_URL}/interest/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email,
-                feature_key: featureKey,
-                use_case: useCase,
-                wishlist,
-                janua_user_id: userId ?? '',
-                source_page: sourcePage,
-            }),
-        }).catch(() => null);
+        const res = await postInterest({
+            email,
+            feature_key: featureKey,
+            use_case: useCase,
+            wishlist,
+            source_page: sourcePage,
+        });
 
         if (!res) {
             setState('error');
@@ -247,17 +264,12 @@ export function InterestGate({
         if (!tellMoreText.trim() || tellMoreState === 'submitting') return;
         setTellMoreState('submitting');
 
-        const res = await fetch(`${API_BASE_URL}/interest/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email,
-                feature_key: featureKey,
-                wishlist: tellMoreText.trim(),
-                janua_user_id: userId ?? '',
-                source_page: sourcePage,
-            }),
-        }).catch(() => null);
+        const res = await postInterest({
+            email,
+            feature_key: featureKey,
+            wishlist: tellMoreText.trim(),
+            source_page: sourcePage,
+        });
 
         if (res && res.status <= 201) {
             setTellMoreState('success');

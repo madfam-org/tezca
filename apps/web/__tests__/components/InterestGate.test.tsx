@@ -27,6 +27,12 @@ vi.mock('@/lib/config', () => ({
     API_BASE_URL: 'http://localhost:8000/api/v1',
 }));
 
+// Mock auth-token
+const mockGetAuthToken = vi.fn<() => string | null>(() => null);
+vi.mock('@/lib/auth-token', () => ({
+    getAuthToken: () => mockGetAuthToken(),
+}));
+
 // Mock feature-labels
 vi.mock('@/lib/feature-labels', () => ({
     getFeatureLabel: (key: string, lang: string) => {
@@ -75,6 +81,7 @@ describe('InterestGate', () => {
         vi.clearAllMocks();
         mockUseLang.mockReturnValue(langState('es'));
         mockUseAuth.mockReturnValue(defaultAuthState);
+        mockGetAuthToken.mockReturnValue(null);
         global.fetch = vi.fn();
     });
 
@@ -215,6 +222,50 @@ describe('InterestGate', () => {
             await waitFor(() => {
                 expect(screen.getByText('Error al registrar. Intenta de nuevo.')).toBeDefined();
             });
+        });
+    });
+
+    describe('account of a signed-in visitor', () => {
+        const submit = () => {
+            render(<InterestGate variant="inline" featureKey="latex_export" />);
+            const input = screen.getByPlaceholderText('tu@correo.com');
+            fireEvent.change(input, { target: { value: 'test@example.com' } });
+            fireEvent.submit(input.closest('form')!);
+        };
+        const call = (n: number) => (global.fetch as ReturnType<typeof vi.fn>).mock.calls[n][1];
+
+        it('sends the token, and no account id in the body', async () => {
+            mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true, userId: 'uid_1' }));
+            mockGetAuthToken.mockReturnValue('tok');
+            (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ status: 201 });
+
+            submit();
+
+            await waitFor(() => expect(screen.getByText('¡Listo! Te avisaremos.')).toBeDefined());
+            expect(call(0).headers.Authorization).toBe('Bearer tok');
+            expect(JSON.parse(call(0).body)).not.toHaveProperty('janua_user_id');
+        });
+
+        it('sends no Authorization header without a token', async () => {
+            (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ status: 201 });
+
+            submit();
+
+            await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+            expect(call(0).headers).not.toHaveProperty('Authorization');
+        });
+
+        it('still registers when the token is refused', async () => {
+            mockGetAuthToken.mockReturnValue('expired');
+            (global.fetch as ReturnType<typeof vi.fn>)
+                .mockResolvedValueOnce({ status: 401 })
+                .mockResolvedValueOnce({ status: 201 });
+
+            submit();
+
+            await waitFor(() => expect(screen.getByText('¡Listo! Te avisaremos.')).toBeDefined());
+            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(call(1).headers).not.toHaveProperty('Authorization');
         });
     });
 
