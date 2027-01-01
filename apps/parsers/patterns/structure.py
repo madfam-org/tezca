@@ -55,10 +55,17 @@ def compile_structure_patterns() -> dict:
 
 
 # Transitory article patterns
+# The heading with a mark after it, in capitals («TRANSITORIOS:»; «…el Segundo\n
+# Transitorio.» is a reference), or with its letters spaced out.
+TRANSITORIOS_HEADER_VARIANTS = [
+    r"^\s*(?-i:(?:ART[ÍI]CULOS?\s+)?TRANSITORIOS?)\s*[:.]\s*$",
+    r"^\s*T +R +A +N +S +I +T +O +R +I +O(?: +S)?\s*$",
+]
 TRANSITORIOS_HEADER = [
     r"^\s*ART[ÍI]CULOS?\s+TRANSITORIOS?\s*$",
     r"^\s*TRANSITORIOS?\s*$",
     r"^\s*DISPOSICIONES?\s+TRANSITORIAS?\s*$",
+    *TRANSITORIOS_HEADER_VARIANTS,
 ]
 
 ORDINAL_PATTERNS = {
@@ -107,6 +114,29 @@ _ORDINAL_WORD = (
 # these headings use. Captured as group 1 so callers can resolve the number.
 TRANSITORIO_ORDINAL_PATTERN = rf"^\s*({_ORDINAL_WORD}(?:\s+{_ORDINAL_WORD})?)\s*\.\-?"
 
+# Other ways the decrees head their transitorios. Each section keeps to one, so
+# the parser reads a section in the form of its first heading. They are apart
+# from the pattern above because a reform decree heads its own articles the same
+# way ("ARTÍCULO PRIMERO.- Se reforma …"): they only count inside a section. The
+# capital is required: a wrapped reference ("… en el\nartículo segundo. …") is
+# not a heading.
+_ONE_WORD_ORDINAL = (
+    r"(?:D[ÉE]CIM|VIG[ÉE]SIM)(?:OCTAV|[OA](?:PRIMER|SEGUND|TERCER|CUART|QUINT|"
+    r"SEXT|S[ÉE]PTIM|OCTAV|NOVEN))[OA]"
+)
+_ARTICLE_WORD = r"(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+"
+TRANSITORIO_OTHER_PATTERNS = [
+    # "ARTÍCULO PRIMERO.-", "Artículo Segundo.", "ARTICULO DECIMOQUINTO.-"
+    rf"^[ \t]*{_ARTICLE_WORD}"
+    rf"(?i:({_ONE_WORD_ORDINAL}|{_ORDINAL_WORD}(?:[ \t]+{_ORDINAL_WORD})?))"
+    rf"[ \t]*(?:\.-?|:)",
+    # "Artículo 1o.-", "ARTICULO 2º.-", "3º-"
+    rf"^[ \t]*(?:{_ARTICLE_WORD}(\d{{1,2}}[ \t]?[oº°]?)[ \t]*\.-?"
+    rf"|(\d{{1,2}}[oº°])[ \t]*\.?-)",
+    # "Primero: "
+    rf"^[ \t]*(?i:({_ORDINAL_WORD}(?:[ \t]+{_ORDINAL_WORD})?))[ \t]*:",
+]
+
 
 def compile_transitorios_patterns() -> dict:
     """Compile transitory article patterns."""
@@ -123,6 +153,9 @@ def compile_transitorios_patterns() -> dict:
         "ordinal_any": re.compile(
             TRANSITORIO_ORDINAL_PATTERN, re.IGNORECASE | re.MULTILINE
         ),
+        "ordinal_other": [
+            re.compile(p, re.MULTILINE) for p in TRANSITORIO_OTHER_PATTERNS
+        ],
     }
 
 

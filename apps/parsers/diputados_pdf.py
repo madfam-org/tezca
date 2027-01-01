@@ -91,6 +91,14 @@ _DECREE_TAIL_RE = re.compile(
 # inside a provision.
 _DECREE_TITLE_RE = re.compile(r"(?<=[.\"”])[ \t]*\n[ \t]*DECRETO\s+por\s+el\s+que\b")
 
+# The line under a reform decree's title. Case matters: a wrapped reference
+# ("la Ley …,\npublicada en el Diario Oficial de la Federación el …") is text.
+_DECREE_PUBLISHED_RE = re.compile(
+    r"^[ \t]*Publicad[oa]s?\s+en\s+el\s+Diario\s+Oficial\s+de\s+la\s+"
+    r"Federaci[óo]n\b",
+    re.MULTILINE,
+)
+
 _ORDINAL = (
     r"(?:primer|segund|tercer|cuart|quint|sext|s[ée]ptim|octav|noven|"
     r"und[ée]cim|duod[ée]cim|d[ée]cim|vig[ée]sim|trig[ée]sim|cuadrag[ée]sim|"
@@ -102,6 +110,17 @@ _ORDINAL = (
 _DECREE_STUB_LINE_RE = re.compile(
     rf"^[ \t]*Art[íi]culo\s+{_ORDINAL}(?:\s+{_ORDINAL})?\s*\.\s*-?[ \t]*[.…\s]+$",
     re.IGNORECASE,
+)
+# "ARTÍCULO VIGÉSIMO TERCERO.- Se REFORMA … para quedar como sigue: ………": an
+# article of a reform decree, its new wording left out because the law already
+# has it. A decree that amends several laws puts one after another law's
+# transitorios (LGTOC, LCM).
+_DECREE_ARTICLE_RE = re.compile(
+    r"^[ \t]*(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+[^\n.:]{3,40}(?:\.[ \t]*-?|:)[ \t]*"
+    r"(?i:Se[ \t]+(?:reforma|adiciona|deroga|modifica)n?\b"
+    r"(?:(?!^[ \t]*art[íi]culo[ \t]+[^\n.:]{3,40}[.:]).)*?"
+    r"para[ \t\n]+quedar[ \t\n]+como[ \t\n]+sigue)[ \t]*[:.]?[ \t]*\n?[ \t]*[.…]{2,}",
+    re.MULTILINE | re.DOTALL,
 )
 _TRANSITORIOS_LINE_RE = re.compile(
     r"^[ \t]*(?:ART[ÍI]CULOS?\s+)?TRANSITORIOS?[ \t]*$", re.IGNORECASE
@@ -333,6 +352,27 @@ def trim_decree_tail(text: Optional[str]) -> str:
     if title:
         cut = min(cut, title.start())
     return text[:cut].strip()
+
+
+def decree_end(text: str) -> int:
+    """Where the transitorios of the decree ``text`` starts in end.
+
+    ``text`` starts after a TRANSITORIOS heading. The first signature block,
+    promulgation, decree title, «Publicado en el Diario Oficial …» line or
+    ellipsis stub of another of the decree's articles ends them. What follows
+    («ARTÍCULO PRIMERO.- Se reforma …») is not a transitorio. ``len(text)`` when
+    there is none.
+    """
+    ends = (
+        pattern.search(text)
+        for pattern in (
+            _DECREE_TAIL_RE,
+            _DECREE_TITLE_RE,
+            _DECREE_PUBLISHED_RE,
+            _DECREE_ARTICLE_RE,
+        )
+    )
+    return min((end.start() for end in ends if end), default=len(text))
 
 
 def strip_trailing_decree_stubs(text: Optional[str]) -> str:
