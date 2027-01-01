@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ArticleViewer } from '@/components/laws/ArticleViewer';
 import { LanguageProvider } from '@/components/providers/LanguageContext';
+import { useMexicoTime } from '../../helpers/mexico-time';
 
 function renderWithLang(ui: React.ReactElement) {
     return render(<LanguageProvider>{ui}</LanguageProvider>);
@@ -29,6 +30,8 @@ Object.assign(navigator, {
 });
 
 describe('ArticleViewer', () => {
+    useMexicoTime();
+
     const mockArticles = [
         { article_id: '1', text: 'Primer artículo de la ley.' },
         { article_id: '2', text: 'Segundo artículo de la ley.' },
@@ -143,7 +146,7 @@ describe('ArticleViewer', () => {
             const clipboardText = mockWriteText.mock.calls[0][0];
             expect(clipboardText).toContain('Art. 1');
             expect(clipboardText).toContain('Constitución Política');
-            expect(clipboardText).toContain('DOF');
+            expect(clipboardText).toContain('DOF 05/02/2024');
         });
     });
 
@@ -154,7 +157,7 @@ describe('ArticleViewer', () => {
                 activeArticle={null}
                 lawId="test-law"
                 lawName="Ley de Prueba"
-                publicationDate="2024-01-15"
+                publicationDate="2024-01-01"
                 tier="federal"
             />
         );
@@ -166,7 +169,7 @@ describe('ArticleViewer', () => {
             const bibtex = mockWriteText.mock.calls[0][0];
             expect(bibtex).toContain('@misc{');
             expect(bibtex).toContain('Ley de Prueba');
-            expect(bibtex).toContain('2024');
+            expect(bibtex).toContain('year = {2024}');
             expect(bibtex).toContain('Federal');
         });
     });

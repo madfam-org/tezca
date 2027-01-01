@@ -9,36 +9,40 @@ import { BookmarkButton } from '@/components/BookmarkButton';
 import { PDFExportButton } from '@/components/PDFExportButton';
 import { ExportDropdown } from './ExportDropdown';
 import { ShareButtons } from '@/components/ShareButtons';
+import { formatCalendarDate, isDatedByReform } from '@/lib/calendar-date';
 
 const content = {
     es: {
         tierState: 'Estatal',
         tierFederal: 'Federal',
         published: 'Publicado:',
+        lastReform: 'Última reforma:',
         viewOriginal: 'Ver documento original',
         compare: 'Comparar',
-        abrogada: 'Esta ley puede estar abrogada',
-        derogada: 'Esta ley puede estar derogada',
+        abrogada: 'Esta ley está abrogada',
+        derogada: 'Esta ley está derogada',
         lastVerified: 'Verificado:',
     },
     en: {
         tierState: 'State',
         tierFederal: 'Federal',
         published: 'Published:',
+        lastReform: 'Last amended:',
         viewOriginal: 'View original document',
         compare: 'Compare',
-        abrogada: 'This law may be repealed',
-        derogada: 'This law may be abrogated',
+        abrogada: 'This law has been repealed',
+        derogada: 'This law has been abrogated',
         lastVerified: 'Verified:',
     },
     nah: {
         tierState: 'Altepetl',
         tierFederal: 'Federal',
         published: 'Tlanextīlli:',
+        lastReform: 'Ōmopatlac:',
         viewOriginal: 'Xiquitta achto āmatl',
         compare: 'Tlanānamiquiliztli',
-        abrogada: 'Inīn tenahuatilli huelīz ōmopōuh',
-        derogada: 'Inīn tenahuatilli huelīz ōmocuep',
+        abrogada: 'Inīn tenahuatilli ōmopōuh',
+        derogada: 'Inīn tenahuatilli ōmocuep',
         lastVerified: 'Tlaneltilīlli:',
     },
 };
@@ -52,6 +56,11 @@ export function LawHeader({ law, version }: LawHeaderProps) {
     const { lang } = useLang();
     const t = content[lang];
     const locale = LOCALE_MAP[lang];
+    const versionDate = formatCalendarDate(version.publication_date, locale, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
 
     return (
         <header className="border-b bg-card">
@@ -76,15 +85,11 @@ export function LawHeader({ law, version }: LawHeaderProps) {
                             {law.name}
                         </h1>
 
-                        {version.publication_date && (
+                        {versionDate && (
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <Calendar className="h-4 w-4" />
                                 <span>
-                                    {t.published} {new Date(version.publication_date).toLocaleDateString(locale, {
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric'
-                                    })}
+                                    {isDatedByReform(version) ? t.lastReform : t.published} {versionDate}
                                 </span>
                             </div>
                         )}
