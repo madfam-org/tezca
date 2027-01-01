@@ -305,19 +305,21 @@ four parts that ran at the same time, one call of the command per law.
   the database and serves nothing. Grades A (45) and B (5), none quarantined.
 - **Parsed again afterwards, same fault:** `lftse`, `208_190118` and
   `lrart3_mmce_300919`. The list had them as `index`, but their stored XML was cut too. In
-  `lftse` the page header cites «artículo 123», and 28 pieces of other articles were
+  `lftse` the page header cites «artículo 123», and 28 loose pieces of the law were
   filed under that number.
 - **Parsed again, another fault (old text):** 14 laws whose official PDF was newer than
   the stored one: `cpeum`, `lcm`, `lcne`, `lfpca`, `lfppi`, `lgcdc`, `lgcg`, `lgeepa`,
   `lgipe`, `lgpgir`, `lgt`, `ligie_2022`, `lissfam`, `lviv`. LFPCA's reform of 09-06-2026
   is in force, but its new maximum time limits apply only from about 2027-02-04 (third
   transitorio).
-- **Checked against the official PDF:** 327 laws match article by article, counting the
-  67 parsed in this run against the PDF of the day. `lacp` is the matter of
+- **Checked against the official PDF:** 326 laws match article by article, the 67
+  parsed in this run against the PDF of the day and the rest against the stored copy
+  (same size as the official one, except LFDA and `lie`). `lacp` is the matter of
   [`registry-law-identity.md`](./registry-law-identity.md). Three entries have no articles
   (`176_210618`, `204`, `79`), and `rmf_2026` has no PDF there.
 - **Side effects of the parse:** the 67 laws went from status «unknown» to «vigente»,
-  lost the «DOF …» debris in their names, and got a version dated by their last reform.
+  lost the «DOF …» debris in their names, and, where there is a reform, got a version
+  dated by the last one.
 - **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
   PDFs were deleted.
 
