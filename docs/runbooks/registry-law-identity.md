@@ -5,8 +5,7 @@ Operator runbook for the registry correction of 2027-01-01. The code and
 marked **write** change Postgres, Elasticsearch or storage. Run them only on the
 owner's explicit word. None of them is a side effect of a merge.
 
-**All of it was run on 2027-01-01**, see the two runs below. Do not run it again. It left
-one thing open: some old transitory articles are no longer served («Open items»).
+**All of it was run on 2027-01-01**, see the two runs below. Do not run it again.
 
 ## What is wrong
 
@@ -414,15 +413,10 @@ reform, as `lgamvlv` was, or a code the Chamber gives to another law, as `LFC`.
 
 ## Open items (found on the way, not done here)
 
-- **Old transitory articles are missing.** The parser reads «PRIMERO.-» as a transitory
-  article, not «ARTÍCULO PRIMERO.-» or «Artículo Primero.», as older decrees print it
-  (`TRANSITORIO_ORDINAL_PATTERN` in `apps/parsers/patterns/structure.py`; tried with both
-  forms on 2027-01-01). The previous text kept those passages inside a neighbouring
-  article; the present one leaves them out. Seen in `lbogm` (the decree of 2005), `lagra`
-  (the decree of 1992), `lce`, and most in `liva`, which was parsed again on 2026-12-11:
-  its second id `iva` was the last place that served them. The articles of the laws
-  themselves are complete. Any law parsed with this parser can have the same gap: not
-  measured. In `lbogm`, `T-1` to `T-9` are of a later decree, not of the law.
+None left here. The one this file had, old transitory articles that were no longer
+served, was a fault of the parser. It was corrected the same day, and the nine laws of
+this runbook that it touched were loaded again:
+[`transitory-article-headings.md`](./transitory-article-headings.md).
 
 The laws missing from the registry, the dead addresses, `pef_2026`, the wrong dates and
 the Ley de la Industria Eléctrica were corrected in the registry the same day. Production
