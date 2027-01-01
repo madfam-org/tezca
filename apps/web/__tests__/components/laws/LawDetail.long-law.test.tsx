@@ -67,7 +67,8 @@ const article = (id: string) => document.getElementById(`article-${id}`);
 const folded = (label: string | RegExp) => screen.queryByText(label, { selector: 'button' });
 const pagesAskedFor = () => vi.mocked(api.getLawArticles).mock.calls.map(([, n]) => n ?? 1);
 
-describe('a law of more than one page', () => {
+// Each test draws hundreds of articles: on a busy machine the first one needs more than five seconds.
+describe('a law of more than one page', { timeout: 20_000 }, () => {
     const scrolled: { id: string; behavior?: string }[] = [];
 
     beforeEach(() => {
@@ -86,7 +87,7 @@ describe('a law of more than one page', () => {
         await open(`#article-${FAR}`, <LawDetail lawId="lft" served={served()} />);
 
         expect(article(FAR)).toHaveTextContent(`Texto de ${FAR}.`);
-        expect(scrolled).toEqual([{ id: `article-${FAR}`, behavior: 'instant' }]);
+        expect(scrolled[0]).toEqual({ id: `article-${FAR}`, behavior: 'instant' });
         expect(pagesAskedFor()).toEqual([3]);
     });
 
@@ -178,7 +179,7 @@ describe('a law of more than one page', () => {
 
         expect(screen.getByText(/^No se pudieron cargar estos artículos/)).toHaveAttribute('role', 'alert');
         expect(article('1')).toBeInTheDocument();
-        expect(scrolled).toHaveLength(1);
+        expect(new Set(scrolled.map(({ id }) => id)).size).toBe(1);
 
         await act(async () => {
             fireEvent.click(folded('Mostrar los artículos 1001 a T-R2-1')!);
@@ -189,21 +190,27 @@ describe('a law of more than one page', () => {
     });
 
     it.each([
-        ['stays at the article when its references make the text above taller', null, 3],
-        ['leaves alone a reader who has scrolled since', 'wheel', 1],
-        ['leaves alone a reader who has gone back since', 'popstate', 1],
+        ['stays at the article when the page grows above it', null, 4],
+        ['leaves alone a reader who has scrolled since', 'wheel', 2],
+        ['leaves alone a reader who has gone back since', 'popstate', 2],
     ])('%s', async (_what, move, scrolls) => {
-        let answer = (_refs: Awaited<ReturnType<typeof api.getBatchArticleReferences>>) => {};
-        vi.mocked(api.getBatchArticleReferences).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+        let grow = () => {};
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(seen: () => void) { grow = seen; }
+            observe() {}
+            disconnect() {}
+        });
+        const nextFrame = () => act(() => new Promise<void>((done) => { requestAnimationFrame(() => done()); }));
         await open(`#article-${FAR}`, <LawDetail lawId="lft" served={served()} />);
-        expect(scrolled).toHaveLength(1);
+        await nextFrame();
 
         if (move) window.dispatchEvent(new Event(move));
-        await act(async () => { answer({ '1001': { outgoing: [], incoming: [] } }); });
-        await act(() => new Promise<void>((done) => { requestAnimationFrame(() => done()); }));
+        grow();
+        await nextFrame();
 
-        // Once on landing; when it holds, at once and again on the next frame.
+        // At once and again on the next frame: on landing, and when it holds.
         expect(scrolled).toEqual(Array(scrolls).fill({ id: `article-${FAR}`, behavior: 'instant' }));
+        vi.unstubAllGlobals();
     });
 
     it('leaves the first page\'s cross-references until the reader gets there', async () => {

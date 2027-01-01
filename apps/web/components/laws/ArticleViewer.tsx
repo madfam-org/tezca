@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Article } from "@tezca/lib";
 import { Link as LinkIcon, Check, Quote, BookOpen } from 'lucide-react';
 import { Card } from "@tezca/ui";
@@ -103,6 +103,15 @@ export function ArticleViewer({
     const holderPage = holder?.page;
     const holderFailed = holder?.state === 'failed';
 
+    const holdLanding = useCallback(() => {
+        // `auto` would glide: the site's style makes every scroll smooth.
+        const jump = () => landedRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        jump();
+        // When the page was still gliding, Chromium adds what the glide had
+        // left to the first jump, which also ends the glide.
+        requestAnimationFrame(jump);
+    }, []);
+
     useEffect(() => {
         landedRef.current = null;
         if (!activeArticle) {
@@ -121,33 +130,30 @@ export function ArticleViewer({
         landedRef.current = el;
         if (waitingRef.current || !scrollingRef.current) {
             scrollingRef.current = true;
-            // `auto` would glide too: the site's style makes every scroll smooth.
-            el.scrollIntoView({ behavior: waitingRef.current ? 'instant' : 'smooth', block: 'start' });
+            if (waitingRef.current) holdLanding();
+            else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
             waitingRef.current = false;
             setTimeout(() => {
                 scrollingRef.current = false;
             }, SCROLL_INTO_VIEW_DEBOUNCE_MS);
         }
-    }, [activeArticle, holderPage, holderFailed]);
-
-    // The cross-references arrive after the landing and make the articles above
-    // taller, by thousands of pixels in a long law. A reader who has not moved
-    // since is kept at the article; one who has is left alone.
-    const holdLanding = useCallback(() => {
-        const jump = () => landedRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' });
-        jump();
-        // When the page was still gliding, Chromium adds what the glide had
-        // left to the first jump, which also ends the glide.
-        requestAnimationFrame(jump);
-    }, []);
+    }, [activeArticle, holderPage, holderFailed, holdLanding]);
 
     useEffect(() => {
         const letGo = () => { landedRef.current = null; };
         READER_MOVES.forEach((move) => window.addEventListener(move, letGo, { capture: true, passive: true }));
-        return () => READER_MOVES.forEach((move) => window.removeEventListener(move, letGo, { capture: true }));
-    }, []);
+        // After the landing the page still grows above the article: its header by
+        // some lines, and the text by thousands of pixels when the references of a
+        // long law arrive. A reader who has not moved since is kept at the article.
+        const growth = new ResizeObserver(() => { if (landedRef.current) holdLanding(); });
+        growth.observe(document.body);
+        return () => {
+            growth.disconnect();
+            READER_MOVES.forEach((move) => window.removeEventListener(move, letGo, { capture: true }));
+        };
+    }, [holdLanding]);
 
-    const shared = { lawId, lawName, publicationDate, tier, setArticleRef, onRefsDrawn: holdLanding };
+    const shared = { lawId, lawName, publicationDate, tier, setArticleRef };
 
     return (
         <div className="space-y-6 pb-20">
@@ -198,8 +204,6 @@ function activeIn(articles: Article[], activeArticle: string | null): string | n
 
 interface ArticleGroupProps extends Omit<ArticleViewerProps, 'laterPages' | 'onShowPage'> {
     setArticleRef: (id: string, el: HTMLElement | null) => void;
-    /** Called once the cross-references are in the text, before the browser paints it. */
-    onRefsDrawn: () => void;
     /** Ask for the cross-references only once the group is on screen. */
     refsWhenSeen?: boolean;
     /** Take the keyboard's focus when it appears, without moving the page. */
@@ -215,7 +219,6 @@ const ArticleGroup = memo(function ArticleGroup({
     publicationDate,
     tier,
     setArticleRef,
-    onRefsDrawn,
     refsWhenSeen = false,
     takesFocus = false,
 }: ArticleGroupProps) {
@@ -239,10 +242,6 @@ const ArticleGroup = memo(function ArticleGroup({
 
     // Batch-fetch cross-references for every article of the group
     const { refs: batchRefs } = useBatchCrossRefs(!refsWhenSeen || inView ? lawId : undefined, articleIds);
-
-    useLayoutEffect(() => {
-        if (batchRefs.size > 0) onRefsDrawn();
-    }, [batchRefs, onRefsDrawn]);
 
     return (
         <div ref={setGroupRef} tabIndex={-1} className="space-y-6 outline-none">
