@@ -321,3 +321,13 @@ def test_a_text_that_lacks_what_the_law_shows_does_not_replace_it(es, allowed):
     assert es.articles("17_nl_1") == entries
     assert "17_nl_1: shows another text, left as it is" in out
     assert path_of("17_nl_1") == "state_laws/x/akn/17_nl_1-v2.xml"
+
+
+def test_articles_are_replaced_only_when_asked(storage, es, allowed):
+    show(es, "23_nl_2", **{"1": "Uno", "2": "Dos"})
+
+    run(apply=True, law_id="23_nl_2")
+    assert list(es.articles("23_nl_2")) == ["1", "2"]
+
+    run(apply=True, law_id="23_nl_2", replace_articles=True)
+    assert list(es.articles("23_nl_2")) == ["1", "2", "3", "4", "5"]

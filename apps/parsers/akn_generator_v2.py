@@ -21,6 +21,7 @@ from lxml import etree
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from apps.parsers.article_headings import ArticleHeadings
 from apps.parsers.diputados_pdf import (
     decree_end,
     strip_trailing_decree_stubs,
@@ -39,11 +40,11 @@ from apps.parsers.patterns import (
 
 # Import ordinal mapping helper
 from apps.parsers.patterns.articles import (
-    join_thousands,
+    ARTICLE_HEADING_RE,
     ordinal_to_number,
-    suffixed_element_id,
+    plain_heading,
 )
-from apps.parsers.patterns.structure import CAPTIONS_MAX, TRANSITORIOS_HEADER_VARIANTS
+from apps.parsers.patterns.structure import TRANSITORIOS_HEADER_VARIANTS
 
 
 @dataclass
@@ -60,7 +61,7 @@ class ParseResult:
         self.warnings.append(message)
 
 
-class AkomaNtosoGeneratorV2:
+class AkomaNtosoGeneratorV2(ArticleHeadings):
     """
     Enhanced Akoma Ntoso XML generator with improved accuracy.
 
@@ -216,29 +217,6 @@ class AkomaNtosoGeneratorV2:
             return None
         return match
 
-    def _next_article(self, lines: List[str], start: int) -> int:
-        """The line after ``start`` where the next article, or the body's end, is."""
-        for i in range(start, len(lines)):
-            line = lines[i].strip()
-            if (
-                self._TRANSITORIOS_RE.match(line)
-                or self._BODY_END_RE.match(line)
-                or self._try_patterns(line, self.article_patterns)[0]
-            ):
-                return i
-        return len(lines)
-
-    def _text_under_headings(self, lines: List[str], start: int) -> List[str]:
-        """What follows the heading at ``start``, if it is the article's own text.
-
-        Empty for the headings, captions and notes that separate two articles.
-        """
-        block = [
-            line.strip() for line in lines[start : self._next_article(lines, start)]
-        ]
-        block = [line for line in block if line]
-        return block if sum(map(len, block)) > CAPTIONS_MAX else []
-
     def _find_articles(self, lines: List[str]) -> List[Dict]:
         """
         Find articles with enhanced pattern matching.
@@ -251,8 +229,11 @@ class AkomaNtosoGeneratorV2:
         """
         articles = []
         seen_ids: set = set()
+        last = 0
+        slip = None
+        self._body_headers = set()
         self._last_warnings = []
-        lines = [join_thousands(line) for line in lines]
+        lines = [plain_heading(line) for line in lines]
         i = 0
 
         while i < len(lines):
@@ -260,6 +241,10 @@ class AkomaNtosoGeneratorV2:
 
             # Stop at TRANSITORIOS boundary — those are parsed separately
             if self._TRANSITORIOS_RE.match(line):
+                if self._numbering_goes_on(lines, i + 1, last):
+                    self._body_headers.add(i)
+                    i += 1
+                    continue
                 break
             # Stop where the publishing decree's own articles begin (LISR:
             # «DISPOSICIONES DE VIGENCIA TEMPORAL…», then «ARTÍCULO OCTAVO.»).
@@ -275,33 +260,28 @@ class AkomaNtosoGeneratorV2:
             matched, match = self._try_patterns(line, self.article_patterns)
 
             if matched:
-                raw_num = match.group(1)
-
-                # Build article number and ID based on which pattern matched
-                suffixes = [
-                    # «Bis-1» and «Bis 1» are the same suffix: "45-Bis 1".
-                    re.sub(r"-(?=\d)", " ", g.strip().rstrip("."))
-                    for g in match.groups()[1:]
-                    if g and g.strip()
-                ]
-                if suffixes:
-                    # Bis or lettered article (groups: base_num, suffix[, latin]).
-                    # The printed ordinal is dropped: «1o.-A» → "1-A",
-                    # «1o.-A BIS» → "1-A-BIS", «18-H QUÁTER» → "18-H-QUÁTER".
-                    base = raw_num.rstrip("./oº° ")
-                    art_num = "-".join([base] + suffixes)
-                    art_id = suffixed_element_id(art_num)
-                else:
-                    # Standard numeric article
-                    art_num = raw_num
-                    clean_num = raw_num.rstrip(".o")
-                    art_id = f"art-{clean_num}"
+                art_num, art_id = self._article_number(match)
+                number = self._leading_number(match)
+                text = ARTICLE_HEADING_RE.sub("", line, count=1)
+                if self._is_bare_heading(lines, i) or (
+                    number < last and self._REFORM_LIST_RE.match(text)
+                ):
+                    i += 1
+                    continue
 
                 # Deduplicate — keep first occurrence only
                 if art_id in seen_ids:
+                    # Its text used to be dropped: it stays in the article before.
+                    if slip is None:
+                        slip = self._is_a_slip(lines, i, seen_ids)
+                    if slip:
+                        repeated = self._text_under_repeat(lines, i)
+                        articles[-1]["content"] += f"\n{repeated}"
                     i += 1
                     continue
+                slip = None
                 seen_ids.add(art_id)
+                last = max(last, number)
 
                 # Collect content until next article/structure/transitorios
                 content_lines = [line]
@@ -651,6 +631,7 @@ class AkomaNtosoGeneratorV2:
                 i
                 for i, line in enumerate(lines)
                 if self._try_patterns(line.strip(), self.article_patterns)[0]
+                and not self._is_bare_heading(lines, i)
             ),
             None,
         )
@@ -662,10 +643,14 @@ class AkomaNtosoGeneratorV2:
         body = sum(len(line) for line in lines[first_article : following[0]])
         if body * 2 < len(text):
             return text
-        return "\n".join(
-            "" if i in headers and i < first_article else line
-            for i, line in enumerate(lines)
-        )
+        # With the last «Artículo 31» of the contents: what follows is not its text.
+        listed = {i for i in headers if i < first_article}
+        listed |= {
+            i
+            for i, line in enumerate(lines[:first_article])
+            if self._try_patterns(line.strip(), self.article_patterns)[0]
+        }
+        return "\n".join("" if i in listed else line for i, line in enumerate(lines))
 
     def parse_structure_v2(self, text: str) -> ParseResult:
         """
@@ -690,12 +675,19 @@ class AkomaNtosoGeneratorV2:
 
         # Find articles
         articles = self._find_articles(lines)
+        # In the order they are printed: an article hangs from the last heading
+        # before it. All headings used to come first, so every article of a law
+        # hung from its last chapter, and when that one is «Transitorios» the
+        # whole law was indexed as transitorios (Nuevo León's Civil Code).
         result.elements.extend(articles)
+        result.elements.sort(key=lambda element: element["line_number"])
         for warning in self._last_warnings:
             result.add_warning(warning)
 
         # Find TRANSITORIOS
-        transitorios = self._find_transitorios(text)
+        transitorios = self._find_transitorios(
+            "\n".join("" if i in self._body_headers else x for i, x in enumerate(lines))
+        )
         result.elements.extend(transitorios)
 
         if len(transitorios) == 0:

@@ -250,8 +250,8 @@ the index the same day, they are two groups:
   [`state-laws-only-transitorios.csv`](./state-laws-only-transitorios.csv); `entries` is how
   many each one shows. It is the same fault as above.
 - **25 have numbered articles**, among them the Penal, Civil and Criminal Procedure Codes
-  of Nuevo León and the Constitution of Colima. The whole text must not take their place. The loader
-  leaves them as they are, and this runbook does not repair them.
+  of Nuevo León and the Constitution of Colima. The whole text must not take their place: see
+  «The 25 records with incomplete articles».
 
 43 originals were read, from 21 states, 36 of them of the first group. All 36 have their text. In
 those, a record shows between 0.4 % and 94 % of its document, half of them less than 15 %, and
@@ -276,6 +276,31 @@ count of state laws in step 7 does not grow: these laws are in the index already
 changes is that each one has the article `full_text` and no `PRIMERO`. `--undo` shows their
 transitorios again, read from the previous file, with today's ids (`T-1`).
 
+## The 25 records with incomplete articles
+
+The ids: `13_nl_79910 14_nl_81470 14_nl_81471 14_nl_81959 14_nl_81960 14_nl_82002 17_nl_102807
+17_nl_102808 17_nl_102836 17_nl_96094 17_nl_98739 17_nl_98763 17_nl_99769 17_nl_99885 19_6152
+19_6307 19_6321 22_nl_57677 22_nl_57680 22_nl_57878 27_nl_17802 29_nl_54830 6_23728 6_44747
+6_nl_77478`.
+
+Most of them show every article number, and little of the text: the Penal Code of Nuevo León
+showed 153,000 of its 672,000 characters, and its Criminal Procedure Code shows a reform note
+in place of about 90 articles. Indexing their stored file again is **worse**: with the
+parser before this change, 22 of them come out with all their articles as transitorios (`T-1`, `T-2`…).
+
+All 25 originals were read and compared on 2027-01-01. 22 load with their articles, and 3 as
+whole text (`13_nl_79910`, `14_nl_81470`, `14_nl_81471`: agreements and a decree whose
+recitals are a third of the document). Everything they show today is in the new articles, but
+for the reform notes of `19_6307`.
+
+Steps 1, 3, 4 and 5 repair them, with these differences:
+
+1. The archive holds these 25 texts and nothing else. It is `state-incomplete-articles.zip`.
+2. The command needs `--replace-articles`. Without it, it leaves them as they are. Never use
+   the flag with another archive: it skips the check that protects laws with good articles.
+3. **Save what they show first.** `--undo` points each law to its previous file and indexes it
+   again, and that is not what they show today (see above). Keep a copy of their search documents.
+
 ## Going back
 
 Nothing is overwritten. The texts are under `state_laws/full_text/`, and next to each one
@@ -296,8 +321,6 @@ Both commands take `--law-id` for a single law.
 
 ## Open items (found on the way, not done by this branch)
 
-- **25 state records** of the measurement's 671 «only transitorios» have numbered articles,
-  some of them missing (next section). They need a repair of their own.
 - **The records that stay empty** need the state gazettes or OCR.
 - **Ten records serve file bytes** and the loader has no text for them (see above). The new indexer no
   longer writes such a document, but the old one stays in the index until somebody

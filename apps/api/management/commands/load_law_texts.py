@@ -59,6 +59,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "--undo", action="store_true", help="Put back what the laws had before"
         )
+        parser.add_argument(
+            "--replace-articles",
+            action="store_true",
+            help="Also laws with numbered articles, in place of what they show. "
+            "For an archive of laws somebody has compared, never for all",
+        )
         parser.add_argument("--apply", action="store_true", help="Write (default: no)")
 
     def handle(self, *args, **options):
@@ -67,6 +73,7 @@ class Command(BaseCommand):
         self.storage = get_storage_backend()
         self.indexer = index_laws.Command(stdout=self.stdout, stderr=self.stderr)
         self.apply = options["apply"]
+        self.replace_articles = options["replace_articles"]
         step = self._undo if options["undo"] else self._load
 
         counts = Counter()
@@ -114,7 +121,7 @@ class Command(BaseCommand):
             return "not in the database", "no law or no version"
         if (version.xml_file_path or "").startswith(PATH_PREFIX):
             return "already loaded", None
-        if self._has_numbered_articles(law_id):
+        if not self.replace_articles and self._has_numbered_articles(law_id):
             return "has articles, left as it is", law.name[:80]
         if not holds(text, self._served(law_id)):
             return "shows another text, left as it is", law.name[:80]
@@ -218,6 +225,6 @@ class Command(BaseCommand):
             index=index_laws.INDEX_ARTICLES,
             query={"term": {"law_id": law_id}},
             source=["text"],
-            size=1000,
+            size=10000,
         )
         return [hit["_source"]["text"] for hit in found["hits"]["hits"]]

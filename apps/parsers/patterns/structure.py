@@ -62,9 +62,11 @@ CAPTIONS_MAX = 2000
 
 # Transitory article patterns
 # The heading with a mark after it, in capitals («TRANSITORIOS:»; «…el Segundo\n
-# Transitorio.» is a reference), or with its letters spaced out.
+# Transitorio.» is a reference), or with its letters spaced out. «Artículos
+# Transitorios.» alone in its line is a heading too (Colima's Constitution).
 TRANSITORIOS_HEADER_VARIANTS = [
     r"^\s*(?-i:(?:ART[ÍI]CULOS?\s+)?TRANSITORIOS?)\s*[:.]\s*$",
+    r"^\s*(?-i:Art[íi]culos\s+Transitorios)\s*\.\s*$",
     r"^\s*T +R +A +N +S +I +T +O +R +I +O(?: +S)?\s*$",
 ]
 TRANSITORIOS_HEADER = [

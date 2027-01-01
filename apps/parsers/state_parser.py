@@ -184,7 +184,7 @@ class StateLawParser:
                          text_file (relative path to raw text),
                          publication_date (optional), municipality (optional)
             only_ordered_articles: Keep the whole text unless the articles run
-                from 1 upwards. A court ruling that quotes other laws parsed as
+                from 1 upwards and hold most of the document. A court ruling that quotes other laws parsed as
                 34 articles of its own: 2, 30, 66, 16…
 
         Returns:
@@ -268,7 +268,10 @@ class StateLawParser:
             result.article_count = parse_result.metadata.get("articles", 0)
             if not result.article_count or (
                 only_ordered_articles
-                and not self._articles_in_order(parse_result.elements)
+                and not (
+                    self._articles_in_order(parse_result.elements)
+                    and self._articles_hold_the_text(parse_result.elements, text)
+                )
             ):
                 result.article_count = 0
                 result.raw_text_path = self._keep_whole_text(akn_path, text)
@@ -318,6 +321,16 @@ class StateLawParser:
             result.error = str(e)
             result.duration_seconds = time.time() - start_time
             return result
+
+    @staticmethod
+    def _articles_hold_the_text(elements, text, share=0.75):
+        """False for an agreement whose recitals are a third of it, for example."""
+        held = sum(
+            len(e["content"])
+            for e in elements
+            if e["type"] in ("article", "transitorio")
+        )
+        return held >= share * len(text)
 
     def _extract_pdf_text(self, pdf_path: Path) -> str:
         """Extract text from a PDF file using pdfplumber."""

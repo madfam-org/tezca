@@ -24,6 +24,11 @@ LATIN_SUFFIX_PATTERN = (
 # and "1/o." in the army's statutes).
 ORDINAL_MARK = r"(?:/?o|º|°)"
 
+# What may follow the Latin suffix: «Bis 1», «bis-35 A.», «bis1», and the Roman
+# numeral of Nuevo León's Civil Code («21 BIS I.-», «410 Bis VII.-»), which needs
+# its full stop. Without it «21 BIS I» was a second Artículo 21, and lost.
+AFTER_LATIN = r"(?:(?:\s*|-)\d+(?:\s+[A-Z](?=\s*\.))?|\s+[IVX]+(?=\s*\.))?"
+
 # The "Artículo N." heading that opens an article's first paragraph, including
 # lettered ("113-E.", "1o.-A.-", "17 -B.-") and Latin-suffixed ("82-Bis.",
 # "5o. Bis 1.-", "1o.-A BIS.-", "18-H QUÁTER.") numbers. Matches the heading
@@ -43,8 +48,7 @@ ARTICLE_HEADING_RE = re.compile(
     r"(?:-\d{1,2}(?=\s*\.|\s+(?i:bis|ter|qu[áa]ter)\b))?"
     r"\.?"
     r"(?:(?:\s*-\s*|\s+)"
-    rf"{LATIN_SUFFIX_PATTERN}"
-    r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w))?"
+    rf"{LATIN_SUFFIX_PATTERN}{AFTER_LATIN}(?!\w))?"
     r"\s*\.?\s*[-–]?\s*"
 )
 
@@ -91,8 +95,16 @@ _THOUSANDS_HEADING_RE = re.compile(
 )
 
 
-def join_thousands(line: str) -> str:
-    """``line`` with the thousands comma of an article heading's number removed."""
+# «ARTÍCULO. 446.-» (Nuevo León's Penal Code) and «Art. 309 BIS.-» (its Civil
+# Code). Only before a number closed by «.-» or alone in its line: «Art. 27 de la Ley…» is a reference.
+_HEADING_WORD_RE = re.compile(
+    r"^(\s*)(?:ART[ÍI]CULO|Art[íi]culo|ART|Art)\.\s*(?=\d[^.\n]{0,12}(?:\.\s*[-–]|$))"
+)
+
+
+def plain_heading(line: str) -> str:
+    """``line`` with an article heading's word and number in their usual form."""
+    line = _HEADING_WORD_RE.sub(r"\1Artículo ", line)
     return _THOUSANDS_HEADING_RE.sub(r"\1\2", line)
 
 
@@ -112,7 +124,7 @@ def compile_article_patterns() -> List[Pattern]:
     # bis 35 A.-» (Ley General de Salud): each is an article of its own, never
     # a repeat of the plain «Bis». The number must be taken whole, so «Artículo
     # 46 Bis 3 de la presente Ley» cannot fall back to a heading «46 Bis».
-    numbered = rf"{latin}(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w)(?!(?:\s+|-)\d)"
+    numbered = rf"{latin}{AFTER_LATIN}(?!\w)(?!(?:\s+|-)\d)"
     # A letter suffix may carry a Latin one after it: «Artículo 1o.-A BIS.-»
     # (LIVA), «Artículo 18-H QUÁTER.» (LIVA), «Artículo 87-C Bis 1.-» (LGOAAC).
     lettered_tail = rf"(?:\s*-?\s*({numbered}))?"
