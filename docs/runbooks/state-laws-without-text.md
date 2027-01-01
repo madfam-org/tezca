@@ -5,7 +5,7 @@ only their transitorios) and #376 (the 25 with incomplete articles). The steps m
 **write** change Postgres, Elasticsearch or storage. Run them only on the owner's explicit
 word. None of them is a side effect of a merge.
 
-## Where this stands (2027-01-01, 21:45 UTC)
+## Where this stands (2027-01-01, 21:35 UTC)
 
 **Nothing is loaded yet: every record below still serves what it served before.** Bring this
 table up to date after each load.
