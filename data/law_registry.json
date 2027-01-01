@@ -398,7 +398,10 @@
             "priority": 2,
             "tier": "intellectual_property",
             "status": "pending",
-            "category": "intellectual_property"
+            "category": "intellectual_property",
+            "reforms_in_force": {
+                "2026-12-18": "2027-06-16"
+            }
         },
         {
             "id": "lgs",
@@ -836,7 +839,10 @@
             "category": "uncategorized",
             "short_name": "LEY Aduanera \t\t\t\t \t\t\t\tDOF 15/12/1995 \t\t\t\t \t\t\t\tNuev...",
             "publication_date": "1995-12-15",
-            "slug": "ladua"
+            "slug": "ladua",
+            "reforms_in_force": {
+                "2026-10-23": "2027-01-01"
+            }
         },
         {
             "id": "lagra",
@@ -2574,7 +2580,10 @@
             "category": "uncategorized",
             "short_name": "LEY Federal de Derechos \t\t\t\t \t\t\t\tDOF 31/12/1981 \t\t...",
             "publication_date": "1981-12-31",
-            "slug": "lfd"
+            "slug": "lfd",
+            "reforms_in_force": {
+                "2026-11-13": "2027-01-01"
+            }
         },
         {
             "id": "136_300118",
