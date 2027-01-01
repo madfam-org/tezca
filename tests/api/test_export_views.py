@@ -119,6 +119,30 @@ class TestExportTxtAnonymous:
 
     @patch("apps.api.export_views.es_client")
     @patch(AUTH_PATCH_TARGET)
+    def test_txt_export_follows_the_order_of_the_law(self, mock_auth, mock_es):
+        """The index sorts ids as text: 1, 10, 2, 2-Quáter, 2-Ter."""
+        _make_anon_auth(mock_auth)
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = {
+            "hits": {
+                "hits": [
+                    {"_source": {"article": i, "text": f"Texto del {i}."}}
+                    for i in ["1", "10", "2", "2-Quáter", "2-Ter", "T-1"]
+                ]
+            }
+        }
+
+        response = self.client.get(reverse("law-export-txt", args=[self.law_id]))
+
+        content = response.content.decode("utf-8")
+        places = [
+            content.index(f"Texto del {i}.")
+            for i in ["1", "2", "2-Ter", "2-Quáter", "10", "T-1"]
+        ]
+        assert places == sorted(places)
+
+    @patch("apps.api.export_views.es_client")
+    @patch(AUTH_PATCH_TARGET)
     def test_txt_export_logs_export(self, mock_auth, mock_es):
         """TXT export creates an ExportLog record."""
         _make_anon_auth(mock_auth)

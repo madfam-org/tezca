@@ -91,11 +91,53 @@ loaded again between 20:25 and 20:27 UTC, from the same official PDFs (same sha2
 - The previous texts are in `ops-staging/nine-before/`. To go back, put a law's file
   back in its place and index it.
 
-`lce` still lacks one transitory article: «Artículo Décimo Primero», under «Disposiciones
-Transitorias de la Ley Orgánica del Tribunal Fiscal de la Federación» in the decree of 31
-December 2000. The parser does not know that heading yet.
+`lce` still lacked one transitory article after that run; see the next section.
 
-The laws of other sessions were loaded on their own and are recorded by them.
+## `lce`, once more (2027-01-01, on the owner's word)
+
+«Artículo Décimo Primero», under «Disposiciones Transitorias de la Ley Orgánica del
+Tribunal Fiscal de la Federación» in the decree of 31 December 2000, is read since #371.
+`lce` was loaded again at 21:02 UTC from the same official PDF (job `37536c7f`): 109
+articles as before, and 23 transitory articles instead of 22. The new one is `T-R3-11`,
+and the 14 after it moved by one decree (`T-R3-1` is now `T-R4-1`, and so on). No
+`Annotation` and no `CrossReference` row pointed to a `T-…` address. What the public API
+serves is the text of the PDF, article by article. The previous text is in
+`ops-staging/lce-2-before/`.
+
+## Older versions share the file of the current one
+
+Loading a law writes `mx-fed-<id>-v2.xml`. In 75 federal laws an older version points to
+that same file (job `91a6437e`), so the older version now opens the new text. Readers do not
+see it: only the version in force is indexed, and the API gives no more than the file's name.
+
+Ten of the laws of [`registry-law-identity.md`](registry-law-identity.md) are among the 75.
+The text they had before is kept: `lfppi`, `lfprh`, `lgamvlv` and `lss` in
+`ops-staging/xml-before/`, and `lagra`, `lbogm`, `lfce`, `lgismh`, `lmigra` and `lopjf` in
+`ops-staging/registry-before/`. Before a load, copy the file of every version of the law,
+not only the one in force.
+
+## Six more laws loaded again
+
+On 2027-01-01, on the owner's word and on the image of `f6c98d6`. No `Annotation` and no
+`CrossReference` row pointed to a `T-…` address of any law.
+
+| Law | Transitory articles before | After |
+| --- | ---: | ---: |
+| `ccf` | 81 | 128 |
+| `ccom` | 125 | 171 |
+| `lmeum` | 52 | 70 |
+| `103_220321` | 44 | 51 |
+| `215` (not in the table of laws: it had no local PDF) | 9 | 14 |
+| `218` | 3 | 7 |
+
+What the public API serves was compared with a local parse of each PDF: the same text in
+every article and transitory article. The laws' own articles did not change.
+
+That comparison cannot see what the parser does not read. The headings of the 17 laws of
+the registry refresh were therefore read in their PDFs too, and one provision is still
+missing: in `ccom`, the decree of DOF 23-01-1981 has its only transitory article on the
+line of its heading, «ARTICULO TRANSITORIO.- El presente decreto entrará en vigor el día
+primero de enero de 1981.» The parser does not read that form.
 
 ## Left as it was
 

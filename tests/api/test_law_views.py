@@ -2,7 +2,7 @@
 
 Targets: LawListView filtering, categories_list, law_search, law_articles edge cases,
 law_structure ES errors, states_list, municipalities_list, suggest with ES,
-RelatedLawsView, law_stats, and _natural_sort_key / _safe_pct helpers.
+RelatedLawsView, law_stats, and natural_sort_key / _safe_pct helpers.
 """
 
 import uuid
@@ -51,7 +51,7 @@ def _create_law(
 
 
 # ---------------------------------------------------------------------------
-# _natural_sort_key and _safe_pct
+# natural_sort_key and _safe_pct
 # ---------------------------------------------------------------------------
 
 
@@ -59,17 +59,17 @@ class TestHelpers:
     """Unit tests for module-level helper functions."""
 
     def test_natural_sort_key_numbers(self):
-        from apps.api.law_views import _natural_sort_key
+        from apps.api.article_order import natural_sort_key
 
         items = ["Art. 10", "Art. 2", "Art. 1"]
-        sorted_items = sorted(items, key=_natural_sort_key)
+        sorted_items = sorted(items, key=natural_sort_key)
         assert sorted_items == ["Art. 1", "Art. 2", "Art. 10"]
 
     def test_natural_sort_key_empty(self):
-        from apps.api.law_views import _natural_sort_key
+        from apps.api.article_order import natural_sort_key
 
-        assert _natural_sort_key("") == [""]
-        assert _natural_sort_key(None) == [""]
+        assert natural_sort_key("") == [""]
+        assert natural_sort_key(None) == [""]
 
     def test_safe_pct_normal(self):
         from apps.api.law_views import _safe_pct
@@ -479,6 +479,49 @@ class TestLawArticlesEdgeCases:
         article_ids = [a["article_id"] for a in articles]
         assert len(article_ids) == 2
         assert article_ids == sorted(article_ids)
+
+    def _index(self, mock_es, ids):
+        """An index that answers as Elasticsearch does: ids sorted as text."""
+
+        def search(query, size, from_=0, **kwargs):
+            wanted = query.get("bool", {}).get("filter", [{}])[0]
+            wanted = wanted.get("terms", {}).get("article", ids)
+            hits = [
+                {"_source": {"article": i, "text": f"Texto de {i}"}}
+                for i in sorted(ids)
+                if i in wanted
+            ]
+            return {"hits": {"hits": hits[from_ : from_ + size]}}
+
+        mock_es.count.return_value = {"count": len(ids)}
+        mock_es.search.side_effect = search
+
+    def _page(self, **params):
+        url = reverse("law-articles", args=[self.law.official_id])
+        return self.client.get(url, params).json()["articles"]
+
+    @patch("apps.api.law_views.es_client")
+    def test_suffixed_articles_come_in_the_order_of_the_law(self, mock_es):
+        ordered = ["7o", "30", "30-BIS", "30-TER", "30-QUATER", "30-QUINQUIES", "31"]
+        self._index(mock_es, ordered)
+
+        articles = self._page()
+
+        assert [a["article_id"] for a in articles] == ordered
+        assert articles[3]["text"] == "Texto de 30-TER"
+
+    @patch("apps.api.law_views.es_client")
+    def test_pages_are_cut_in_the_order_of_the_law(self, mock_es):
+        """Page 1 of the Civil Code began at article 10 and ended at 1447."""
+        ordered = [str(n) for n in range(1, 26)] + ["T-1", "T-2", "T-10", "T-R2-1"]
+        self._index(mock_es, ordered)
+
+        pages = [
+            [a["article_id"] for a in self._page(page=n, page_size=10)]
+            for n in (1, 2, 3, 4)
+        ]
+
+        assert pages == [ordered[:10], ordered[10:20], ordered[20:], []]
 
     @patch("apps.api.law_views.es_client")
     def test_es_connection_error_returns_degraded(self, mock_es):

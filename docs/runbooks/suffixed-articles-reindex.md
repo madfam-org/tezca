@@ -7,7 +7,9 @@ them only on the owner's explicit word. None of them is a side effect of a merge
 The laws, one per row, are in
 [`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
 before any step. **All of them were repaired on 2027-01-01**, in two runs (see «Run of
-2027-01-01» below). The state and municipal laws of step 7 have not been measured.
+2027-01-01» below). The state and municipal laws were **measured** that day and are not
+repaired: 6,323 state and 181 municipal laws have the fault (see «Measurement of
+2027-01-01»).
 
 ## What is wrong
 
@@ -83,7 +85,7 @@ With this branch the parser reads all 48,508 articles of the 327 PDFs under thei
 number, with no fault left. Main's parser leaves 22 of those laws with one.
 
 State (29,802) and municipal (208) laws were indexed the same day by the same
-code, so the same fault is likely there. Nobody has measured it: step 7 does.
+code and have the same fault. They are measured, not repaired: step 7.
 
 ## The check
 
@@ -256,20 +258,19 @@ starting the second; never paste them together.
 
    6e. Delete what was staged under `ops-staging/`, the XML copies last.
 
-7. **State and municipal laws.** Measure first (read-only), the 208 municipal
-   ones before the 29,802 state ones: nobody has timed this, and a job stops after
-   two hours (`--timeout` in `tezca_job`).
+7. **State and municipal laws.** Measured on 2027-01-01, read-only; the results are in
+   «Measurement of 2027-01-01». **Do not run step 6 with `--tier state` or `--tier
+   municipal` with an indexer older than PR #367.** Some stored files hold the recitals of
+   the decree («PRIMERO.- Que en diversas fechas…») as if they were articles. That indexer
+   files them as articles 1, 2, 3 and renames the real ones `1-dup1`, `2-dup1`, `3-dup1`,
+   so laws that are right today would become wrong. With PR #367 merged and live, compare a
+   fresh sample with the original documents, then index. The repair itself is a separate
+   decision for the owner.
 
-   ```bash
-   tezca_job tezca-siblings-municipal 'python manage.py check_article_siblings --all --tier municipal'
-   ```
-
-   ```bash
-   tezca_job tezca-siblings-state 'python manage.py check_article_siblings --all --tier state'
-   ```
-
-   If they have the fault, repair them as in step 6 with `--tier municipal` and
-   `--tier state`. That is a separate decision for the owner: read the counts first.
+   To measure again, split the tier in parts that run at the same time and call the
+   functions of `check_article_siblings` per law: the command with `--all` prints every law,
+   and `enclii jobs logs` cuts the output (about 1,000 lines, and the first 1 MB). Six parts with four
+   threads each took 16 minutes for the 29,802 state laws and did not slow the public API.
 
 ## Run of 2027-01-01 (LFPC only, on the owner's word)
 
@@ -323,6 +324,72 @@ four parts that ran at the same time, one call of the command per law.
 - **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
   PDFs were deleted.
 
+**What this run lost (found the same day, not repaired).** «0 faults» above means that no
+number shows another provision's text. It does not mean that every text is there: the
+parser drops three kinds of text, and the checks of this runbook do not see it. Measured
+against the previous XML of 62 of the 67 laws:
+
+- **Transitorios headed «ARTÍCULO PRIMERO.-» or «Artículo Único.»:** 375 of 607 texts, in
+  33 laws (`lieps` 58, `lic` 47, `cpeum` 41, `lfd` 41, `cfpc` 18, `cnpcf` 18, `ccom` 16,
+  `lfrsp` 15). The parser only reads «PRIMERO.-».
+- **Articles numbered «58-1» or «195-K-1»:** `lfpca` lacks 58-1 to 58-29 (the summary
+  trial) and `lfd` 78 articles in force. The parser reads 58 and 195-K, finds the number
+  used and skips the article. The reading of the official text does the same. No other
+  federal law has such numbers.
+- **The tariff of `ligie_2022`:** Artículo 1o ends at «TARIFA». Text under a Sección or
+  Capítulo heading, with no article of its own, is dropped.
+
+The rest of the body was compared word by word with the official PDF in `lfd`, `lfpca`,
+`cpf`, `lgs`, `lft`, `lfppi` and `lviv`: only these articles and repealed ones are absent.
+The repair is a parser fix and a new parse of these laws. Until then keep
+`ops-staging/xml-before/`: it holds the lost text.
+
+## Measurement of 2027-01-01 (state and municipal laws, read-only)
+
+What the index serves against the stored XML as today's indexer reads it, for every law.
+
+| | State | Municipal |
+| --- | ---: | ---: |
+| Laws | 29,802 | 208 |
+| Comparable | 18,849 | 197 |
+| With the fault | 6,323 (34 %) | 181 (92 %) |
+| Numbers showing another provision's text | 37,033 in 5,669 laws | 1,139 in 175 laws |
+| Suffixed articles missing | 15,824 in 1,939 laws | 494 in 66 laws |
+| Faulty, stored file clean | 3,879 | 129 |
+| Faulty, stored file repeats numbers | 2,444 | 52 |
+
+Among state instruments marked `legislative`, 6,054 of the 10,183 comparable ones have the
+fault (59 %).
+
+**Against the original documents.** 60 random state laws were compared with the Word files
+of the Orden Jurídico site; 39 could be (the rest had no file there, or one that does not
+split into articles).
+
+| Group | Compared | Wrong today | Wrong after indexing with today's code |
+| --- | ---: | ---: | ---: |
+| No fault reported | 18 | 1 | 1 |
+| Fault, stored file clean | 11 | 11 | 2 |
+| Fault, stored file repeats numbers | 10 | 7 | 7 |
+
+Three laws of the last group are right today and would become wrong: the recitals of step
+7. So the 2,444 are an upper bound.
+
+With the indexer of PR #367 those three are right. Of 75 fresh laws whose stored file
+repeats numbers, 60 could be compared with their original: 24 would be right with the old
+indexer and 53 with the new one.
+
+`mun_cdmx_ley-de-protección-y-bienestar-de-los-animales-de-l` was compared with its
+official PDF: 19 wrong numbers and 23 missing articles, the same as against the stored XML.
+
+**Not this fault: laws with no text.** 10,266 state records have a name and no article:
+9,952 files with an empty body, 299 with headings only, 15 with no file. 9,094 are not
+legislative (agreements, resolutions, notices), but 149 are named «ley», «código» or
+«constitución». The four opened at the source do have their full text there.
+
+**Sources for a new parse.** Of the municipal PDF links, 96 of Guadalajara's 97 answer 404,
+as do 6 of Monterrey's; Mexico City's 26 work. In storage, only Morelos keeps original
+files (1,480 `.doc`).
+
 ## Going back
 
 Steps 3, 4 and 6 do not change the stored XML: indexing again from the previous image
@@ -356,10 +423,13 @@ part of this branch.
   14-05-2026 (in force). The Chamber's PDF has that one, but also the reform of
   18-12-2026 (arts. 114 Octies, 114 Nonies and 232 Septies), which enters into force 180
   days after publication, about 2027-06-16. Parsing it now would serve those articles as
-  law. It needs the PDF current to 14-05-2026, or `reforms_in_force` plus that text.
+  law. The registry has the start date (`reforms_in_force`); what is missing is the text
+  current to 14-05-2026.
 - **Start of validity of two versions.** `lfd` (DOF 13-11-2026) and `ladua` (DOF
-  23-10-2026) entered into force on 2027-01-01. Their versions say the publication date,
-  because `reforms_in_force` in the registry only covers LISR.
+  23-10-2026) entered into force on 2027-01-01. Their versions were saved with the
+  publication date. The registry now has both dates in `reforms_in_force`, and that of
+  `lfda`; the stored ones are corrected by
+  [`registry-refresh-2027-01.md`](./registry-refresh-2027-01.md).
 - **Nothing notices a newer official PDF.** Comparing `content-length` of the Chamber's
   files with the copies in `raw/pdfs/` found the 14 laws above, and LFDA, in a minute.
 - **Articles of a later decree still attached** to the last article of some old laws
