@@ -451,9 +451,10 @@ of every version, not only the current one.**
   in the id, so they count as repeats of 353-N and 87-N), and `lgoaac` 81-B, printed
   «Artículo 81- B.-» and read as Artículo 81.
 
-**Do not load `lftse` again with the parser of #371.** The second line of its page header is
-«ARTÍCULO 123 CONSTITUCIONAL», and the parser cuts the article there on every page (Artículo 43:
-448 characters of 5,586). Its index, from an older load, is complete.
+`lftse` can be loaded again. An earlier version of this page said that the parser of #371 cuts
+its articles at each page break, at the second line of the page header («ARTÍCULO 123
+CONSTITUCIONAL»). That was measured on text read without `join_pages`. The real loader removes
+the header, and gives 177 articles and 61 transitory ones.
 
 **Title and chapter are wrong in most laws.** The parser writes every heading before the first
 article, so the articles of 297 of the 319 federal laws with 10 or more hang from the last one
