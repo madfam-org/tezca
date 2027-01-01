@@ -37,6 +37,7 @@ from apps.parsers.diputados_pdf import (
     strip_trailing_decree_stubs,
     trim_decree_tail,
 )
+from apps.parsers.patterns.articles import LATIN_SUFFIX_PATTERN, ORDINAL_MARK
 
 logger = logging.getLogger(__name__)
 
@@ -53,17 +54,17 @@ NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
 # "Artículo 5 Bis Se deroga." and left "113-E." in place because "-" stopped
 # it). After the ordinal's full stop («1o.-A») the letter only counts when a
 # delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
-_LATIN_HEADING = (
-    r"(?i:bis|ter|qu[áa]ter|quinquies|quintus|sexies|septies|octies|nonies|decies)"
-)
+# A letter after a space («69 C Bis.-», «228 b.-») needs its full stop or a
+# Latin suffix, so «Artículo 5 A la…» keeps its "A".
 ARTICLE_HEADING_RE = re.compile(
-    r"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*(?:o|º|°))?"
+    rf"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*{ORDINAL_MARK}(?!\w))?"
     r"(?:\s*-[A-Z](?!\w)"
-    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{_LATIN_HEADING}(?!\w)))?"
+    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
+    rf"|\s+[A-Za-z](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
     r"\.?"
     r"(?:(?:\s*-\s*|\s+)"
-    rf"{_LATIN_HEADING}"
-    r"(?:\s+\d+)?(?!\w))?"
+    rf"{LATIN_SUFFIX_PATTERN}"
+    r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w))?"
     r"\s*\.?\s*[-–]?\s*"
 )
 

@@ -29,18 +29,31 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
-LATIN = (
-    r"(?:BIS|Bis|bis|TER|Ter|ter|QU[ÁA]TER|Qu[áa]ter|QUINQUIES|Quinquies|"
-    r"QUINTUS|Quintus|SEXIES|Sexies|SEPTIES|Septies|OCTIES|Octies|"
-    r"NONIES|Nonies|DECIES|Decies)"
-)
+# Latin suffixes are read by their shape, not from a list, so a suffix the
+# ingestion parser does not know yet («78 Novodecies», «84 Sexíes») still shows
+# up here as an article the corpus is missing.
+LATIN = r"(?i:bis|ter|qu[áa]ter|[a-záéíóú]{2,16}(?:[ií]es|[iv]mus|[nt]us|vus|enus))"
 _LETTER_AFTER = r"(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])"
 
-_HEAD_RE = re.compile(r"^(?:Art[íi]culo|ART[ÍI]CULO)\s+(\d{1,4})(?:\s*(o|º|°))?")
+_HEAD_RE = re.compile(
+    r"^(?:Art[íi]culo|ART[ÍI]CULO)\s+(\d{1,2},\d{3}(?=\s*\.)|\d{1,4})"
+    r"(?:\s*(/?o|º|°)" + _LETTER_AFTER + ")?"
+)
 # What may follow the number: a letter after a dash (".-A", " -B", "-C"),
 # then a Latin suffix (" BIS", "-Bis", " Ter"), then the heading delimiter.
-_LETTER_RE = re.compile(r"\s*\.?\s*-([A-Z])" + _LETTER_AFTER + r"|\s+([A-Z])(?=\.)")
-_LATIN_RE = re.compile(r"\s*\.?\s*-?\s*(" + LATIN + r"(?:\s+\d+)?)" + _LETTER_AFTER)
+_LETTER_RE = re.compile(
+    r"\s*\.?\s*-([A-Z])"
+    + _LETTER_AFTER
+    + r"|\s+([A-Za-z])(?=\s*\.|\s+"
+    + LATIN
+    + r"\b)"
+)
+_LATIN_RE = re.compile(
+    r"\s*\.?\s*-?\s*("
+    + LATIN
+    + r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?)"
+    + _LETTER_AFTER
+)
 _DELIM_RE = re.compile(r"\s*(?:\.\s*-|\.|-|–)\s*")
 
 _TRANSITORIOS_LINE_RE = re.compile(
@@ -104,8 +117,11 @@ def parse_heading(line: str) -> Optional[Tuple[str, int]]:
     head = _HEAD_RE.match(line)
     if not head:
         return None
-    number, ordinal = head.group(1), head.group(2)
+    number, ordinal = head.group(1).replace(",", ""), head.group(2)
     pos = head.end()
+    if ordinal == "o" and len(number) > 1 and line[head.end(1)].isspace():
+        # «Artículo 228 o.-» (LGTOC) is the letter o, not an ordinal.
+        ordinal, pos = None, head.end(1)
     parts = []
     letter = _LETTER_RE.match(line, pos)
     if letter:
@@ -113,16 +129,21 @@ def parse_heading(line: str) -> Optional[Tuple[str, int]]:
         pos = letter.end()
     latin = _LATIN_RE.match(line, pos)
     if latin:
-        parts.append(latin.group(1))
+        parts.append(re.sub(r"-(?=\d)", " ", latin.group(1)))
         pos = latin.end()
     delim = _DELIM_RE.match(line, pos)
     if not delim or delim.end() == pos:
-        return None
+        # «Artículo 1» alone on its line (LGSMIME, Reglamento del Senado).
+        if line[pos:].strip():
+            return None
+        delim_end = len(line)
+    else:
+        delim_end = delim.end()
     if parts:
         article_id = "-".join([number] + parts)
     else:
         article_id = number + ("o" if ordinal == "o" else "")
-    return article_id, delim.end()
+    return article_id, delim_end
 
 
 def _is_structure_heading(line: str, previous: str) -> bool:

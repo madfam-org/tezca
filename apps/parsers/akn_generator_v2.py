@@ -35,7 +35,7 @@ from apps.parsers.patterns import (
 )
 
 # Import ordinal mapping helper
-from apps.parsers.patterns.articles import ordinal_to_number
+from apps.parsers.patterns.articles import join_thousands, ordinal_to_number
 
 
 @dataclass
@@ -215,6 +215,7 @@ class AkomaNtosoGeneratorV2:
         articles = []
         seen_ids: set = set()
         self._last_warnings = []
+        lines = [join_thousands(line) for line in lines]
         i = 0
 
         while i < len(lines):
@@ -241,13 +242,16 @@ class AkomaNtosoGeneratorV2:
 
                 # Build article number and ID based on which pattern matched
                 suffixes = [
-                    g.strip().rstrip(".") for g in match.groups()[1:] if g and g.strip()
+                    # «Bis-1» and «Bis 1» are the same suffix: "45-Bis 1".
+                    re.sub(r"-(?=\d)", " ", g.strip().rstrip("."))
+                    for g in match.groups()[1:]
+                    if g and g.strip()
                 ]
                 if suffixes:
                     # Bis or lettered article (groups: base_num, suffix[, latin]).
                     # The printed ordinal is dropped: «1o.-A» → "1-A",
                     # «1o.-A BIS» → "1-A-BIS", «18-H QUÁTER» → "18-H-QUÁTER".
-                    base = raw_num.rstrip(".oº° ")
+                    base = raw_num.rstrip("./oº° ")
                     art_num = "-".join([base] + suffixes)
                     # Normalise for dedup: "27-A" → "art-27a", "5-Bis 1" →
                     # "art-5bis1", "82-Quáter" → "art-82quater" (ASCII ids).
