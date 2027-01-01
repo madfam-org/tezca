@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import DOMPurify from 'dompurify';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import { makeSearchResponse } from '../../fixtures/mockFactories';
 
 /**
@@ -60,11 +61,11 @@ describe('SearchDataFidelity', () => {
             const data = makeSearchResponse(1);
             const result = data.results[0];
             if (result.date) {
-                const formatted = new Date(result.date).toLocaleDateString('es-MX', {
+                const formatted = formatCalendarDate(result.date, 'es-MX', {
                     year: 'numeric', month: 'long', day: 'numeric',
                 });
-                expect(formatted).toBeTruthy();
-                expect(formatted.length).toBeGreaterThan(5);
+                expect(formatted).toContain(String(Number(result.date.slice(8, 10))));
+                expect(formatted).toContain(result.date.slice(0, 4));
             }
         });
 

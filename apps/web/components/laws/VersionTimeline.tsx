@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Calendar, ExternalLink } from 'lucide-react';
 import { Badge } from '@tezca/ui';
 import { useLang, LOCALE_MAP } from '@/components/providers/LanguageContext';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
 const content = {
     es: {
@@ -11,6 +12,7 @@ const content = {
         versions: 'versiones publicadas',
         version: 'versión publicada',
         current: 'Vigente',
+        repealed: 'Abrogada',
         superseded: 'Superada',
         published: 'Publicado:',
         effectiveFrom: 'Vigente desde:',
@@ -24,6 +26,7 @@ const content = {
         versions: 'published versions',
         version: 'published version',
         current: 'Current',
+        repealed: 'Repealed',
         superseded: 'Superseded',
         published: 'Published:',
         effectiveFrom: 'Effective from:',
@@ -37,6 +40,7 @@ const content = {
         versions: 'tlanextīlli tlamachiyōtl',
         version: 'tlanextīlli tlamachiyōtl',
         current: 'Āxcān',
+        repealed: 'Ōmopōuh',
         superseded: 'Ōpanōc',
         published: 'Tlanextīlli:',
         effectiveFrom: 'Pēhua:',
@@ -57,9 +61,11 @@ interface VersionItem {
 
 interface VersionTimelineProps {
     versions: VersionItem[];
+    /** The law is no longer in force, so its newest text is not either. */
+    repealed?: boolean;
 }
 
-export function VersionTimeline({ versions }: VersionTimelineProps) {
+export function VersionTimeline({ versions, repealed = false }: VersionTimelineProps) {
     const { lang } = useLang();
     const t = content[lang];
     const locale = LOCALE_MAP[lang];
@@ -69,14 +75,8 @@ export function VersionTimeline({ versions }: VersionTimelineProps) {
         return null;
     }
 
-    const formatDate = (dateStr: string | null | undefined) => {
-        if (!dateStr) return null;
-        return new Date(dateStr).toLocaleDateString(locale, {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-        });
-    };
+    const formatDate = (dateStr: string | null | undefined) =>
+        formatCalendarDate(dateStr, locale, { year: 'numeric', month: 'long', day: 'numeric' });
 
     return (
         <section className="mt-8 border rounded-lg bg-card shadow-sm" aria-label={t.title}>
@@ -125,10 +125,10 @@ export function VersionTimeline({ versions }: VersionTimelineProps) {
                                                 {formatDate(version.publication_date) || 'Fecha desconocida'}
                                             </span>
                                             <Badge
-                                                variant={isCurrent ? 'default' : 'outline'}
+                                                variant={isCurrent && !repealed ? 'default' : 'outline'}
                                                 className="text-xs"
                                             >
-                                                {isCurrent ? t.current : t.superseded}
+                                                {!isCurrent ? t.superseded : repealed ? t.repealed : t.current}
                                             </Badge>
                                         </div>
 

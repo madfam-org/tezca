@@ -4,12 +4,15 @@ import { describe, it, expect } from 'vitest';
 import { VersionTimeline } from '@/components/laws/VersionTimeline';
 import { LanguageProvider } from '@/components/providers/LanguageContext';
 import { makeVersions } from '../../fixtures/mockFactories';
+import { useMexicoTime } from '../../helpers/mexico-time';
 
 function renderWithLang(ui: React.ReactElement) {
     return render(<LanguageProvider>{ui}</LanguageProvider>);
 }
 
 describe('VersionTimeline', () => {
+    useMexicoTime();
+
     it('renders nothing with 0 versions', () => {
         const { container } = renderWithLang(<VersionTimeline versions={[]} />);
         expect(container.innerHTML).toBe('');
@@ -38,10 +41,10 @@ describe('VersionTimeline', () => {
         await user.click(screen.getByRole('button', { expanded: false }));
 
         // The first version has publication_date '2024-06-06'
-        // toLocaleDateString with es-MX gives something like "6 de junio de 2024"
-        // Multiple elements may match (publication_date + valid_from both in June)
-        const juneElements = screen.getAllByText(/junio/i);
-        expect(juneElements.length).toBeGreaterThanOrEqual(1);
+        // and is in force from '2024-06-07'; the one before, until '2024-01-14'
+        expect(screen.getByText('6 de junio de 2024')).toBeInTheDocument();
+        expect(screen.getByText('Vigente desde: 7 de junio de 2024')).toBeInTheDocument();
+        expect(screen.getByText('Vigente hasta: 14 de enero de 2024')).toBeInTheDocument();
     });
 
     it('handles null publication_date', async () => {
@@ -65,6 +68,17 @@ describe('VersionTimeline', () => {
         await user.click(screen.getByRole('button', { expanded: false }));
 
         expect(screen.getByText('Vigente')).toBeInTheDocument();
+    });
+
+    it('shows no version of a repealed law as in force', async () => {
+        const user = userEvent.setup();
+        renderWithLang(<VersionTimeline versions={makeVersions(3)} repealed />);
+
+        await user.click(screen.getByRole('button', { expanded: false }));
+
+        expect(screen.getByText('Abrogada')).toBeInTheDocument();
+        expect(screen.getAllByText('Superada')).toHaveLength(2);
+        expect(screen.queryByText('Vigente')).not.toBeInTheDocument();
     });
 
     it('subsequent versions show "Superada" badge', async () => {

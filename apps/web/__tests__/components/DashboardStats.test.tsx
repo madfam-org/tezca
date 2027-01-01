@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DashboardStatsGrid, RecentLawsList, _resetStatsCache } from '@/components/DashboardStats';
 import { LanguageProvider } from '@/components/providers/LanguageContext';
 import { api } from '@/lib/api';
+import { useMexicoTime } from '../helpers/mexico-time';
 
 function renderWithLang(ui: React.ReactElement) {
     return render(<LanguageProvider>{ui}</LanguageProvider>);
@@ -71,6 +72,8 @@ const mockStats = {
 };
 
 describe('DashboardStatsGrid', () => {
+    useMexicoTime();
+
     beforeEach(() => {
         _resetStatsCache();
         vi.mocked(api.getStats).mockReset();
@@ -110,6 +113,14 @@ describe('DashboardStatsGrid', () => {
         });
     });
 
+    it('shows the day of the last update that the API sent', async () => {
+        vi.mocked(api.getStats).mockResolvedValue(mockStats);
+
+        renderWithLang(<DashboardStatsGrid />);
+
+        expect(await screen.findByText('15/1/2026')).toBeInTheDocument();
+    });
+
     it('shows dash for null last_update', async () => {
         vi.mocked(api.getStats).mockResolvedValue({ ...mockStats, last_update: null });
 
@@ -122,6 +133,8 @@ describe('DashboardStatsGrid', () => {
 });
 
 describe('RecentLawsList', () => {
+    useMexicoTime();
+
     beforeEach(() => {
         _resetStatsCache();
         vi.mocked(api.getStats).mockReset();
@@ -132,6 +145,15 @@ describe('RecentLawsList', () => {
         const { container } = renderWithLang(<RecentLawsList />);
 
         expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+    });
+
+    it('shows the day of each law that the API sent', async () => {
+        vi.mocked(api.getStats).mockResolvedValue(mockStats);
+
+        renderWithLang(<RecentLawsList />);
+
+        expect(await screen.findByText('10 de enero de 2026')).toBeInTheDocument();
+        expect(screen.getByText('1 de junio de 2025')).toBeInTheDocument();
     });
 
     it('renders recent law names', async () => {
