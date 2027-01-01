@@ -62,7 +62,61 @@ The load itself is the one in
 [`suffixed-articles-reindex.md`](suffixed-articles-reindex.md): a production
 write, on the owner's word.
 
-## Loaded again
+## Run of 2027-01-01 (nine laws, on the owner's word)
+
+The parser was live from about 20:18 UTC (`f6c98d6`). The nine laws loaded that
+morning in [`registry-law-identity.md`](registry-law-identity.md) that it changes were
+loaded again between 20:25 and 20:27 UTC, from the same official PDFs (same sha256).
+
+| Law | Articles | Transitory before | Transitory after |
+| --- | --- | --- | --- |
+| `lacp` | 232 | 109 | 113 |
+| `lagra` | 201 | 28 | 36 |
+| `lbogm` | 124 | 23 | 35 |
+| `lce` | 109 | 20 | 22 |
+| `lgamvlv` | 107 | 82 | 90 |
+| `lgismh` | 52 | 32 | 34 |
+| `lie` | 47 | 138 | 139 |
+| `lpi` | 330 | 55 | 76 |
+| `lss` | 385 | 199 | 202 |
+| Total | 1,587 | 686 | 747 |
+
+- Before: no row of `Annotation` or `UserAlert` for the nine, and no `CrossReference`
+  row with a `T-…` address.
+- Jobs: `c42ba497` (`lss`, `lce`), `d421b637` (`lpi`, `lacp`, `lgismh`), `2bb712ba`
+  (`lie`, `lagra`, `lgamvlv`, `lbogm`). All nine completed, grade A, indexed.
+- After: every article and every transitory article the public API serves has the text
+  and the number that the official PDF gives. Against the previous text, no numbered
+  article changed and no transitory article was lost (job `c21a752d`).
+- The previous texts are in `ops-staging/nine-before/`. To go back, put a law's file
+  back in its place and index it.
+
+`lce` still lacked one transitory article after that run; see the next section.
+
+## `lce`, once more (2027-01-01, on the owner's word)
+
+«Artículo Décimo Primero», under «Disposiciones Transitorias de la Ley Orgánica del
+Tribunal Fiscal de la Federación» in the decree of 31 December 2000, is read since #371.
+`lce` was loaded again at 21:02 UTC from the same official PDF (job `37536c7f`): 109
+articles as before, and 23 transitory articles instead of 22. The new one is `T-R3-11`,
+and the 14 after it moved by one decree (`T-R3-1` is now `T-R4-1`, and so on). No
+`Annotation` and no `CrossReference` row pointed to a `T-…` address. What the public API
+serves is the text of the PDF, article by article. The previous text is in
+`ops-staging/lce-2-before/`.
+
+## Older versions share the file of the current one
+
+Loading a law writes `mx-fed-<id>-v2.xml`. In 75 federal laws an older version points to
+that same file (job `91a6437e`), so the older version now opens the new text. Readers do not
+see it: only the version in force is indexed, and the API gives no more than the file's name.
+
+Ten of the laws of [`registry-law-identity.md`](registry-law-identity.md) are among the 75.
+The text they had before is kept: `lfppi`, `lfprh`, `lgamvlv` and `lss` in
+`ops-staging/xml-before/`, and `lagra`, `lbogm`, `lfce`, `lgismh`, `lmigra` and `lopjf` in
+`ops-staging/registry-before/`. Before a load, copy the file of every version of the law,
+not only the one in force.
+
+## Six more laws loaded again
 
 On 2027-01-01, on the owner's word and on the image of `f6c98d6`. No `Annotation` and no
 `CrossReference` row pointed to a `T-…` address of any law.

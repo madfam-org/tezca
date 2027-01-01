@@ -197,13 +197,18 @@ starting the second; never paste them together.
    Before staging a PDF, read the last decree's transitorios in it. The Chamber prints
    a reform on publication, also when it enters into force months later.
 
-   5b. **Write** (storage only): keep a copy of the XML a re-parse overwrites.
+   5b. **Write** (storage only): keep a copy of every XML file of each law, not only the
+   one in force. A load writes `mx-fed-<id>-v2.xml`, and in 75 laws (2027-01-01) an older
+   version points to that same file. Use a new folder for each run: the folders of earlier
+   runs hold texts that exist nowhere else.
 
    ```bash
-   tezca_job tezca-keep-xml 'python manage.py shell -c "from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); laws = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/siblings/\")]; [print(s.put(\"ops-staging/xml-before/\" + l + \".xml\", read_data_content(Law.objects.get(official_id=l).version_in_force().xml_file_path).encode())) for l in laws]"'
+   tezca_job tezca-keep-xml 'python manage.py shell -c "from datetime import date; from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); f = \"ops-staging/xml-before-\" + str(date.today()) + \"/\"; old = s.list_keys(f); laws = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/siblings/\")]; files = sorted({(l, v.xml_file_path) for l in laws for v in Law.objects.get(official_id=l).versions.all() if v.xml_file_path}); print(\"STOP, the folder is in use:\", f) if old else [print(s.put(f + l + \"/\" + p.split(\"/\")[-1], x.encode()) if x else \"MISSING \" + l + \" \" + p) for l, p in files for x in [read_data_content(p)]]"'
    ```
 
-   It must print one key per staged law.
+   It must print at least one key per staged law. `MISSING` is a version whose file is not
+   in storage: write it down before going on. If it says STOP, the folder of the day holds
+   the copy of an earlier run: write another name in the command.
 
    5c. **Write** (database and storage, not the index): parse every staged law.
 
@@ -256,7 +261,8 @@ starting the second; never paste them together.
    tezca_job tezca-siblings-official 'python manage.py shell -c "from pathlib import Path; from apps.api.storage import get_storage_backend; s = get_storage_backend(); from django.core.management import call_command; d = Path(\"/tmp/official\"); d.mkdir(exist_ok=True); [(d / k.split(\"/\")[-1]).write_bytes(s.get(k)) for k in s.list_keys(\"ops-staging/siblings/\")]; call_command(\"check_article_siblings\", all=True, official_dir=str(d))"'
    ```
 
-   6e. Delete what was staged under `ops-staging/`, the XML copies last.
+   6e. Delete the PDFs this run staged (`ops-staging/siblings/`). **Keep every `…-before…`
+   folder under `ops-staging/`**, of this run and of the others: they are the only way back.
 
 7. **State and municipal laws.** Measured on 2027-01-01, read-only; the results are in
    «Measurement of 2027-01-01». **Do not run step 6 with `--tier state` or `--tier
@@ -324,7 +330,7 @@ four parts that ran at the same time, one call of the command per law.
 - **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
   PDFs were deleted.
 
-**What this run lost (found the same day, not repaired).** «0 faults» above means that no
+**What this run lost (found the same day; repair below).** «0 faults» above means that no
 number shows another provision's text. It does not mean that every text is there: the
 parser drops three kinds of text, and the checks of this runbook do not see it. Measured
 against the previous XML of 62 of the 67 laws:
@@ -341,8 +347,117 @@ against the previous XML of 62 of the 67 laws:
 
 The rest of the body was compared word by word with the official PDF in `lfd`, `lfpca`,
 `cpf`, `lgs`, `lft`, `lfppi` and `lviv`: only these articles and repealed ones are absent.
-The repair is a parser fix and a new parse of these laws. Until then keep
-`ops-staging/xml-before/`: it holds the lost text.
+The repair is a parser fix and a new parse of these laws: see the next section. The last of them
+was loaded the same day. `ops-staging/xml-before/` holds the previous text.
+
+## Run of 2027-01-01 (the lost text, on the owner's word)
+
+**24 laws, loaded and checked.** They needed only the parser that reads every transitory
+heading ([`transitory-article-headings.md`](transitory-article-headings.md)), live since
+20:18 UTC. Each was parsed again from its stored PDF, which was the official one of that day
+by SHA-256, and indexed. Transitory articles went from 2,584 to 3,065:
+
+| Law | Before | After | Law | Before | After |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `lic` | 214 | 312 | `lplan` | 67 | 73 |
+| `cpf` | 368 | 447 | `207` | 3 | 9 |
+| `cpeum` | 568 | 636 | `lopgjdf` | 3 | 9 |
+| `loapf` | 364 | 396 | `larefagn` | 44 | 50 |
+| `lgeepa` | 101 | 130 | `136_300118` | 34 | 40 |
+| `lgs` | 372 | 400 | `219` | 20 | 25 |
+| `cfpc` | 67 | 91 | `124` | 0 | 4 |
+| `cnpcf` | 18 | 38 | `lgp` | 36 | 40 |
+| `lncm` | 19 | 39 | `lopdc` | 10 | 13 |
+| `lft` | 130 | 145 | `lram` | 2 | 5 |
+| `lcid_061120` | 30 | 39 | `lcm` | 35 | 37 |
+| `reg_senado` | 39 | 46 | `lfi` | 40 | 41 |
+
+- Every document of the 24 laws in the index (10,497) has the text of the new parse, and no
+  other document is left. The laws' own articles are the same ones, and the versions, dates
+  and status did not change.
+- Of the 224 transitory texts these laws had lost, 221 are back. The other three are
+  articles of reform decrees, not transitory ones: two in `cpf` (1941 and 1985) and the
+  interpretation of 22-03-2024 in `cpeum`.
+- The XML of before this run is in `ops-staging/xml-before-run2/`.
+- `lss` and `lgamvlv` were loaded in the run of the nine laws, and `ccom` in the registry
+  run of the same day.
+
+The other seven of the 31 needed #371 and were loaded with it: see the next section.
+
+## Run of 2027-01-01 (with the parser of #371, on the owner's word)
+
+#371 was merged at 20:42 UTC (`8afa02d`) and was live in the five API pods before the first
+write. It reads «58-2» and «195-K-1», text under a heading inside an article, and the
+transitory sections that name their law («Disposiciones Transitorias de la Ley Aduanera»).
+
+**16 laws parsed again and indexed.** Their stored PDFs were the official ones of that day by
+SHA-256. Each matched its dry run, and the index holds the text of the new parse in all
+4,394 documents.
+
+| Law | Articles before | After | Transitory before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `lfd` | 697 | 787 | 191 | 302 |
+| `lfpca` | 106 | 135 | 47 | 47 |
+| `ligie_2022` | 2 | 2 | 54 | 54 |
+| `lieps` | 68 | 68 | 94 | 175 |
+| `ladua` | 277 | 277 | 82 | 111 |
+| `lfprh` | 124 | 124 | 146 | 148 |
+| `lfrsp` | 94 | 94 | 47 | 68 |
+| `liva` | 80 | 80 | 84 | 144 |
+| `cff` | 421 | 421 | 159 | 192 |
+| `lisr` | 242 | 242 | 20 | 28 |
+| `lcf` | 68 | 67 | 158 | 124 |
+| `lfisan` | 15 | 14 | 16 | 26 |
+| `lgsmime` | 119 | 118 | 44 | 42 |
+| `lpab` | 96 | 95 | 40 | 42 |
+| `lifnvt` | 96 | 95 | 142 | 151 |
+| `74` | 73 | 73 | 60 | 48 |
+
+- `lfpca` has its summary trial (58-1 to 58-29) and `lfd` its 90 articles such as 195-K-1.
+  Article 1o of `ligie_2022` has the whole tariff in the XML (1.8 million characters). The
+  index serves the first 990,000 and a note, because a longer text breaks the search.
+- `lcf`, `lpab`, `lfisan`, `lgsmime`, `lifnvt` and `74` had never been parsed again since
+  February. Besides the transitory articles, they lost repeated ones, two false articles
+  (`lgsmime` 5o, `lifnvt` 123) and the remains of page breaks. They have a new version dated
+  on their last reform, a clean name, and the status `vigente` in place of `unknown`.
+- What `lfd`, `lieps`, `lfrsp` and `ligie_2022` had before the first run of that day and do
+  not show now are articles of reform decrees, agreements that update the rates of LIEPS, and the
+  import decree printed after LIGIE.
+
+**12 laws only indexed again**, for the 22 false entries: `lgpas`, `lrsic`, `lfcdo`,
+`lpdusf`, `lvgc`, `amparo`, `lcpaf`, `lnep`, `lgtoc`, `lfra`, `ldefagn` and `lfsv`. No text
+was lost. The false passage leaves the number (`6`) and stays in the list as `6-dup1`. The
+other three of the 15 (`lpab`, `lcf`, `lfisan`) were in the 16.
+
+**LISR lost the file of its 2026 text, and has it again since 21:21 UTC.** The version in force until 2026-12-31 had its own
+XML, `mx-fed-lisr-v2.xml`, and the 2027 text was in `mx-fed-lisr-v2-2027-01-01.xml`.
+`IngestionPipeline.xml_file_name` uses the dated name only while the reform is still to come,
+so on 2027-01-01 the load wrote the 2027 text over the 2026 one. The backup of the run held
+the current version only. The text served was right, and no endpoint reads the older file. On the
+owner's word the text was parsed again from `raw/lisr_extracted.txt`, the official text with
+the reforms to 01-04-2024, the last one before 13-11-2026: 236 articles and 25 transitory ones
+(grade A). The 29 articles that differ from the 2027 text are the ones that reform changed. It
+is `federal/mx-fed-lisr-v2-until-2026-12-31.xml`, and the version of 2013-12-11 points to it
+(job `12598f43`; nothing indexed, the 2027 file not touched). **Before a load, back up the file
+of every version, not only the current one.**
+
+**Still not served:**
+
+- One article in `lfd` and one in `lfprh` that set transitory rules inside a reform decree:
+  «Se establecen las siguientes disposiciones transitorias de la Ley…».
+- «ARTICULO TRANSITORIO.- El presente decreto…» on one line: one in `ccom` (DOF 23-01-1981)
+  and one in `cpf` (DOF 24-03-1944).
+- Three articles in force that no parser reads yet: `lft` 353-Ñ and `lgoaac` 87-Ñ (Ñ becomes N
+  in the id, so they count as repeats of 353-N and 87-N), and `lgoaac` 81-B, printed
+  «Artículo 81- B.-» and read as Artículo 81.
+
+**Do not load `lftse` again with the parser of #371.** The second line of its page header is
+«ARTÍCULO 123 CONSTITUCIONAL», and the parser cuts the article there on every page (Artículo 43:
+448 characters of 5,586). Its index, from an older load, is complete.
+
+**Title and chapter are wrong in most laws.** The parser writes every heading before the first
+article, so the articles of 297 of the 319 federal laws with 10 or more hang from the last one
+(all of LISR from «TÍTULO VII, CAPÍTULO XII»). Numbers and texts are not affected.
 
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
