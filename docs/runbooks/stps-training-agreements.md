@@ -1,7 +1,7 @@
 # Runbook: the STPS agreements on training
 
 Four agreements of the Secretaría del Trabajo y Previsión Social that exist only in the
-DOF, loaded article by article. Merging the code deploys the API and loads nothing. The
+DOF, loaded article by article. Merging the code loads nothing. The
 steps marked **write** change storage, Postgres or Elasticsearch: run them only on the
 owner's explicit word.
 
