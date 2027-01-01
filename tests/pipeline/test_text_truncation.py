@@ -11,12 +11,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from apps.api.management.commands.index_laws import (
-    RAW_TEXT_CUT_NOTE,
-    RAW_TEXT_MAX,
-    Command,
-)
+from apps.api.management.commands.index_laws import Command
 from apps.api.models import Law, LawVersion
+from apps.parsers.raw_text import RAW_TEXT_CUT_NOTE, RAW_TEXT_MAX
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -88,3 +88,19 @@ def is_title_only(text):
     if len(text) >= TITLE_ONLY_MAX:
         return False
     return bool(_ELSEWHERE_RE.search(text)) or not _PROVISION_RE.search(text)
+
+
+# A law served whole is one search document. Elasticsearch refuses to highlight
+# a field of more than 1,000,000 characters
+# (``index.highlight.max_analyzed_offset``), and the refusal fails the whole
+# search, not that one result.
+RAW_TEXT_MAX = 990_000
+RAW_TEXT_CUT_NOTE = "\n\n[El texto continúa en la fuente oficial.]"
+
+
+def cut_raw_text(text: str) -> str:
+    """``text`` within the limit, cut at a line end and saying so if it is cut."""
+    if len(text) <= RAW_TEXT_MAX:
+        return text
+    cut = text.rfind("\n", RAW_TEXT_MAX // 2, RAW_TEXT_MAX)
+    return text[: cut if cut > 0 else RAW_TEXT_MAX] + RAW_TEXT_CUT_NOTE
