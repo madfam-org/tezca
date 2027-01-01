@@ -331,8 +331,17 @@ The last one must not be found.
 
 ## Keeping it from happening again
 
-Nothing compares the registry with the Chamber's index on its own. This gap was found by
-hand, and the next one will be too.
+This gap was found by hand. Since then `.github/workflows/registry-index-watch.yml`
+compares the two every Monday, outside the cluster, and opens an issue with what differs:
+a new law, an address that moved, an abrogated law, another publication date. It never
+edits the registry. By hand, with no dependencies and only two pages read:
+
+```bash
+python3 scripts/check_registry_index.py
+```
+
+Do not copy its answer into the registry without opening the PDF: the two pages do not say
+which day a decree starts. They also say nothing of the reglamentos or of reforms.
 
 Do not close it with `scripts/ingestion/merge_discovery.py`. It matches by file code and
 writes the address it finds: the old `data/discovered_laws.json` would bring the dead

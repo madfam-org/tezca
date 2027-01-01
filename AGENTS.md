@@ -220,6 +220,9 @@ python manage.py ingest_rmf_rules --dry-run --source-dir <dir>          # parse 
 LOCAL_LEGAL_DATA_OPS=yes python manage.py ingest_rmf_rules --only <key>  # then index_laws --law-id rmf_<year>
 python3 scripts/check_sat_rmf_compilations.py                          # SAT page vs manifest (run off-cluster)
 
+# Law registry vs the Chamber of Deputies' index (read-only, two pages, run off-cluster)
+python3 scripts/check_registry_index.py
+
 # Feriados legales — LFT Art. 74 + CNBV días inhábiles bancarios, fed to kalya
 #   Contract & vocabulary: docs/data/FERIADOS_LEGALES.md
 python -c "from apps.scraper.federal.feriados_legales import extract_feriados; import json; print(json.dumps(extract_feriados(2026), default=str))"  # emit tezca.feriados_legales/v1 artifact
@@ -628,6 +631,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/management/commands/ingest_rmf_rules.py` | Hash-verified RMF ingest → dated LawVersions + AKN (R2-synced); see `docs/runbooks/rmf-rule-ingestion.md` |
 | `apps/api/management/commands/remove_law_id.py` | Takes a retired or wrongly named law id out of Postgres and Elasticsearch, and moves what was attached to the kept id. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; see `docs/runbooks/registry-law-identity.md` |
 | `scripts/check_sat_rmf_compilations.py` | SAT RMF page vs manifest; run weekly off-cluster by `.github/workflows/sat-rmf-watch.yml` |
+| `scripts/check_registry_index.py` | `data/law_registry.json` vs the Chamber's index and its list of abrogated laws: new, moved and abrogated laws, publication dates. Run weekly off-cluster by `.github/workflows/registry-index-watch.yml`, which opens an issue; never edits the registry |
 | `apps/api/chat/__init__.py` | First-party AI assistant package — exports `SelvaClient`, `MockSelvaClient`, `get_selva_client()` |
 | `apps/api/chat/selva_client.py` | OpenAI-compatible HTTP client + mock; selected via `CHAT_BACKEND` env. Tezca holds zero LLM API keys |
 | `apps/api/chat/retriever.py` | RAG retrieval over articles ES index; builds system prompt with `[law_id#article_id]` citation format |
