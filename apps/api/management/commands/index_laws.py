@@ -56,12 +56,14 @@ NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
 # it). After the ordinal's full stop («1o.-A») the letter only counts when a
 # delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
 # A letter after a space («69 C Bis.-», «228 b.-») needs its full stop or a
-# Latin suffix, so «Artículo 5 A la…» keeps its "A".
+# Latin suffix, so «Artículo 5 A la…» keeps its "A". A number after the number
+# or its letter («58-2.-», «195-K-1.») needs its full stop too.
 ARTICLE_HEADING_RE = re.compile(
     rf"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*{ORDINAL_MARK}(?!\w))?"
     r"(?:\s*-[A-Z](?!\w)"
     rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
     rf"|\s+[A-Za-z](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
+    r"(?:-\d{1,2}(?=\s*\.|\s+(?i:bis|ter|qu[áa]ter)\b))?"
     r"\.?"
     r"(?:(?:\s*-\s*|\s+)"
     rf"{LATIN_SUFFIX_PATTERN}"
@@ -413,7 +415,8 @@ class Command(BaseCommand):
                 text = strip_trailing_decree_stubs(text)
             if not text:
                 continue
-            cleaned.append({**art, "text": text})
+            # LIGIE's Artículo 1o holds the whole tariff.
+            cleaned.append({**art, "text": cut_raw_text(text)})
         return cleaned
 
     def _index_law_doc(self, law, version, article_count, es, dry_run=False):

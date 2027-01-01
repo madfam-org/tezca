@@ -40,7 +40,7 @@ from apps.parsers.patterns import (
 
 # Import ordinal mapping helper
 from apps.parsers.patterns.articles import join_thousands, ordinal_to_number
-from apps.parsers.patterns.structure import TRANSITORIOS_HEADER_VARIANTS
+from apps.parsers.patterns.structure import CAPTIONS_MAX, TRANSITORIOS_HEADER_VARIANTS
 
 
 @dataclass
@@ -213,6 +213,29 @@ class AkomaNtosoGeneratorV2:
             return None
         return match
 
+    def _next_article(self, lines: List[str], start: int) -> int:
+        """The line after ``start`` where the next article, or the body's end, is."""
+        for i in range(start, len(lines)):
+            line = lines[i].strip()
+            if (
+                self._TRANSITORIOS_RE.match(line)
+                or self._BODY_END_RE.match(line)
+                or self._try_patterns(line, self.article_patterns)[0]
+            ):
+                return i
+        return len(lines)
+
+    def _text_under_headings(self, lines: List[str], start: int) -> List[str]:
+        """What follows the heading at ``start``, if it is the article's own text.
+
+        Empty for the headings, captions and notes that separate two articles.
+        """
+        block = [
+            line.strip() for line in lines[start : self._next_article(lines, start)]
+        ]
+        block = [line for line in block if line]
+        return block if sum(map(len, block)) > CAPTIONS_MAX else []
+
     def _find_articles(self, lines: List[str]) -> List[Dict]:
         """
         Find articles with enhanced pattern matching.
@@ -275,6 +298,9 @@ class AkomaNtosoGeneratorV2:
                         .replace(" ", "")
                         .replace("-", "")
                     )
+                    if suffixes[-1].isdigit():
+                        # «58-2» is not Artículo 582.
+                        norm = f"{norm[: -len(suffixes[-1])]}-{suffixes[-1]}"
                     art_id = f"art-{norm}"
                 else:
                     # Standard numeric article
@@ -308,6 +334,10 @@ class AkomaNtosoGeneratorV2:
                         self._structure_match(next_line, k, content_lines[-1])
                         for k in ["book", "title", "chapter", "part", "section"]
                     ):
+                        under_headings = self._text_under_headings(lines, j)
+                        content_lines += under_headings
+                        if under_headings:
+                            j = self._next_article(lines, j)
                         break
                     if self._BODY_END_RE.match(next_line):
                         break

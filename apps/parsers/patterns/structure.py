@@ -54,6 +54,12 @@ def compile_structure_patterns() -> dict:
     }
 
 
+# Between two articles a law prints headings, captions and reform notes. More
+# characters than this are text of the article before them: LIGIE prints its
+# tariff, 1.7 million characters, under «Sección I / Capítulo 1» in Artículo 1o.
+CAPTIONS_MAX = 2000
+
+
 # Transitory article patterns
 # The heading with a mark after it, in capitals («TRANSITORIOS:»; «…el Segundo\n
 # Transitorio.» is a reference), or with its letters spaced out.
