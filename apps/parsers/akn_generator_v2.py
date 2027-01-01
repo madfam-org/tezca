@@ -148,7 +148,10 @@ class AkomaNtosoGeneratorV2(ArticleHeadings):
                         self._structure_match(next_line, k, line)
                         for k in self.structure_patterns.keys()
                     )
-                    if next_line and not is_structure:
+                    # A heading without a caption: LFTSE's «CAPITULO IV» took
+                    # «Artículo 43.- Son obligaciones…» for one.
+                    is_article = self._try_patterns(next_line, self.article_patterns)[0]
+                    if next_line and not is_structure and not is_article:
                         description = next_line
 
                 elements.append(

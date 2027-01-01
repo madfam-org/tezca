@@ -46,9 +46,10 @@ _HEAD_RE = re.compile(
 # What may follow the number: a letter after a dash (".-A", " -B", "-C"),
 # then a Latin suffix (" BIS", "-Bis", " Ter"), then the heading delimiter.
 _LETTER_RE = re.compile(
-    r"\s*\.?\s*-([A-Z])"
+    r"\s*\.?\s*-([A-ZÑ])"
     + _LETTER_AFTER
-    + r"|\s+([A-Za-z])(?=\s*\.|\s+"
+    + r"|-\s+([A-ZÑ])(?=\s*\.\s*[-–])"  # «Artículo 81- B.-» (LGOAAC)
+    + r"|\s+([A-Za-zÑñ])(?=\s*\.|\s+"
     + LATIN
     + r"\b)"
 )
@@ -131,7 +132,7 @@ def parse_heading(line: str) -> Optional[Tuple[str, int]]:
     parts = []
     letter = _LETTER_RE.match(line, pos)
     if letter:
-        parts.append(letter.group(1) or letter.group(2))
+        parts.append(letter.group(letter.lastindex))
         pos = letter.end()
     sub_number = _SUB_NUMBER_RE.match(line, pos)
     if sub_number:

@@ -39,12 +39,13 @@ AFTER_LATIN = r"(?:(?:\s*|-)\d+(?:\s+[A-Z](?=\s*\.))?|\s+[IVX]+(?=\s*\.))?"
 # delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
 # A letter after a space («69 C Bis.-», «228 b.-») needs its full stop or a
 # Latin suffix, so «Artículo 5 A la…» keeps its "A". A number after the number
-# or its letter («58-2.-», «195-K-1.») needs its full stop too.
+# or its letter («58-2.-», «195-K-1.») needs its full stop too. «Ñ» is a letter
+# of its own («353-Ñ.-», LFT); «81- B.-» (LGOAAC) needs its «.-».
 ARTICLE_HEADING_RE = re.compile(
     rf"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*{ORDINAL_MARK}(?!\w))?"
-    r"(?:\s*-[A-Z](?!\w)"
-    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
-    rf"|\s+[A-Za-z](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
+    r"(?:\s*-[A-ZÑ](?!\w)|-\s+[A-ZÑ](?=\s*\.\s*[-–])"
+    rf"|\s*\.\s*-[A-ZÑ](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
+    rf"|\s+[A-Za-zÑñ](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
     r"(?:-\d{1,2}(?=\s*\.|\s+(?i:bis|ter|qu[áa]ter)\b))?"
     r"\.?"
     r"(?:(?:\s*-\s*|\s+)"
@@ -59,11 +60,12 @@ ARTICLE_HEADING_RE = re.compile(
 # («ARTÍCULO 5 Esta Ley», found in state laws) is still a heading.
 # «Artículo 27 Constitucional en Materia Minera» opened a bogus Artículo 27 in
 # the nuclear law (``207``), and «ARTÍCULO 225 DEL CÓDIGO PENAL FEDERAL», in a
-# decree's title, one in the Ley Nacional de Ejecución Penal.
+# decree's title, one in the Ley Nacional de Ejecución Penal. «ARTÍCULO 123
+# CONSTITUCIONAL» is a line of the title, and of each page's header, of LFTSE.
 NOT_PROSE = (
     r"(?!\s*[,;]|\s+(?:de|del|DE|DEL|y|e|o|u|en|al|a|que|fracci[óo]n|fracciones|"
     r"p[áa]rrafos?|incisos?|apartados?|numeral|primer|segundo|tercer|"
-    r"[úu]ltimo|antes|anterior|siguiente|[Cc]onstitucional(?:es)?)\b)"
+    r"[úu]ltimo|antes|anterior|siguiente|(?i:constitucional(?:es)?))\b)"
 )
 
 # The number after the number: «ARTÍCULO 58-2.-» (LFPCA's summary trial),
@@ -77,9 +79,11 @@ def suffixed_element_id(article_number: str) -> str:
 
     ``27-A`` → ``art-27a``, ``5-Bis 1`` → ``art-5bis1``, ``82-Quáter`` →
     ``art-82quater``; ``58-2`` → ``art-58-2``, which is not Artículo 582.
+    ``353-Ñ`` → ``art-353ntilde``, which is not Artículo 353-N.
     """
+    article_number = unicodedata.normalize("NFC", article_number)
     ascii_number = (
-        unicodedata.normalize("NFKD", article_number)
+        unicodedata.normalize("NFKD", re.sub("[Ññ]", "ntilde", article_number))
         .encode("ascii", "ignore")
         .decode("ascii")
         .lower()
@@ -130,7 +134,7 @@ def compile_article_patterns() -> List[Pattern]:
     lettered_tail = rf"(?:\s*-?\s*({numbered}))?"
     # A letter after a space: «5 A.» (LSS), «228 b.-» (LGTOC). «1 o.» is the
     # ordinal of a one-digit number, «228 o.-» the letter.
-    spaced_letter = r"([A-Za-np-z]|(?<=\d\d\s)o)"
+    spaced_letter = r"([A-Za-np-zÑñ]|(?<=\d\d\s)o)"
     patterns = []
     for word in (r"Art[íi]culo", r"ART[ÍI]CULO"):
         patterns += [
@@ -138,7 +142,7 @@ def compile_article_patterns() -> List[Pattern]:
             # «195-Z-11 Bis.». The full stop is required: «Artículo 58-2 de
             # esta Ley» is a wrapped reference.
             rf"^{word}\s+(\d+){o}?{SUB_NUMBER}(?=\s*\.)",
-            rf"^{word}\s+(\d+)\s*{o}?\s*-([A-Z]){SUB_NUMBER}"
+            rf"^{word}\s+(\d+)\s*{o}?\s*-([A-ZÑ]){SUB_NUMBER}"
             rf"(?:\s*-?\s*({latin})(?!\w))?(?=\s*\.)",
             # Latin suffix after a dash: Artículo 82-Bis, 82-Ter, 82-Quáter.
             # Must precede the lettered patterns, which would otherwise read
@@ -152,12 +156,15 @@ def compile_article_patterns() -> List[Pattern]:
             # delimiter of a plain heading, so the letter must be glued to
             # the dash and followed by a delimiter or a Latin suffix:
             # «Artículo 19.- A los…» is Artículo 19, not 19-A.
-            rf"^{word}\s+(\d+)\s*{o}?\s*\.\s*-([A-Z])"
+            rf"^{word}\s+(\d+)\s*{o}?\s*\.\s*-([A-ZÑ])"
             rf"(?:\s*-?\s*({latin})(?!\w))?(?=\s*[.\-–])",
             # Lettered with a bare dash: Artículo 27-A, Artículo 113-E,
             # «Artículo 17 -B.-». The letter must stand alone so "27-Bis"
             # never reads as "27-B".
-            rf"^{word}\s+(\d+)\s*{o}?\s*-([A-Z])(?!\w|-\d){lettered_tail}\.?{NOT_PROSE}",
+            rf"^{word}\s+(\d+)\s*{o}?\s*-([A-ZÑ])(?!\w|-\d){lettered_tail}\.?{NOT_PROSE}",
+            # A space after the dash: «Artículo 81- B.-» (LGOAAC). Only before
+            # «.-», so «Artículo 5- A los…» keeps its "A".
+            rf"^{word}\s+(\d+){o}?-\s+([A-ZÑ])(?=\s*\.\s*[-–])",
             # Lettered with a space: «Artículo 5 A.», «Artículo 286 N.» (LSS),
             # «Artículo 69 C Bis.-» (LFPA). The full stop is required:
             # «Artículo 5 A la…» is prose.
@@ -169,7 +176,7 @@ def compile_article_patterns() -> List[Pattern]:
     # inside article 11 of the Ley General de Sociedades Cooperativas, and the
     # real 33 was dropped as its duplicate.
     not_suffixed = (
-        rf"(?!{o}?-(?:\d|[A-Z](?![^\W\d_])))(?!{o}?\s*\.?\s*-?\s*{latin}(?!\w))"
+        rf"(?!{o}?-(?:\d|[A-ZÑ](?![^\W\d_])))(?!{o}?\s*\.?\s*-?\s*{latin}(?!\w))"
     )
     patterns += [
         # Standard: Artículo 5, Artículo 5., Artículo 1o.-, Artículo 5o
