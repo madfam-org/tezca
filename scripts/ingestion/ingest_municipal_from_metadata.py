@@ -91,7 +91,8 @@ def parse_single_law(law_meta):
         "official_id": official_id,
         "success": result.success,
         "error": result.error,
-        "akn_path": str(result.akn_path) if result.akn_path else "",
+        # A law without numbered articles is stored as its whole text.
+        "akn_path": str(result.akn_path or result.raw_text_path or ""),
         "article_count": result.article_count,
         "duration": result.duration_seconds,
     }

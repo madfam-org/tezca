@@ -22,7 +22,11 @@ from lxml import etree
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from apps.parsers.diputados_pdf import strip_trailing_decree_stubs, trim_decree_tail
+from apps.parsers.diputados_pdf import (
+    decree_end,
+    strip_trailing_decree_stubs,
+    trim_decree_tail,
+)
 
 # Import pattern library
 from apps.parsers.patterns import (
@@ -36,6 +40,7 @@ from apps.parsers.patterns import (
 
 # Import ordinal mapping helper
 from apps.parsers.patterns.articles import join_thousands, ordinal_to_number
+from apps.parsers.patterns.structure import TRANSITORIOS_HEADER_VARIANTS
 
 
 @dataclass
@@ -157,7 +162,13 @@ class AkomaNtosoGeneratorV2:
 
     # Regex for detecting TRANSITORIOS headers (compiled once at class level)
     _TRANSITORIOS_RE = re.compile(
-        r"^\s*(ART[ÍI]CULOS?\s+)?TRANSITORIOS?\s*$", re.IGNORECASE
+        "|".join(
+            [
+                r"^\s*(ART[ÍI]CULOS?\s+)?TRANSITORIOS?\s*$",
+                *TRANSITORIOS_HEADER_VARIANTS,
+            ]
+        ),
+        re.IGNORECASE,
     )
     # Headings, printed in capitals, of the publishing decree's own provisions
     # that a consolidated law keeps after its last article. Case-sensitive: a
@@ -397,24 +408,23 @@ class AkomaNtosoGeneratorV2:
         reform). A new block opens at each TRANSITORIOS header and when the
         numbering restarts at 1 without one.
         """
-        markers = list(ordinal_re.finditer(segment))
+        markers, end = self._transitorio_markers(segment, ordinal_re)
+        if not markers:
+            return self._unnumbered_transitorio(segment, block)
         items = []
         seen_numbers = set()
         opened = False
-        for idx, match in enumerate(markers):
-            ordinal_phrase = match.group(1).strip()
-            number = self._transitorio_ordinal_number(ordinal_phrase)
-            if number is None:
-                # Ordinal word we matched but could not resolve to a value;
-                # skip rather than emit a degenerate id.
-                continue
+        for idx, (match, number) in enumerate(markers):
+            ordinal_phrase = match.group(match.lastindex).strip()
             if not opened or (number == 1 and seen_numbers):
                 block += 1
                 seen_numbers = set()
                 opened = True
             content_end = (
-                markers[idx + 1].start() if idx + 1 < len(markers) else len(segment)
+                markers[idx + 1][0].start() if idx + 1 < len(markers) else len(segment)
             )
+            if match.start() < end:
+                content_end = min(content_end, end)
             # The last transitorio of a decree runs into the signatures, the
             # promulgation and — in consolidated laws — the next reform
             # decree's preamble. None of that is the transitorio's text.
@@ -440,11 +450,88 @@ class AkomaNtosoGeneratorV2:
         return block, items
 
     @staticmethod
+    def _unnumbered_transitorio(segment, block):
+        """A section whose only provision has no heading; ``(block, items)``.
+
+        LRCDN: «ARTICULO TRANSITORIO: / La presente ley entrará en vigor …»,
+        then the signatures. Without the decree's closing to end it, the text
+        under the heading may be anything (a table of contents), so it is left.
+        """
+        end = decree_end(segment)
+        content = segment[:end].strip()
+        if end == len(segment) or not content[:1].isupper():
+            return block, []
+        block += 1
+        return block, [
+            {
+                "type": "transitorio",
+                "id": "trans-1" if block == 1 else f"trans-r{block}-1",
+                "number": 1,
+                "block": block,
+                "ordinal": "ÚNICO",
+                "content": content,
+                "confidence": 0.95,
+            }
+        ]
+
+    def _transitorio_markers(self, segment, ordinal_re):
+        """The headings of one TRANSITORIOS segment; return ``(markers, end)``.
+
+        ``markers`` are ``(match, number)`` pairs. A section headed «ARTÍCULO
+        PRIMERO.-» matched nothing and all of its provisions were lost (LBOGM:
+        the eight of the law's own decree). When the first heading is not a
+        plain «PRIMERO.-», the section is read in the form of that heading, in
+        increasing order, up to ``end``, where its decree ends. A plain ordinal
+        counts there only as the next number, and only if no heading of the
+        section's form has that number, so an enumeration inside a provision
+        stays in the provision. Any other section is read as before, and ``end``
+        is 0.
+        """
+        plain = self._numbered(ordinal_re.finditer(segment))
+        end = decree_end(segment)
+        forms = [
+            self._numbered(pattern.finditer(segment, 0, end))
+            for pattern in self.transitorios_patterns["ordinal_other"]
+        ]
+        own = min(filter(None, forms), key=lambda f: f[0][0].start(), default=None)
+        if own is None or (plain and plain[0][0].start() < own[0][0].start()):
+            return plain, 0
+
+        own_numbers = {number for _, number in own}
+        markers, last = [], 0
+        for match, number in sorted(own + plain, key=lambda m: m[0].start()):
+            if match.start() >= end:
+                break
+            is_own = (match, number) in own
+            if is_own and number == 1 and last:
+                # Numbering starts again with no heading: the next decree.
+                end = match.start()
+                break
+            is_next = number == last + 1 and number not in own_numbers
+            if is_next or (is_own and number > last):
+                markers.append((match, number))
+                last = number
+
+        # Past the decree only a new «PRIMERO.-» opens provisions. Anything
+        # else there (LOPDC: the points of a court ruling) is not this law's.
+        rest = [m for m in plain if m[0].start() >= end]
+        first = next((k for k, m in enumerate(rest) if m[1] == 1), len(rest))
+        return markers + rest[first:], end
+
+    def _numbered(self, matches):
+        """``(match, number)`` of each heading whose ordinal has a value."""
+        pairs = (
+            (m, self._transitorio_ordinal_number(m.group(m.lastindex))) for m in matches
+        )
+        return [(m, number) for m, number in pairs if number is not None]
+
+    @staticmethod
     def _transitorio_ordinal_number(ordinal_phrase: str):
         """Resolve a transitorio ordinal phrase to its integer value.
 
         Delegates to the shared ``ordinal_to_number`` (which handles units,
-        tens, and two-word compounds like ``DÉCIMO TERCERO`` → 13). Two ordinals
+        tens, and two-word compounds like ``DÉCIMO TERCERO`` → 13). A numeral
+        («1o») is its own value. Two ordinals
         have no cardinal position and are mapped explicitly:
           - ``ÚLTIMO`` / ``ÚLTIMA`` ("the last transitorio") → sentinel 999,
             matching the historical ORDINAL_PATTERNS behaviour and the indexer's
@@ -455,6 +542,15 @@ class AkomaNtosoGeneratorV2:
             consistent.
         """
         clean = ordinal_phrase.strip().rstrip(".-").strip()
+        if clean[:1].isdigit():
+            return int(re.match(r"\d+", clean).group())
+        # «DECIMOQUINTO» and «Decimoctavo» are two ordinals in one word.
+        clean = re.sub(
+            r"^(d[ée]cim|vig[ée]sim)(?:(?=octav)|[oa](?=\w))",
+            r"\1O ",
+            clean.upper(),
+            flags=re.IGNORECASE,
+        )
         if re.match(r"^[ÚU]LTIM[OA]$", clean, re.IGNORECASE):
             return 999
         if re.match(r"^[ÚU]NIC[OA]$", clean, re.IGNORECASE):
@@ -512,6 +608,43 @@ class AkomaNtosoGeneratorV2:
 
         return gaps
 
+    def _without_listed_transitorios(self, text: str) -> str:
+        """Blank the TRANSITORIOS line of a table of contents.
+
+        The articles end at the first TRANSITORIOS header, so a regulation whose
+        contents list «TRANSITORIOS» lost all 145 of its articles. A header is
+        taken for a line of the contents when no article comes before it and the
+        articles between it and the next header are most of the document. That
+        last condition keeps «TRANSITORIOS / Artículo 1.-» of a decree without
+        numbered articles out of the body.
+        """
+        lines = text.split("\n")
+        headers = [
+            i for i, line in enumerate(lines) if self._TRANSITORIOS_RE.match(line)
+        ]
+        if len(headers) < 2:
+            return text
+        first_article = next(
+            (
+                i
+                for i, line in enumerate(lines)
+                if self._try_patterns(line.strip(), self.article_patterns)[0]
+            ),
+            None,
+        )
+        if first_article is None:
+            return text
+        following = [i for i in headers if i > first_article]
+        if headers[0] > first_article or not following:
+            return text
+        body = sum(len(line) for line in lines[first_article : following[0]])
+        if body * 2 < len(text):
+            return text
+        return "\n".join(
+            "" if i in headers and i < first_article else line
+            for i, line in enumerate(lines)
+        )
+
     def parse_structure_v2(self, text: str) -> ParseResult:
         """
         Enhanced structure parser with better accuracy.
@@ -520,6 +653,7 @@ class AkomaNtosoGeneratorV2:
             ParseResult with elements, confidence, warnings
         """
         result = ParseResult()
+        text = self._without_listed_transitorios(text)
         lines = text.split("\n")
 
         # Find all structure types

@@ -16,6 +16,9 @@ from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 
 logger = logging.getLogger(__name__)
 
+# Characters of a law served whole («full_text») that a search result carries.
+SEARCH_WHOLE_TEXT_MAX = 50_000
+
 
 def _log_search_query(query, filters, result_count, response_time_ms):
     """Fire-and-forget search query logging. Records the search, not who made it."""
@@ -342,6 +345,10 @@ class SearchView(APIView):
                 raw_text = source.get("text", "")
                 if tier == "internal":
                     raw_text = raw_text[:500]
+                elif source.get("article") == "full_text":
+                    # A law served whole can hold 990,000 characters. Its own
+                    # page has them all; a page of results must not.
+                    raw_text = raw_text[:SEARCH_WHOLE_TEXT_MAX]
                 results.append(
                     {
                         "id": hit["_id"],
