@@ -62,6 +62,23 @@ The load itself is the one in
 [`suffixed-articles-reindex.md`](suffixed-articles-reindex.md): a production
 write, on the owner's word.
 
+## Loaded again
+
+On 2027-01-01, on the owner's word and on the image of `f6c98d6`. No `Annotation` and no
+`CrossReference` row pointed to a `T-…` address of any law.
+
+| Law | Transitory articles before | After |
+| --- | ---: | ---: |
+| `ccf` | 81 | 128 |
+| `ccom` | 125 | 171 |
+| `lmeum` | 52 | 70 |
+| `103_220321` | 44 | 51 |
+| `215` (not in the table of laws: it had no local PDF) | 9 | 14 |
+| `218` | 3 | 7 |
+
+What the public API serves was compared with a local parse of each PDF: the same text in
+every article and transitory article. The laws' own articles did not change.
+
 ## Left as it was
 
 Signatures in an older form («México, D. F., a 22 de diciembre de 1978.- …») stay
