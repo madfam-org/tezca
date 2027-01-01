@@ -260,15 +260,16 @@ starting the second; never paste them together.
 
 7. **State and municipal laws.** Measured on 2027-01-01, read-only; the results are in
    «Measurement of 2027-01-01». **Do not run step 6 with `--tier state` or `--tier
-   municipal` yet.** Some stored files hold the recitals of the decree («PRIMERO.- Que en
-   diversas fechas…») as if they were articles. Today's indexer files them as articles 1,
-   2, 3 and renames the real ones `1-dup1`, `2-dup1`, `3-dup1`, so laws that are right
-   today would become wrong. The indexer has to be fixed first. The repair itself is a
-   separate decision for the owner.
+   municipal` with an indexer older than PR #367.** Some stored files hold the recitals of
+   the decree («PRIMERO.- Que en diversas fechas…») as if they were articles. That indexer
+   files them as articles 1, 2, 3 and renames the real ones `1-dup1`, `2-dup1`, `3-dup1`,
+   so laws that are right today would become wrong. With PR #367 merged and live, compare a
+   fresh sample with the original documents, then index. The repair itself is a separate
+   decision for the owner.
 
    To measure again, split the tier in parts that run at the same time and call the
    functions of `check_article_siblings` per law: the command with `--all` prints every law,
-   and `enclii jobs logs` returns only about the last 1,000 lines. Six parts with four
+   and `enclii jobs logs` cuts the output (about 1,000 lines, and the first 1 MB). Six parts with four
    threads each took 16 minutes for the 29,802 state laws and did not slow the public API.
 
 ## Run of 2027-01-01 (LFPC only, on the owner's word)
@@ -351,7 +352,12 @@ split into articles).
 | Fault, stored file repeats numbers | 10 | 7 | 7 |
 
 Three laws of the last group are right today and would become wrong: the recitals of step
-7. So the 2,444 are an upper bound, and its laws need the indexer fixed, or a new parse.
+7. So the 2,444 are an upper bound.
+
+With the indexer of PR #367 those three are right. Of 75 fresh laws whose stored file
+repeats numbers, 60 could be compared with their original: 24 would be right with the old
+indexer and 53 with the new one.
+
 `mun_cdmx_ley-de-protección-y-bienestar-de-los-animales-de-l` was compared with its
 official PDF: 19 wrong numbers and 23 missing articles, the same as against the stored XML.
 
