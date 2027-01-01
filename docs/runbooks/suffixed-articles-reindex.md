@@ -197,13 +197,18 @@ starting the second; never paste them together.
    Before staging a PDF, read the last decree's transitorios in it. The Chamber prints
    a reform on publication, also when it enters into force months later.
 
-   5b. **Write** (storage only): keep a copy of the XML a re-parse overwrites.
+   5b. **Write** (storage only): keep a copy of every XML file of each law, not only the
+   one in force. A load writes `mx-fed-<id>-v2.xml`, and in 75 laws (2027-01-01) an older
+   version points to that same file. Use a new folder for each run: the folders of earlier
+   runs hold texts that exist nowhere else.
 
    ```bash
-   tezca_job tezca-keep-xml 'python manage.py shell -c "from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); laws = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/siblings/\")]; [print(s.put(\"ops-staging/xml-before/\" + l + \".xml\", read_data_content(Law.objects.get(official_id=l).version_in_force().xml_file_path).encode())) for l in laws]"'
+   tezca_job tezca-keep-xml 'python manage.py shell -c "from datetime import date; from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); f = \"ops-staging/xml-before-\" + str(date.today()) + \"/\"; old = s.list_keys(f); laws = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/siblings/\")]; files = sorted({(l, v.xml_file_path) for l in laws for v in Law.objects.get(official_id=l).versions.all() if v.xml_file_path}); print(\"STOP, the folder is in use:\", f) if old else [print(s.put(f + l + \"/\" + p.split(\"/\")[-1], x.encode()) if x else \"MISSING \" + l + \" \" + p) for l, p in files for x in [read_data_content(p)]]"'
    ```
 
-   It must print one key per staged law.
+   It must print at least one key per staged law. `MISSING` is a version whose file is not
+   in storage: write it down before going on. If it says STOP, the folder of the day holds
+   the copy of an earlier run: write another name in the command.
 
    5c. **Write** (database and storage, not the index): parse every staged law.
 
@@ -256,7 +261,8 @@ starting the second; never paste them together.
    tezca_job tezca-siblings-official 'python manage.py shell -c "from pathlib import Path; from apps.api.storage import get_storage_backend; s = get_storage_backend(); from django.core.management import call_command; d = Path(\"/tmp/official\"); d.mkdir(exist_ok=True); [(d / k.split(\"/\")[-1]).write_bytes(s.get(k)) for k in s.list_keys(\"ops-staging/siblings/\")]; call_command(\"check_article_siblings\", all=True, official_dir=str(d))"'
    ```
 
-   6e. Delete what was staged under `ops-staging/`, the XML copies last.
+   6e. Delete the PDFs this run staged (`ops-staging/siblings/`). **Keep every `…-before…`
+   folder under `ops-staging/`**, of this run and of the others: they are the only way back.
 
 7. **State and municipal laws.** Measured on 2027-01-01, read-only; the results are in
    «Measurement of 2027-01-01». **Do not run step 6 with `--tier state` or `--tier

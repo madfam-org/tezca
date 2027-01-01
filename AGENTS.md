@@ -580,6 +580,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/utils/url_validation.py` | Webhook SSRF protection — validates URLs against private/reserved IPs |
 | `apps/api/storage.py` | StorageBackend (local + R2) |
 | `apps/api/export_views.py` | PDF/TXT/LaTeX/DOCX/EPUB/JSON export |
+| `apps/api/article_order.py` | The order of a law's articles (1o, 7-Bis, 30-Ter, 30-Quáter, `T-…` last). The index stores no position and sorts ids as text, so the article list and the exports sort with it |
 | `apps/api/graph_views.py` | Law graph API (ego graph + global overview + public showcase for Sigma.js) |
 | `apps/api/export_throttles.py` | Export-specific rate limits by tier (imports from tier_permissions) |
 | `apps/api/models.py` | Law, Article, ExportLog, AcquisitionLog, Contribution, JudicialRecord, FeatureInterest (with wishlist field) |
