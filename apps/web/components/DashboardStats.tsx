@@ -8,11 +8,12 @@ import { BookOpen, Scale, Building2, Calendar, FileText, ArrowRight, Landmark, B
 import Link from 'next/link';
 import { useLang, LOCALE_MAP, type Lang } from '@/components/providers/LanguageContext';
 import { DASHBOARD_STATS_TTL_MS } from '@/lib/constants';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
-/** Format dates neutrally (YYYY-MM-DD) for Nahuatl, locale-aware for es/en. */
-function formatDate(date: Date, lang: Lang, opts?: Intl.DateTimeFormatOptions): string {
-    if (lang === 'nah') return date.toISOString().slice(0, 10);
-    return date.toLocaleDateString(LOCALE_MAP[lang], opts);
+/** Format calendar dates neutrally (YYYY-MM-DD) for Nahuatl, locale-aware for es/en. */
+function formatDate(date: string, lang: Lang, opts?: Intl.DateTimeFormatOptions): string {
+    if (lang === 'nah') return date.slice(0, 10);
+    return formatCalendarDate(date, LOCALE_MAP[lang], opts) ?? '-';
 }
 
 // Shared stats promise — deduplicates /stats/ calls across Hero, DashboardStatsGrid, RecentLawsList
@@ -136,7 +137,7 @@ export function DashboardStatsGrid() {
                 />
                 <StatCard
                     label={t.lastUpdate}
-                    value={stats.last_update ? formatDate(new Date(stats.last_update), lang) : '-'}
+                    value={stats.last_update ? formatDate(stats.last_update, lang) : '-'}
                     icon={<Calendar aria-hidden="true" className="h-5 w-5 text-orange-500" />}
                 />
             </div>
@@ -211,7 +212,7 @@ export function RecentLawsList() {
                                         {law.tier === 'state' ? t.tierState : t.tierFederal}
                                     </span>
                                     <span>•</span>
-                                    <span>{formatDate(new Date(law.date), lang, { dateStyle: 'long' })}</span>
+                                    <span>{formatDate(law.date, lang, { dateStyle: 'long' })}</span>
                                 </div>
                             </div>
                         </div>

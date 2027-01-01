@@ -65,8 +65,8 @@ vi.mock('@/components/graph/LawGraphContainer', () => ({
 }));
 
 vi.mock('@/components/laws/VersionTimeline', () => ({
-    VersionTimeline: ({ versions }: { versions: unknown[] }) => (
-        <div data-testid="version-timeline" data-version-count={versions.length} />
+    VersionTimeline: ({ versions, repealed }: { versions: unknown[]; repealed?: boolean }) => (
+        <div data-testid="version-timeline" data-version-count={versions.length} data-repealed={String(repealed)} />
     ),
 }));
 
@@ -243,6 +243,22 @@ describe('LawDetail data flow', () => {
         await waitFor(() => {
             const timeline = screen.getByTestId('version-timeline');
             expect(timeline).toHaveAttribute('data-version-count', '3');
+        });
+    });
+
+    it.each([
+        ['abrogada', 'true'],
+        ['vigente', 'false'],
+    ])('tells VersionTimeline whether the law is repealed: %s', async (status, repealed) => {
+        vi.mocked(api.getLawDetail).mockResolvedValue(makeLawApiResponse({ status }));
+        vi.mocked(api.getLawArticles).mockResolvedValue(makeArticlesApiResponse(5));
+
+        await act(async () => {
+            renderWithLang(<LawDetail lawId="cpeum" />);
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('version-timeline')).toHaveAttribute('data-repealed', repealed);
         });
     });
 

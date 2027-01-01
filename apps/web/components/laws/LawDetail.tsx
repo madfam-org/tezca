@@ -302,7 +302,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                     />
                     <CrossReferencePanel lawId={lawId} />
                     <LawGraphContainer lawId={lawId} />
-                    <VersionTimeline versions={data.versions} />
+                    <VersionTimeline versions={data.versions} repealed={data.law.status === 'abrogada'} />
                     <RelatedLaws lawId={lawId} />
                     <ConversionBanner />
                 </main>

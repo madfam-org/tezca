@@ -13,6 +13,7 @@ import { useBatchCrossRefs, type BatchCrossRefs } from '@/hooks/useBatchCrossRef
 import type { CrossReferenceData } from '@/lib/api';
 import type { LaterPage } from '@/lib/law-pages';
 import { COPY_FEEDBACK_DURATION_MS, SCROLL_INTO_VIEW_DEBOUNCE_MS } from '@/lib/constants';
+import { calendarYear, formatCalendarDate } from '@/lib/calendar-date';
 import { ARTICLE_WORDS, articleLabel as labelOf } from './article-label';
 
 const content = {
@@ -264,14 +265,8 @@ const ArticleGroup = memo(function ArticleGroup({
 });
 
 function formatDofDate(dateStr: string | null | undefined, locale: string): string {
-    if (!dateStr) return '';
-    try {
-        const date = new Date(dateStr);
-        return `DOF ${date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
-    } catch (err) {
-        console.error(err);
-        return '';
-    }
+    const date = formatCalendarDate(dateStr, locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return date ? `DOF ${date}` : '';
 }
 
 function buildCitationText(
@@ -295,7 +290,7 @@ function buildBibtexCitation(
     tier: string | undefined,
 ): string {
     const artNum = articleId.replace(/^Art[ií]culo\s*/i, '');
-    const year = publicationDate ? new Date(publicationDate).getFullYear() : new Date().getFullYear();
+    const year = calendarYear(publicationDate) ?? new Date().getFullYear();
     const key = `${lawId.replace(/[^a-zA-Z0-9]/g, '_')}_art${artNum}`;
     const jurisdiction = tier === 'state' ? 'Estatal' : tier === 'municipal' ? 'Municipal' : 'Federal';
 
