@@ -15,7 +15,12 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .article_order import article_sort_key, natural_sort_key
+from .article_order import (
+    MAX_ARTICLES_PER_LAW,
+    article_sort_key,
+    natural_sort_key,
+    page_query,
+)
 from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP
 from .models import Law, LawVersion
@@ -31,9 +36,6 @@ from .schema import (
 from .transitorios import article_kind
 
 logger = logging.getLogger(__name__)
-
-# Elasticsearch returns at most this many documents for one search.
-MAX_ARTICLES_PER_LAW = 10000
 
 
 class LawDetailView(APIView):
@@ -459,21 +461,8 @@ def law_articles(request, law_id):
         total_count = count_res.get("count", 0)
 
         query = {"match_phrase": {"law_id": law.official_id}}
-        if offset or total_count >= page_size:
-            # The law does not fit in one page. The index sorts ids as text
-            # (1, 10, 100, 11…), so a page cut there would hold the wrong
-            # articles: put all the ids in order, then ask for this page's.
-            ids_res = es.search(
-                index=INDEX_NAME,
-                query=query,
-                source=["article"],
-                size=MAX_ARTICLES_PER_LAW,
-            )
-            ids = {hit["_source"].get("article") for hit in ids_res["hits"]["hits"]}
-            page_ids = sorted(ids, key=article_sort_key)[offset : offset + page_size]
-            query = {
-                "bool": {"must": [query], "filter": [{"terms": {"article": page_ids}}]}
-            }
+        if offset or total_count >= page_size:  # the law takes more than one page
+            query = page_query(es, INDEX_NAME, query, offset, page_size)
 
         res = es.search(index=INDEX_NAME, query=query, size=MAX_ARTICLES_PER_LAW)
 

@@ -16,13 +16,17 @@ as printed. The ids cannot settle the other four, where a law prints a letter
 before a Latin suffix in one article and after it in another: CFF «29 Bis»,
 «29-A» but «70-A», «70 Bis» (also LFD 257, LGOAAC 45 and LSAR 100).
 
-This module is pure (no Django) so it can be unit-tested directly.
+This module imports neither Django nor Elasticsearch, so it can be unit-tested
+directly; ``page_query`` is handed the client it uses.
 """
 
 import re
 import unicodedata
 
 from apps.parsers.patterns.articles import ordinal_to_number
+
+# Elasticsearch returns at most this many documents for one search.
+MAX_ARTICLES_PER_LAW = 10000
 
 _OWN, _WORD, _TRANSITORY, _OTHER = range(4)
 _NUMBER, _LATIN, _LETTER, _TEXT = range(4)
@@ -117,3 +121,18 @@ def article_sort_key(article_id):
     if ordinal := ordinal_to_number(text.upper()):
         return (_WORD, (text.endswith("a"), ordinal), (), duplicate, original)
     return (_OTHER, tuple(natural_sort_key(text)), (), duplicate, original)
+
+
+def page_query(es, index, query, offset, page_size):
+    """Narrow ``query``, which finds the articles of one law, to one page of it.
+
+    The index sorts ids as text (1, 10, 100, 11…), so a page cut there holds the
+    wrong articles. This puts all the ids in order first, then asks for the ones
+    of the page.
+    """
+    res = es.search(
+        index=index, query=query, source=["article"], size=MAX_ARTICLES_PER_LAW
+    )
+    ids = {hit["_source"].get("article") for hit in res["hits"]["hits"]}
+    page = sorted(ids, key=article_sort_key)[offset : offset + page_size]
+    return {"bool": {"must": [query], "filter": [{"terms": {"article": page}}]}}
