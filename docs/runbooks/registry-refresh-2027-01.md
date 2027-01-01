@@ -386,9 +386,10 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
 
 - **`cfpc` is abrogated on 2027-04-01 at the latest**, says the Chamber's index. Its
   entry needs the date then.
-- **`lh` and `lorcme` have 2025-03-18 as `abrogation_date`**, the day the decree was
-  published. In the same decree the Ley del Sector Eléctrico started the next day; the
-  transitorios that abrogate these two were not read here.
+- **`lorcme` has 2025-03-18 as `abrogation_date`**, the day the decree was published. In
+  the same decree the Ley del Sector Eléctrico started the next day; the transitorio that
+  abrogates it was not read here. `lh` had the same date: it is 2025-03-19, by the first
+  two transitorios of `lsh`.
 - **Article 25, fraction XIX, of `lif_2027` starts on 2027-07-01.** It is served with the
   rest of the article, and nothing marks it.
 - **A new law that starts later than its publication** is dated by its publication
@@ -405,9 +406,7 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
   When the Chamber moves them to `abro/`, as it does, these three addresses die.
 - **Step 8 can take `152` now.** Until the second load, two transitory articles of the
   Ley Monetaria were only in `152`; `lmeum` has them since.
-- **The articles of a law are paged in text order.** `/laws/<id>/articles/?page_size=3`
-  answers with articles 10, 11 and 12 first: Elasticsearch sorts the number as text and
-  only the page itself is put in order. Who reads a long law page by page gets every
-  article, in the wrong order.
+- **The articles of a law were paged in text order** (1, 10, 100, 11…). Corrected the same
+  day: since #375 `/laws/<id>/articles/` and the exports follow the order of the law.
 - **The annexes of the two budgets** (`pef_2026`, `pef_2027`), where the detailed amounts
   are, are at least partly missing from the corpus. Not measured.
