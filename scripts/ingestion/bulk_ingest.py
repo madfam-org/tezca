@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "apps"))
 
 from parsers.pipeline import IngestionPipeline, IngestionResult
-from scraper.utils.law_registry import LawRegistry
+from scraper.utils.law_registry import LawRegistry, is_retired
 
 
 def process_single_law(args_tuple):
@@ -124,6 +124,11 @@ def main():
     else:
         print("Error: Must specify --all, --priority, --tier, or --laws")
         return 1
+
+    retired = [law["id"] for law in laws if is_retired(law)]
+    if retired:
+        print(f"⏭️  Retired ids skipped: {', '.join(retired)}")
+        laws = [law for law in laws if not is_retired(law)]
 
     if not laws:
         print("❌ No laws found matching criteria")

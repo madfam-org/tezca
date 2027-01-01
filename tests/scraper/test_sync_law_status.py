@@ -11,6 +11,7 @@ REGISTRY = [
     {"id": "old_law", "name": "Ley abrogada", "status": "abrogated"},
     {"id": "curated", "name": "Ley curada", "status": "discovered"},
     {"id": "not_ingested", "name": "Sin versión", "status": "active"},
+    {"id": "second_id", "name": "Ley repetida", "status": "retired"},
 ]
 
 
@@ -71,6 +72,13 @@ def test_sweep_never_overwrites_curated_status(laws):
     assert laws.objects.get(official_id="old_law").status == "abrogada"
     assert laws.objects.get(official_id="curated").status == "derogada"
     assert result["missing"] == ["not_ingested"]
+
+
+def test_a_retired_id_is_not_promoted(laws):
+    """``retired`` is not a status of the law, and would read as vigente."""
+    laws.objects.create(official_id="second_id", name="Ley repetida", status="unknown")
+    assert _run(law_id="second_id")["updated"] == []
+    assert laws.objects.get(official_id="second_id").status == "unknown"
 
 
 def test_unknown_registry_id_is_an_error(laws):

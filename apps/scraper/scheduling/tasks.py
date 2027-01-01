@@ -1366,7 +1366,7 @@ def sync_law_status(law_id=None, dry_run=False):
     """
     from apps.api.models import Law
     from apps.ingestion.db_saver import DatabaseSaver
-    from apps.scraper.utils.law_registry import LawRegistry
+    from apps.scraper.utils.law_registry import LawRegistry, is_retired
 
     dry_run = _truthy(dry_run)
     registry = LawRegistry()
@@ -1388,6 +1388,10 @@ def sync_law_status(law_id=None, dry_run=False):
     updated, skipped, missing = [], 0, []
     try:
         for entry in entries:
+            if is_retired(entry):
+                # Not a status of the law: the id is on its way out.
+                skipped += 1
+                continue
             law = Law.objects.filter(official_id=entry["id"]).first()
             if law is None:
                 missing.append(entry["id"])
