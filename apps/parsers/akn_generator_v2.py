@@ -11,7 +11,6 @@ Improvements over v1:
 
 import re
 import sys
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -39,7 +38,11 @@ from apps.parsers.patterns import (
 )
 
 # Import ordinal mapping helper
-from apps.parsers.patterns.articles import join_thousands, ordinal_to_number
+from apps.parsers.patterns.articles import (
+    join_thousands,
+    ordinal_to_number,
+    suffixed_element_id,
+)
 from apps.parsers.patterns.structure import CAPTIONS_MAX, TRANSITORIOS_HEADER_VARIANTS
 
 
@@ -287,21 +290,7 @@ class AkomaNtosoGeneratorV2:
                     # «1o.-A BIS» → "1-A-BIS", «18-H QUÁTER» → "18-H-QUÁTER".
                     base = raw_num.rstrip("./oº° ")
                     art_num = "-".join([base] + suffixes)
-                    # Normalise for dedup: "27-A" → "art-27a", "5-Bis 1" →
-                    # "art-5bis1", "82-Quáter" → "art-82quater" (ASCII ids).
-                    norm = (
-                        unicodedata.normalize("NFKD", art_num)
-                        .encode("ascii", "ignore")
-                        .decode("ascii")
-                        .lower()
-                        .replace(".", "")
-                        .replace(" ", "")
-                        .replace("-", "")
-                    )
-                    if suffixes[-1].isdigit():
-                        # «58-2» is not Artículo 582.
-                        norm = f"{norm[: -len(suffixes[-1])]}-{suffixes[-1]}"
-                    art_id = f"art-{norm}"
+                    art_id = suffixed_element_id(art_num)
                 else:
                     # Standard numeric article
                     art_num = raw_num
@@ -402,9 +391,12 @@ class AkomaNtosoGeneratorV2:
             if merged and start < merged[-1][1]:
                 continue
             merged.append((start, end))
-        headers = merged
-        if not headers:
+        if not merged:
             return []
+        named = self.transitorios_patterns["named_header"]
+        headers = sorted(
+            merged + [m.span() for m in named.finditer(text, merged[0][1])]
+        )
 
         # Match EVERY ordinal heading in each segment — single ("PRIMERO.-")
         # and two-word compound ("DÉCIMO TERCERO.-") alike, so the count is

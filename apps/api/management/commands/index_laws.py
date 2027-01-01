@@ -37,7 +37,7 @@ from apps.parsers.diputados_pdf import (
     strip_trailing_decree_stubs,
     trim_decree_tail,
 )
-from apps.parsers.patterns.articles import LATIN_SUFFIX_PATTERN, ORDINAL_MARK
+from apps.parsers.patterns.articles import ARTICLE_HEADING_RE
 from apps.parsers.raw_text import RAW_TEXT_MAX, cut_raw_text, is_binary
 
 logger = logging.getLogger(__name__)
@@ -46,30 +46,6 @@ INDEX_LAWS = "laws"
 INDEX_ARTICLES = "articles"
 
 NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
-
-# The "Artículo N." heading that opens an article's first paragraph, including
-# lettered ("113-E.", "1o.-A.-", "17 -B.-") and Latin-suffixed ("82-Bis.",
-# "5o. Bis 1.-", "1o.-A BIS.-", "18-H QUÁTER.") numbers. Matches the heading
-# only: it never reaches past the delimiter into the article's first sentence
-# (the old ``\d+[\w\s]*\.`` pattern could swallow a whole sentence such as
-# "Artículo 5 Bis Se deroga." and left "113-E." in place because "-" stopped
-# it). After the ordinal's full stop («1o.-A») the letter only counts when a
-# delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
-# A letter after a space («69 C Bis.-», «228 b.-») needs its full stop or a
-# Latin suffix, so «Artículo 5 A la…» keeps its "A". A number after the number
-# or its letter («58-2.-», «195-K-1.») needs its full stop too.
-ARTICLE_HEADING_RE = re.compile(
-    rf"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*{ORDINAL_MARK}(?!\w))?"
-    r"(?:\s*-[A-Z](?!\w)"
-    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
-    rf"|\s+[A-Za-z](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
-    r"(?:-\d{1,2}(?=\s*\.|\s+(?i:bis|ter|qu[áa]ter)\b))?"
-    r"\.?"
-    r"(?:(?:\s*-\s*|\s+)"
-    rf"{LATIN_SUFFIX_PATTERN}"
-    r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w))?"
-    r"\s*\.?\s*[-–]?\s*"
-)
 
 
 class Command(BaseCommand):

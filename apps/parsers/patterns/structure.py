@@ -143,6 +143,17 @@ TRANSITORIO_OTHER_PATTERNS = [
     rf"^[ \t]*(?i:({_ORDINAL_WORD}(?:[ \t]+{_ORDINAL_WORD})?))[ \t]*:",
 ]
 
+# «Disposiciones Transitorias de la Ley Aduanera», «Disposición Transitoria»: a
+# decree that reforms many laws gives each its own. They open a section only
+# after the law's own TRANSITORIOS, and with an ordinal article in the next three
+# lines: «…las\ndisposiciones transitorias de la Ley…» is a reference.
+NAMED_TRANSITORIOS_HEADER = (
+    r"^[ \t]*(?:Disposici(?:[óo]n|ones)[ \t]+[Tt]ransitorias?"
+    r"|DISPOSICI(?:[ÓO]N|ONES)[ \t]+TRANSITORIAS?)\b[^\n]*\n(?:[^\n]*\n){0,2}?"
+    rf"(?=[ \t]*(?:{_ARTICLE_WORD})?(?i:{_ONE_WORD_ORDINAL}|{_ORDINAL_WORD}"
+    rf"(?:[ \t]+{_ORDINAL_WORD})?)[ \t]*[.:])"
+)
+
 
 def compile_transitorios_patterns() -> dict:
     """Compile transitory article patterns."""
@@ -150,6 +161,7 @@ def compile_transitorios_patterns() -> dict:
         "header": [
             re.compile(p, re.IGNORECASE | re.MULTILINE) for p in TRANSITORIOS_HEADER
         ],
+        "named_header": re.compile(NAMED_TRANSITORIOS_HEADER, re.MULTILINE),
         "ordinals": {
             k: re.compile(f"^({k})\\.-", re.IGNORECASE | re.MULTILINE)
             for k in ORDINAL_PATTERNS.keys()

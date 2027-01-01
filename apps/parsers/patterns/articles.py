@@ -4,6 +4,7 @@ Handles standard articles, lettered articles (27-A), ordinal articles, and other
 """
 
 import re
+import unicodedata
 from typing import List, Optional, Pattern, Tuple
 
 # Latin ordinal suffixes of inserted articles ("82-Bis", "5 Ter", "82-Quáter").
@@ -23,6 +24,30 @@ LATIN_SUFFIX_PATTERN = (
 # and "1/o." in the army's statutes).
 ORDINAL_MARK = r"(?:/?o|º|°)"
 
+# The "Artículo N." heading that opens an article's first paragraph, including
+# lettered ("113-E.", "1o.-A.-", "17 -B.-") and Latin-suffixed ("82-Bis.",
+# "5o. Bis 1.-", "1o.-A BIS.-", "18-H QUÁTER.") numbers. Matches the heading
+# only: it never reaches past the delimiter into the article's first sentence
+# (the old ``\d+[\w\s]*\.`` pattern could swallow a whole sentence such as
+# "Artículo 5 Bis Se deroga." and left "113-E." in place because "-" stopped
+# it). After the ordinal's full stop («1o.-A») the letter only counts when a
+# delimiter or a Latin suffix follows it, so «Artículo 19.-A los…» keeps "A".
+# A letter after a space («69 C Bis.-», «228 b.-») needs its full stop or a
+# Latin suffix, so «Artículo 5 A la…» keeps its "A". A number after the number
+# or its letter («58-2.-», «195-K-1.») needs its full stop too.
+ARTICLE_HEADING_RE = re.compile(
+    rf"^(?:Art[ií]culo|ART[ÍI]CULO)\s+\d+(?:\s*{ORDINAL_MARK}(?!\w))?"
+    r"(?:\s*-[A-Z](?!\w)"
+    rf"|\s*\.\s*-[A-Z](?=\s*[.\-–]|\s*-?\s*{LATIN_SUFFIX_PATTERN}(?!\w))"
+    rf"|\s+[A-Za-z](?=\s*\.|\s+{LATIN_SUFFIX_PATTERN}(?!\w)))?"
+    r"(?:-\d{1,2}(?=\s*\.|\s+(?i:bis|ter|qu[áa]ter)\b))?"
+    r"\.?"
+    r"(?:(?:\s*-\s*|\s+)"
+    rf"{LATIN_SUFFIX_PATTERN}"
+    r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w))?"
+    r"\s*\.?\s*[-–]?\s*"
+)
+
 # A heading is never followed by the words that continue a cross-reference:
 # «Artículo 192 de este Código.» at the start of a line is a wrapped
 # reference. It opened a bogus Artículo 192 inside CFF 173, cutting 173 and
@@ -41,6 +66,22 @@ NOT_PROSE = (
 # «Artículo 195-K-1.-» and «Artículo 195-Z-11 Bis.» (LFD). Read as 58 and 195-K
 # they were lost as duplicates: 29 and 90 articles.
 SUB_NUMBER = r"-(\d{1,2})(?!\d)"
+
+
+def suffixed_element_id(article_number: str) -> str:
+    """The XML id of a suffixed article, in ASCII; it also tells duplicates.
+
+    ``27-A`` → ``art-27a``, ``5-Bis 1`` → ``art-5bis1``, ``82-Quáter`` →
+    ``art-82quater``; ``58-2`` → ``art-58-2``, which is not Artículo 582.
+    """
+    ascii_number = (
+        unicodedata.normalize("NFKD", article_number)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .lower()
+    )
+    number = re.sub(r"[. ]|-(?!\d+$)", "", ascii_number)
+    return f"art-{number}"
 
 
 # «Artículo 1,000.-» (Ordenanza General de la Armada) is Artículo 1000. Read
