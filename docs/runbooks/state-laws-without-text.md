@@ -240,6 +240,42 @@ tezca_job tezca-texts-clean 'python manage.py shell -c "from apps.api.storage im
 
 Keep the local folder until the result has been accepted: going back needs the archive.
 
+## The records that show only their transitorios or clauses
+
+The measurement of 2027-01-01 put 671 state records under «only transitorios». Read in
+the index the same day, they are two groups:
+
+- **646 show entries named in words and nothing else** («PRIMERO», «SEGUNDA»): the
+  transitorios of a decree, or a few clauses of an agreement. They are in
+  [`state-laws-only-transitorios.csv`](./state-laws-only-transitorios.csv); `entries` is how
+  many each one shows. It is the same fault as above.
+- **25 have numbered articles**, among them the Penal, Civil and Criminal Procedure Codes
+  of Nuevo León and the Constitution of Colima. The whole text must not take their place. The loader
+  leaves them as they are, and this runbook does not repair them.
+
+43 originals were read, from 21 states, 36 of them of the first group. All 36 have their text. In
+those, a record shows between 0.4 % and 94 % of its document, half of them less than 15 %, and
+the document holds what the record shows.
+
+The index of February 2026 does not mark transitorios, so the loader tells the two groups
+apart by the id: a number is an article, a word is not. It also leaves a law alone when the
+new text lacks what the law shows today (`shows another text, left as it is`).
+
+Steps 1 to 7 repair them, with three differences. The list and the folder in step 1:
+
+```bash
+mkdir -p ~/tezca-state-texts/only-transitorios && cut -d, -f1 docs/runbooks/state-laws-only-transitorios.csv | tail -n +2 > ~/tezca-state-texts/only-transitorios/ids.txt
+```
+
+```bash
+LOCAL_LEGAL_DATA_OPS=yes poetry run python scripts/scraping/fetch_state_source_text.py --ids ~/tezca-state-texts/only-transitorios/ids.txt --out ~/tezca-state-texts/only-transitorios/out
+```
+
+The archive gets a name of its own, `state-only-transitorios.zip`, here and in storage. And the
+count of state laws in step 7 does not grow: these laws are in the index already. What
+changes is that each one has the article `full_text` and no `PRIMERO`. `--undo` shows their
+transitorios again, read from the previous file, with today's ids (`T-1`).
+
 ## Going back
 
 Nothing is overwritten. The texts are under `state_laws/full_text/`, and next to each one
@@ -260,10 +296,8 @@ Both commands take `--law-id` for a single law.
 
 ## Open items (found on the way, not done by this branch)
 
-- **671 state records serve only their transitorios**, without the body of the law (666 not
-  `legislative`, 5 `legislative`). It is the same fault with another face: the loader
-  would take them, because it ignores transitorios when it looks for articles. Their
-  originals have not been read, so they are not in the CSV.
+- **25 state records** of the measurement's 671 «only transitorios» have numbered articles,
+  some of them missing (next section). They need a repair of their own.
 - **The records that stay empty** need the state gazettes or OCR.
 - **Ten records serve file bytes** and the loader has no text for them (see above). The new indexer no
   longer writes such a document, but the old one stays in the index until somebody
