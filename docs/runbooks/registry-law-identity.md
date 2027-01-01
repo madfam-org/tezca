@@ -415,14 +415,14 @@ reform, as `lgamvlv` was, or a code the Chamber gives to another law, as `LFC`.
 ## Open items (found on the way, not done here)
 
 - **Old transitory articles are missing.** The parser reads «PRIMERO.-» as a transitory
-  article (`compile_ordinal_article_patterns` in `apps/parsers/patterns/articles.py`), not «ARTÍCULO
-  PRIMERO.-», as older decrees print it. The text before today kept those passages inside
-  a neighbouring article; the text of today leaves them out. Seen in `lbogm` (transitories
-  3 and 5 to 8 of the decree of 2005), `lagra` (from the decree of 1992), `lce`, and most
-  in `liva`, which was parsed again on 2026-12-11: its second id `iva` was the last place
-  that served them. The articles of the laws themselves are complete. Other laws parsed
-  since December can have the same gap: not measured. In `lbogm`, `T-1` to `T-9` are of a
-  later decree, not of the law.
+  article, not «ARTÍCULO PRIMERO.-» or «Artículo Primero.», as older decrees print it
+  (`TRANSITORIO_ORDINAL_PATTERN` in `apps/parsers/patterns/structure.py`; tried with both
+  forms on 2027-01-01). The previous text kept those passages inside a neighbouring
+  article; the present one leaves them out. Seen in `lbogm` (the decree of 2005), `lagra`
+  (the decree of 1992), `lce`, and most in `liva`, which was parsed again on 2026-12-11:
+  its second id `iva` was the last place that served them. The articles of the laws
+  themselves are complete. Any law parsed with this parser can have the same gap: not
+  measured. In `lbogm`, `T-1` to `T-9` are of a later decree, not of the law.
 
 The laws missing from the registry, the dead addresses, `pef_2026`, the wrong dates and
 the Ley de la Industria Eléctrica were corrected in the registry the same day. Production
