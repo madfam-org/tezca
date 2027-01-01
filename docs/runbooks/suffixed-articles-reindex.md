@@ -1,0 +1,299 @@
+# Runbook — article numbers that show another article's text (Bis, Ter, 27-A, transitorios)
+
+Operator runbook for branch `claude/articles-with-suffix-2027-01-01`. The steps
+marked **write** change Elasticsearch, and step 5 also Postgres and storage. Run
+them only on the owner's explicit word. None of them is a side effect of a merge.
+
+The laws, one per row, are in
+[`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv).
+
+## What is wrong
+
+Read on 2027-01-01, `GET /laws/lfpc/articles/76/` answers with the text of
+article **76 BIS 1** of the Ley Federal de Protección al Consumidor, and nothing
+in the answer says so. Against the Chamber of Deputies' PDF («Última Reforma DOF
+12-12-2025»), for the whole law:
+
+| LFPC | |
+| --- | ---: |
+| Articles in the official text | 190, of which 47 with a suffix |
+| Entries served | 162, none with a suffix |
+| Numbers that show a sibling (10, 18, 25, 29, 63, 65, 73, 76, 86, 87, 90, 92, 97, 98, 114, 124, 128, 129, 134) | 19 |
+| Numbers that show a transitorio (1 to 9) | 9 |
+| Suffixed articles missing | 47, all of them |
+
+The text itself is current. Only the numbering is wrong.
+
+**Cause.** The index was written on 2026-02-23 and not since. The parser of that
+month read «ARTÍCULO 76 BIS» as `76` and «SÉPTIMO.-» as `7`; the `_id` of a
+document is `{law}-{article}`, so the last text written under a number won. The
+code was corrected between August and December 2026, but corrected code changes
+nothing until a law is indexed again, and only `reg_reg_lfpdppp` (2026-08-28),
+`lisr`, `liva`, `cff` and `lgsm` (2026-12-11) were. Replaying the February code
+on the official text gives the 162 ids production serves, with the same faults.
+
+**Why indexing again is enough for most laws.** The February XML kept each
+heading inside the text («ARTÍCULO 76 BIS.- …» under `<num>Artículo 76</num>`),
+and today's `index_laws` reads the id from there. No download is needed.
+
+**What this branch changes in the code:**
+
+- headings main's parser still lost: Sexties to Vicies and their variants
+  («Sexíes», «Séptimus», «Un-Decies»), «Bis-1», «77 bis 35 A», «228 b.-»,
+  «69 C Bis.-», «1/o BIS», «Artículo 1,000.-»; and wrapped references it took for
+  headings («Artículo 33 Bis de esta Ley;», «Artículo 27 Constitucional»);
+- at index time, a transitorio filed as `1` in a law that prints «Artículo 1o.»:
+  the ids differ, so nothing collided and it was served as «Artículo 1»;
+- at index time, **LSS**: its February XML hangs every article from a wrapped
+  sentence that cites «el artículo Primero Transitorio». With the code before this
+  branch, indexing `lss` or `lssi` again files all 319 plain articles as
+  transitorios. **Do not run step 6 on an image without this change.**
+
+## The laws
+
+Of the 341 federal laws in `data/law_registry.json`, 337 are in production and 327
+could be compared with the Chamber's PDF. **307 of them have the fault**:
+
+| | Laws | Extent |
+| --- | ---: | ---: |
+| Affected | 307 | |
+| … read from the public API on 2027-01-01 | 29 | |
+| … predicted by replaying the February code on the official text | 278 | |
+| Have suffixed articles and serve none of them | 134 | 3,811 articles missing |
+| Show a sibling's text under a number | 127 | 1,192 numbers |
+| Show a transitorio or decree text under a number | 305 | 2,399 numbers |
+| Repaired by indexing again (`repair` = `index`) | 256 | |
+| Need a new parse first (`repair` = `parse`) | 51 | |
+
+In the 29 laws read, the replay had predicted the missing suffixed articles exactly,
+and the numbers showing a sibling or a transitorio exactly in 19, within two in nine
+and ten too many in one (`lgs`: 64 siblings served, 74 predicted). Some ids share a
+PDF (`lft`, `lsv`, `ltpd`): the 307 laws are 293 documents.
+
+The other 20 of the 327: `cff`, `lgsm`, `liva` and 13 laws without a collision are
+right; `lisr` waits for its own 2027 switch; `lacp`, `lpi` and `lgimh` have another
+problem («Open items»). Not compared: 7 laws whose PDF does not answer at
+its URL (`lce`, `28`, `lfrcf_200521`, `88_200521`, `103_220321`, `152`, `215`), 3
+without numbered articles (`79`, `204`, `176_210618`) and the 232 federal instruments
+outside the registry (NOMs and others).
+
+With this branch the parser reads all 48,508 articles of the 327 PDFs under their own
+number, with no fault left. Main's parser leaves 22 of those laws with one.
+
+State (29,802) and municipal (208) laws were indexed the same day by the same
+code, so the same fault is likely there. Nobody has measured it: step 7 does.
+
+## The check
+
+`check_article_siblings` is read-only. It reports, per law, the numbers that show
+a sibling or a transitorio, the suffixed articles that are missing, and the laws
+that serve none of theirs.
+
+```bash
+# Index against the stored XML as today's indexer reads it (in the cluster)
+python manage.py check_article_siblings --law-id lfpc
+python manage.py check_article_siblings --all --tier federal --json
+# Official PDFs against dumps of /laws/<id>/articles/ (no database, no cluster)
+python manage.py check_article_siblings --all --official-dir pdfs --corpus-dir dumps
+```
+
+Without `--official-dir` a fault means the index is older than the code, and
+step 6 repairs it. A cut that is already in the stored XML shows only against the
+official text; step 5 repairs those. `check_source_parity` stays the strict test
+of one law.
+
+## Steps
+
+Each command runs in the `tezca-api` image as a one-off Enclii job, never inside
+the worker pod (2 Gi limit; a comparison there restarted it on 2026-12-11). Define
+this once in the shell. It starts the job and leaves its id in `JOB_ID`:
+
+```bash
+SERVICE_ID=$(enclii releases tezca-api --project tezca --limit 1 | awk '/^Resolved /{gsub(/[()]/, "", $NF); print $NF}')
+tezca_job() { JOB_ID=$(enclii jobs run-once --name "$1" --command "sleep 20 && $2" --service-id "$SERVICE_ID" --project tezca --network-identity service --timeout 7200 | awk '/^  ID:/{print $2}'); echo "$JOB_ID"; }
+```
+
+After each job, read its state and its output before going on:
+
+```bash
+enclii jobs get "$JOB_ID" && enclii jobs logs "$JOB_ID"
+```
+
+A dry run and the write it previews are two separate jobs. Read the first before
+starting the second; never paste them together.
+
+1. **Confirm the image** (read-only). Merging this branch deploys the API. Wait
+   for the rollout in Enclii, then `tezca-siblings-help`:
+
+   ```bash
+   tezca_job tezca-siblings-help 'python manage.py check_article_siblings --help'
+   ```
+
+   «Unknown command» means the old image is still running: stop.
+
+2. **Baseline** (read-only), `tezca-siblings-before`. Keep the output:
+
+   ```bash
+   tezca_job tezca-siblings-before 'python manage.py check_article_siblings --all --tier federal'
+   ```
+
+   `lfpc` must be listed with 19 numbers showing a sibling and 47 missing.
+
+3. **LFPC, dry run** (read-only), `tezca-reindex-dry-lfpc`:
+
+   ```bash
+   tezca_job tezca-reindex-dry-lfpc 'python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id=\"lfpc\", dry_run=True))"'
+   ```
+
+   Expect «Would index 687 articles» (190 articles and 497 transitorios; the
+   February XML holds some transitorios twice). A few more or fewer transitorios
+   is fine. Fewer than 600 is not: stop and read the output.
+
+4. **LFPC, write**, `tezca-reindex-lfpc`, only after reading step 3:
+
+   ```bash
+   tezca_job tezca-reindex-lfpc 'python manage.py shell -c "from apps.scraper.scheduling.tasks import reindex_law; print(reindex_law(law_id=\"lfpc\"))"'
+   ```
+
+   Then `tezca-siblings-lfpc` (read-only), which must print `0 of 1 laws have a
+   fault`:
+
+   ```bash
+   tezca_job tezca-siblings-lfpc 'python manage.py check_article_siblings --law-id lfpc --fail-on-fault'
+   ```
+
+   And from outside. API answers are cached for one hour; the version parameter
+   avoids a cached one at the edge:
+
+   ```bash
+   curl -s "https://api.tezca.mx/api/v1/laws/lfpc/articles/?page_size=1000&v=1" | python3 -c "import sys, json; a = {x['article_id']: x['text'] for x in json.load(sys.stdin)['articles']}; print(len(a)); [print(k, '|', a.get(k, 'MISSING')[:90]) for k in ('7', 'T-7', '76', '76-BIS', '76-BIS 1')]"
+   ```
+
+   Steps 3 and 4 need nothing from this branch. They can run on the image that is
+   live today, without the check, if LFPC should not wait for the merge.
+
+5. **The laws whose stored XML is itself cut** (`repair` = `parse` in the CSV).
+   Indexing alone leaves them wrong in places, and in a few it would put a wrapped
+   reference under a number that is right today (`207`-27, `219`-93, `lfzee`-5).
+   So parse them first and index once, in step 6.
+
+   Do not stage `lacp` or `lie`: the registry gives them another law's PDF (see
+   «Open items»), and a new parse would publish that other law under their name.
+
+   5a. The Chamber's site refuses the cluster, so the PDFs go in through storage.
+   Outside the cluster, download each `official_url` of the CSV, note its SHA-256,
+   and put it in the documents bucket as `ops-staging/siblings/<law_id>.pdf`, the
+   way the run of 2026-12-11 did (recorded in the runbook above).
+
+   5b. **Write** (storage only): keep a copy of the XML a re-parse overwrites.
+
+   ```bash
+   tezca_job tezca-keep-xml 'python manage.py shell -c "from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); laws = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/siblings/\")]; [print(s.put(\"ops-staging/xml-before/\" + l + \".xml\", read_data_content(Law.objects.get(official_id=l).version_in_force().xml_file_path).encode())) for l in laws]"'
+   ```
+
+   It must print one key per staged law.
+
+   5c. **Write** (database and storage, not the index): parse every staged law.
+
+   ```bash
+   tezca_job tezca-ingest-siblings 'python manage.py shell -c "from pathlib import Path; from apps.api.storage import get_storage_backend; s = get_storage_backend(); from apps.scraper.scheduling.tasks import ingest_law; d = Path(\"/app/data/raw/pdfs\"); d.mkdir(parents=True, exist_ok=True); keys = s.list_keys(\"ops-staging/siblings/\"); [(d / k.split(\"/\")[-1]).write_bytes(s.get(k)) for k in keys]; [print(ingest_law(law_id=k.split(\"/\")[-1][:-4], index=False)) for k in keys]"'
+   ```
+
+   Every law must say `'status': 'completed'` and `'quarantined': False`. Go on
+   only with those that do.
+
+6. **Every federal law, from the stored XML.** In place, law by law: no new index,
+   no alias swap.
+
+   6a. Dry run (read-only), `tezca-reindex-dry-federal`:
+
+   ```bash
+   tezca_job tezca-reindex-dry-federal 'python manage.py index_laws --all --tier federal --dry-run'
+   ```
+
+   `docs_if_indexed` and `docs_if_parsed` in the CSV are the counts to expect,
+   within a few transitorios. Note the laws it skips as quarantined (grades D and
+   F). They stay as they are until someone accepts their parse with
+   `--include-quarantined`.
+
+   6b. Write, `tezca-reindex-federal`, only after reading 6a:
+
+   ```bash
+   tezca_job tezca-reindex-federal 'python manage.py index_laws --all --tier federal'
+   ```
+
+   It also deletes the documents a law no longer has (`lfpc/PRIMERO`). Never add
+   `--reindex` together with `--law-id`: it would swap the alias to an index that
+   holds one law. If the job stops half way, run it again; it is idempotent.
+
+   LISR: from 2027-01-01 the version in force is the one of the reform of
+   13-11-2026, so this pass also does step 6 of
+   [`federal-fiscal-laws-source-parity.md`](./federal-fiscal-laws-source-parity.md)
+   (expect 262 for `lisr`).
+
+   6c. Check (read-only), `tezca-siblings-after`. Expect no fault except in the
+   quarantined laws:
+
+   ```bash
+   tezca_job tezca-siblings-after 'python manage.py check_article_siblings --all --tier federal'
+   ```
+
+   6d. Check the laws of step 5 against the official text (read-only):
+
+   ```bash
+   tezca_job tezca-siblings-official 'python manage.py shell -c "from pathlib import Path; from apps.api.storage import get_storage_backend; s = get_storage_backend(); from django.core.management import call_command; d = Path(\"/tmp/official\"); d.mkdir(exist_ok=True); [(d / k.split(\"/\")[-1]).write_bytes(s.get(k)) for k in s.list_keys(\"ops-staging/siblings/\")]; call_command(\"check_article_siblings\", all=True, official_dir=str(d))"'
+   ```
+
+   6e. Delete what was staged under `ops-staging/`, the XML copies last.
+
+7. **State and municipal laws.** Measure first (read-only), the 208 municipal
+   ones before the 29,802 state ones: nobody has timed this, and a job stops after
+   two hours (`--timeout` in `tezca_job`).
+
+   ```bash
+   tezca_job tezca-siblings-municipal 'python manage.py check_article_siblings --all --tier municipal'
+   ```
+
+   ```bash
+   tezca_job tezca-siblings-state 'python manage.py check_article_siblings --all --tier state'
+   ```
+
+   If they have the fault, repair them as in step 6 with `--tier municipal` and
+   `--tier state`. That is a separate decision for the owner: read the counts first.
+
+## Going back
+
+Steps 3, 4 and 6 do not change the stored XML: indexing again from the previous image
+restores the previous, wrong documents. For a way back that does not depend on the
+image, copy the index before step 3. This **writes** a new index and touches nothing
+live; check the free disk of the Elasticsearch node first:
+
+```bash
+tezca_job tezca-backup-articles 'python manage.py shell -c "from apps.api.config import es_client as es; print(es.reindex(source={\"index\": \"articles\"}, dest={\"index\": \"articles_backup_20270101\"}, wait_for_completion=False))"'
+```
+
+Step 5 overwrites `federal/mx-fed-<law_id>-v2.xml`. Its way back is the copy made
+in 5b, put in place again and indexed.
+
+## Keeping it from happening again
+
+Nothing compares the age of the index with the age of the code that wrote it: this
+fault was repaired in the code in August and served until 2027. Run
+`check_article_siblings --all --fail-on-fault` after any change to
+`apps/parsers/**`, `apps/api/transitorios.py` or `index_laws`. Scheduling it is not
+part of this branch.
+
+## Open items (found on the way, not done by this branch)
+
+- **Two registry entries point at another law's PDF.** `lacp` is named «Ley de
+  Adquisiciones, Arrendamientos y Servicios del Sector Público» and its URL is
+  `LACP.pdf`, the Ley de Ahorro y Crédito Popular. `lie` is named «Ley de la
+  Industria Eléctrica» and its URL is `LIE.pdf`, the Ley de Inversión Extranjera;
+  production serves that text under `lie` today, and public-procurement text under
+  `lacp`. Correct
+  `data/law_registry.json` before either is parsed again.
+- **Laws with no document in the index.** `lpi` and `lgimh` answered with 0
+  articles on 2027-01-01. Each was replaced by another entry (`lfppi`, `lgismh`).
+  The check lists them as «not in the index».
+- **Articles of a later decree still attached** to the last article of some old laws
+  (`109`-17, `35`-21, `211`-207, `lperc`-131, `lritf`-145): not this fault.

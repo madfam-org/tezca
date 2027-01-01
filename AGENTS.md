@@ -174,6 +174,11 @@ python manage.py spot_check --golden-set             # management command
 # or fe-de-erratas text under substantive ids, against a Chamber PDF
 python manage.py check_source_parity --law-id liva --source-url https://www.diputados.gob.mx/LeyesBiblio/pdf/LIVA.pdf
 
+# Sibling faults (read-only): numbers that show a Bis/Ter/27-A sibling or a
+# transitorio, and suffixed articles the index lacks. Run it after a change to
+# the parser, transitorios.py or index_laws; repair: docs/runbooks/suffixed-articles-reindex.md
+python manage.py check_article_siblings --all --tier federal
+
 # Web (vitest, 976 tests across 108 files as of 2026-11-09; 63% coverage with all:true)
 cd apps/web && npx vitest run
 

@@ -174,6 +174,8 @@ Break-glass fallback only if the Enclii form fails for Tezca (madfam-org/enclii#
 6. **LISR on or after 2027-01-01** (calendar it): the same `reindex_law`
    dry run (expect 262 = 242 + 20 transitorios) and then `reindex_law`
    for `lisr`.
+   Still pending on 2027-01-01. Step 6 of
+   [`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md) includes it.
 
 7. **Post-verify (read-only)**, the step-1 commands with `--fail-on-diff`:
 
