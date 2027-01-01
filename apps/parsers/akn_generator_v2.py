@@ -11,7 +11,6 @@ Improvements over v1:
 
 import re
 import sys
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -39,8 +38,12 @@ from apps.parsers.patterns import (
 )
 
 # Import ordinal mapping helper
-from apps.parsers.patterns.articles import join_thousands, ordinal_to_number
-from apps.parsers.patterns.structure import TRANSITORIOS_HEADER_VARIANTS
+from apps.parsers.patterns.articles import (
+    join_thousands,
+    ordinal_to_number,
+    suffixed_element_id,
+)
+from apps.parsers.patterns.structure import CAPTIONS_MAX, TRANSITORIOS_HEADER_VARIANTS
 
 
 @dataclass
@@ -213,6 +216,29 @@ class AkomaNtosoGeneratorV2:
             return None
         return match
 
+    def _next_article(self, lines: List[str], start: int) -> int:
+        """The line after ``start`` where the next article, or the body's end, is."""
+        for i in range(start, len(lines)):
+            line = lines[i].strip()
+            if (
+                self._TRANSITORIOS_RE.match(line)
+                or self._BODY_END_RE.match(line)
+                or self._try_patterns(line, self.article_patterns)[0]
+            ):
+                return i
+        return len(lines)
+
+    def _text_under_headings(self, lines: List[str], start: int) -> List[str]:
+        """What follows the heading at ``start``, if it is the article's own text.
+
+        Empty for the headings, captions and notes that separate two articles.
+        """
+        block = [
+            line.strip() for line in lines[start : self._next_article(lines, start)]
+        ]
+        block = [line for line in block if line]
+        return block if sum(map(len, block)) > CAPTIONS_MAX else []
+
     def _find_articles(self, lines: List[str]) -> List[Dict]:
         """
         Find articles with enhanced pattern matching.
@@ -264,18 +290,7 @@ class AkomaNtosoGeneratorV2:
                     # «1o.-A BIS» → "1-A-BIS", «18-H QUÁTER» → "18-H-QUÁTER".
                     base = raw_num.rstrip("./oº° ")
                     art_num = "-".join([base] + suffixes)
-                    # Normalise for dedup: "27-A" → "art-27a", "5-Bis 1" →
-                    # "art-5bis1", "82-Quáter" → "art-82quater" (ASCII ids).
-                    norm = (
-                        unicodedata.normalize("NFKD", art_num)
-                        .encode("ascii", "ignore")
-                        .decode("ascii")
-                        .lower()
-                        .replace(".", "")
-                        .replace(" ", "")
-                        .replace("-", "")
-                    )
-                    art_id = f"art-{norm}"
+                    art_id = suffixed_element_id(art_num)
                 else:
                     # Standard numeric article
                     art_num = raw_num
@@ -308,6 +323,10 @@ class AkomaNtosoGeneratorV2:
                         self._structure_match(next_line, k, content_lines[-1])
                         for k in ["book", "title", "chapter", "part", "section"]
                     ):
+                        under_headings = self._text_under_headings(lines, j)
+                        content_lines += under_headings
+                        if under_headings:
+                            j = self._next_article(lines, j)
                         break
                     if self._BODY_END_RE.match(next_line):
                         break
@@ -372,9 +391,12 @@ class AkomaNtosoGeneratorV2:
             if merged and start < merged[-1][1]:
                 continue
             merged.append((start, end))
-        headers = merged
-        if not headers:
+        if not merged:
             return []
+        named = self.transitorios_patterns["named_header"]
+        headers = sorted(
+            merged + [m.span() for m in named.finditer(text, merged[0][1])]
+        )
 
         # Match EVERY ordinal heading in each segment — single ("PRIMERO.-")
         # and two-word compound ("DÉCIMO TERCERO.-") alike, so the count is

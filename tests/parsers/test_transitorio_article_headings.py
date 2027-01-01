@@ -251,3 +251,44 @@ def test_decree_end():
     )
     assert decree_end(text + title + line) == len(text + title)
     assert decree_end(text + SIGNATURES) == len(text)
+
+
+def test_section_that_names_its_law_is_read():
+    """A fiscal decree gives each law it reforms its own transitory section."""
+    text = "\n".join(
+        [
+            "Artículo 1o.- Texto.",
+            "TRANSITORIOS",
+            "Primero.- Esta Ley entrará en vigor el 1o. de abril de 1996.",
+            "ARTÍCULOS TRANSITORIOS DE DECRETOS DE REFORMA",
+            "DECRETO por el que se reforman diversas disposiciones fiscales.",
+            "Publicado en el Diario Oficial de la Federación el 1 de enero de 2002",
+            "ARTÍCULO PRIMERO.- Se REFORMAN los artículos 16 y 26, para",
+            "quedar como sigue:",
+            "..........",
+            "Disposiciones Transitorias de la Ley Aduanera.",
+            "Artículo Primero. El presente Decreto entrará en vigor en 2002, según las",
+            "disposiciones transitorias de la Ley anterior.",
+            "Artículo Segundo. En relación con las reformas.",
+            "Publicado en el Diario Oficial de la Federación el 9 de abril de 2012",
+            "ARTÍCULO QUINTO.- Se reforma el artículo 2o., para quedar como sigue:",
+            "..........",
+            "DISPOSICIONES TRANSITORIAS DE LA LEY FEDERAL DE PRESUPUESTO Y",
+            "RESPONSABILIDAD HACENDARIA",
+            "ARTÍCULO NOVENO.- La Auditoría revisará los proyectos.",
+            "Transitorio",
+            "Único. El presente Decreto entrará en vigor mañana.",
+        ]
+    )
+    found = AkomaNtosoGeneratorV2()._find_transitorios(text)
+    assert [(t["number"], " ".join(t["content"].split())) for t in found] == [
+        (1, "Esta Ley entrará en vigor el 1o. de abril de 1996."),
+        (
+            1,
+            "El presente Decreto entrará en vigor en 2002, según las"
+            " disposiciones transitorias de la Ley anterior.",
+        ),
+        (2, "En relación con las reformas."),
+        (9, "La Auditoría revisará los proyectos."),
+        (1, "El presente Decreto entrará en vigor mañana."),
+    ]
