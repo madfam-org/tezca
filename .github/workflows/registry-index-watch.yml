@@ -1,0 +1,65 @@
+name: Registry index watch
+
+# Weekly check of data/law_registry.json against the Chamber of Deputies'
+# index of federal laws and its list of abrogated laws.
+#
+# Runs on a GitHub-hosted runner on purpose: the Chamber's site refuses the
+# production cluster. It reads two pages and no PDF, and never edits the
+# registry. When something differs (a new law, a moved address, an abrogated
+# law, a wrong date) it opens an issue, or comments on the open one, so an
+# operator corrects the registry and follows
+# docs/runbooks/registry-refresh-2027-01.md.
+#
+# On a pull request that changes the check it only reports in the summary.
+
+on:
+  schedule:
+    - cron: "47 14 * * 1" # Mondays 08:47 America/Mexico_City
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - ".github/workflows/registry-index-watch.yml"
+      - "scripts/check_registry_index.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-index-watch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Compare the registry with the Chamber's index
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the index
+        id: check
+        run: python3 scripts/check_registry_index.py --report registry-index-report.md
+
+      - name: Report in the step summary
+        if: always() && hashFiles('registry-index-report.md') != ''
+        run: cat registry-index-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the tracking issue
+        if: >-
+          github.event_name != 'pull_request' &&
+          steps.check.outputs.difference_count != '' &&
+          steps.check.outputs.difference_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Law registry: differences with the Chamber's index"
+        run: |
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body-file registry-index-report.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file registry-index-report.md
+          fi
