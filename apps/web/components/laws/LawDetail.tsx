@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, type MouseEvent } from 'react';
 import { LawHeader } from './LawHeader';
 import { TableOfContents } from './TableOfContents';
 import { ArticleViewer } from './ArticleViewer';
@@ -8,7 +8,9 @@ import type { Law, LawVersion, LawDetailData } from './types';
 import { useLang } from '@/components/providers/LanguageContext';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FontSizeControl } from '@/components/FontSizeControl';
+import { useLaterPages } from '@/hooks/useLaterPages';
 import { api } from '@/lib/api';
+import { articleIdFromHash, pageHolding } from '@/lib/law-pages';
 import type { FontSize } from '@/components/FontSizeControl';
 import { LawDetailSkeleton, type LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
 import { ServedLawText } from './ServedLawText';
@@ -61,6 +63,8 @@ const content = {
     },
 };
 
+const NO_IDS: string[] = [];
+
 interface LawDetailProps {
     lawId: string;
     /** The law's name and labels, when the server knows them: shown while the text loads. */
@@ -84,6 +88,43 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
     const [showToc, setShowToc] = useState(false);
     const [annotationOpen, setAnnotationOpen] = useState(false);
     const [articlesDegraded, setArticlesDegraded] = useState(false);
+    const articleIds = data?.articleIds ?? NO_IDS;
+    const { laterPages, loadPage } = useLaterPages(lawId, articleIds);
+    const listed = useMemo(() => articleIds.map((id) => ({ article_id: id })), [articleIds]);
+
+    /** Show an article, on whatever page of the law it is. */
+    const showArticle = useCallback((id: string) => {
+        setActiveArticle(id);
+        const page = pageHolding(articleIds, id);
+        if (page) void loadPage(page);
+        document.getElementById(`article-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, [articleIds, loadPage]);
+
+    const goToArticle = useCallback((id: string) => {
+        window.history.pushState(null, '', `#article-${id}`);
+        showArticle(id);
+    }, [showArticle]);
+
+    // Back, forward, and an address edited by hand.
+    useEffect(() => {
+        const onHashChange = () => {
+            const id = articleIdFromHash(window.location.hash);
+            if (id) showArticle(id);
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+    }, [showArticle]);
+
+    /** A reference to another article of this law: the router would only look for it among those shown. */
+    const followWithinLaw = (event: MouseEvent) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+        if (!link || link.origin !== window.location.origin || link.pathname !== window.location.pathname) return;
+        const id = articleIdFromHash(link.hash);
+        if (!id || !pageHolding(articleIds, id)) return;
+        event.preventDefault();
+        goToArticle(id);
+    };
 
     useEffect(() => {
         async function fetchLaw() {
@@ -92,12 +133,21 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
 
                 // What the server already read is not asked for twice: the same
                 // request from here would spend the reader's allowance again.
-                const [lawData, articlesData] = await Promise.all([
-                    api.getLawDetail(lawId),
-                    served?.complete
-                        ? Promise.resolve({ articles: served.articles, total: served.total, degraded: false })
-                        : api.getLawArticles(lawId),
-                ]);
+                const readFirstPage = async () => (served?.complete
+                    ? { articles: served.articles, article_ids: served.articleIds, total: served.total, degraded: false }
+                    : api.getLawArticles(lawId));
+
+                // The article in the address may be on a later page. That page is
+                // read before the law is shown, so the reader lands on the article.
+                const target = articleIdFromHash(window.location.hash);
+                const readArticles = async () => {
+                    const first = await readFirstPage();
+                    const page = pageHolding(first.article_ids ?? [], target);
+                    if (page) await loadPage(page);
+                    return first;
+                };
+
+                const [lawData, articlesData] = await Promise.all([api.getLawDetail(lawId), readArticles()]);
 
                 const raw = (lawData.law || lawData) as Record<string, unknown>;
                 const law: Law = {
@@ -118,15 +168,13 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                     version: (lawData.version as LawVersion | undefined) || allVersions[0] || ({} as LawVersion),
                     versions: allVersions,
                     articles: articlesData.articles ?? [],
+                    articleIds: articlesData.article_ids ?? (articlesData.articles ?? []).map((a) => a.article_id),
                     total: articlesData.total ?? 0,
                 });
 
                 recordLawView({ id: law.official_id || lawId, name: law.name, tier: law.tier });
 
-                if (window.location.hash) {
-                    const articleId = window.location.hash.replace('#article-', '');
-                    if (articleId) setActiveArticle(articleId);
-                }
+                if (target) setActiveArticle(target);
             } catch (err) {
                 console.error('Failed to fetch law:', err);
                 setError(err instanceof Error ? err.message : t.unknownError);
@@ -186,21 +234,14 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                         id="toc-panel"
                         className={`${showToc ? 'block' : 'hidden'} lg:block bg-card border rounded-lg p-3 sm:p-4 shadow-sm lg:sticky lg:top-24 lg:h-fit lg:max-h-[calc(100vh-8rem)]`}
                     >
-                        <div className="max-h-[40vh] lg:max-h-full lg:h-full overflow-y-auto">
+                        {/* A height of its own: a share of the panel's, which has none, let the list run past it unscrolled. */}
+                        <div className="flex flex-col max-h-[40vh] lg:max-h-[calc(100vh-10rem)]">
                             <TableOfContents
-                                articles={data.articles}
+                                articles={listed}
                                 activeArticle={activeArticle}
                                 onArticleClick={(id) => {
-                                    setActiveArticle(id);
-                                    window.history.pushState(null, '', `#article-${id}`);
-
-                                    if (window.innerWidth < 1024) {
-                                        setShowToc(false);
-                                        const articleEl = document.getElementById(`article-${id}`);
-                                        if (articleEl) {
-                                            articleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                        }
-                                    }
+                                    if (window.innerWidth < 1024) setShowToc(false);
+                                    goToArticle(id);
                                 }}
                             />
                         </div>
@@ -208,7 +249,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                 </aside>
 
                 {/* Main content: Articles */}
-                <main className="flex-1 min-w-0">
+                <main className="flex-1 min-w-0" onClickCapture={followWithinLaw}>
                     <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                         <Breadcrumbs lawName={data.law.name} />
                         <div className="flex items-center gap-2">
@@ -237,17 +278,14 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                     <div className="mb-4">
                         <ArticleSearch
                             lawId={lawId}
-                            onResultClick={(articleId) => {
-                                setActiveArticle(articleId);
-                                window.history.pushState(null, '', `#article-${articleId}`);
-                                const el = document.getElementById(`article-${articleId}`);
-                                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }}
+                            onResultClick={goToArticle}
                         />
                     </div>
                     <div className={fontSize}>
                         <ArticleViewer
                             articles={data.articles}
+                            laterPages={laterPages}
+                            onShowPage={loadPage}
                             activeArticle={activeArticle}
                             lawId={lawId}
                             lawName={data.law.name}
@@ -256,14 +294,9 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                         />
                     </div>
                     <KeyboardShortcuts
-                        articles={data.articles}
+                        articles={listed}
                         activeArticle={activeArticle}
-                        onArticleChange={(articleId) => {
-                            setActiveArticle(articleId);
-                            window.history.pushState(null, '', `#article-${articleId}`);
-                            const el = document.getElementById(`article-${articleId}`);
-                            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }}
+                        onArticleChange={goToArticle}
                         onFocusSearch={() => searchInputRef.current?.focus()}
                         lawId={lawId}
                     />
