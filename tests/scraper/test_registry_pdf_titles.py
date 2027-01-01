@@ -13,6 +13,7 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -131,3 +132,16 @@ def test_retired_entries_name_the_id_that_holds_the_law(laws):
     assert not [
         law["id"] for law in laws if "duplicate_of" in law and law not in retired
     ]
+
+
+def test_no_entry_has_the_placeholder_date(laws):
+    """The saver skips a law dated 1900-01-01: ``218`` had no text because of it."""
+    dates = {law["id"]: date.fromisoformat(law["publication_date"]) for law in laws}
+    assert not [law_id for law_id, day in dates.items() if day == date(1900, 1, 1)]
+
+
+def test_an_abrogated_law_says_since_when(laws):
+    for law in laws:
+        if law["status"] == "abrogated":
+            end = date.fromisoformat(law["abrogation_date"])
+            assert end > date.fromisoformat(law["publication_date"]), law["id"]
