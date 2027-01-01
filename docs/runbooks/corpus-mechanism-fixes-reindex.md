@@ -33,6 +33,11 @@ way with its own `--name` and `--command`.
 > 01-01-2027, and the read-only `check_source_parity` post-verify are in
 > [`federal-fiscal-laws-source-parity.md`](./federal-fiscal-laws-source-parity.md).
 
+> **Numbers that show another article's text (2027-01-01).** Laws indexed in
+> February 2026 and not since answer «76» with the text of «76 BIS 1» and lack
+> every suffixed article. The check, the list of laws and the steps are in
+> [`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md).
+
 Operator runbook for the side-effectful backfills that three data-quality
 mechanism fixes on branch `fix/lfpdppp-transitorio-collision` deliberately do
 **not** perform. These are corpus-wide (not one-law) fixes, so they live here

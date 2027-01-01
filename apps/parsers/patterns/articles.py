@@ -7,24 +7,47 @@ import re
 from typing import List, Optional, Pattern, Tuple
 
 # Latin ordinal suffixes of inserted articles ("82-Bis", "5 Ter", "82-Quáter").
-# Case-insensitive so "BIS" in all-caps statutes also matches.
+# Case-insensitive so "BIS" in all-caps statutes also matches. The list is what
+# the Chamber of Deputies prints, slips included: «Artículo 15 Sextus» (LFPED),
+# «78 Novodecies» (Ley de Aviación Civil), «84 Sexíes» (Ley General de
+# Víctimas), «135 Sexties» (LGDNNA). A suffix missing here is read as the plain
+# number, and its article is then lost as a duplicate of it.
 LATIN_SUFFIX_PATTERN = (
-    r"(?i:Bis|Ter|Qu[áa]ter|Quinquies|Quintus|Sexies|Septies|Octies|Nonies|Decies)"
+    r"(?i:Bis|Ter|Qu[áa]ter|Quinquies|Quintus|Sex[íi]es|Sexties|Sextus|"
+    r"Septies|S[ée]ptimus|Octies|Octavus|Nonies|Nonus|Novenus|"
+    r"(?:Un|Duo|Ter|Tre|Quater|Quin|Quinquies|Sex|Sexies|Sept|Septen|Septies|"
+    r"Octo|Octies|Novo|Nonies)?Decies|Vicies)"
 )
 
-# The ordinal a single-digit article number is printed with ("1o.", "1º.").
-ORDINAL_MARK = r"(?:o|º|°)"
+# The ordinal a single-digit article number is printed with ("1o.", "1º.",
+# and "1/o." in the army's statutes).
+ORDINAL_MARK = r"(?:/?o|º|°)"
 
 # A heading is never followed by the words that continue a cross-reference:
 # «Artículo 192 de este Código.» at the start of a line is a wrapped
 # reference. It opened a bogus Artículo 192 inside CFF 173, cutting 173 and
 # dropping the real 192 as a duplicate. Other text right after the number
 # («ARTÍCULO 5 Esta Ley», found in state laws) is still a heading.
+# «Artículo 27 Constitucional en Materia Minera» opened a bogus Artículo 27 in
+# the nuclear law (``207``), and «ARTÍCULO 225 DEL CÓDIGO PENAL FEDERAL», in a
+# decree's title, one in the Ley Nacional de Ejecución Penal.
 NOT_PROSE = (
-    r"(?!\s*,|\s+(?:de|del|y|e|o|u|en|al|a|que|fracci[óo]n|fracciones|"
+    r"(?!\s*[,;]|\s+(?:de|del|DE|DEL|y|e|o|u|en|al|a|que|fracci[óo]n|fracciones|"
     r"p[áa]rrafos?|incisos?|apartados?|numeral|primer|segundo|tercer|"
-    r"[úu]ltimo|antes|anterior|siguiente)\b)"
+    r"[úu]ltimo|antes|anterior|siguiente|[Cc]onstitucional(?:es)?)\b)"
 )
+
+
+# «Artículo 1,000.-» (Ordenanza General de la Armada) is Artículo 1000. Read
+# digit by digit it is «Artículo 1», and 400 articles share that number.
+_THOUSANDS_HEADING_RE = re.compile(
+    r"^(\s*(?:Art[íi]culo|ART[ÍI]CULO)\s+\d{1,2}),(\d{3})(?=\s*\.)"
+)
+
+
+def join_thousands(line: str) -> str:
+    """``line`` with the thousands comma of an article heading's number removed."""
+    return _THOUSANDS_HEADING_RE.sub(r"\1\2", line)
 
 
 def compile_article_patterns() -> List[Pattern]:
@@ -39,18 +62,26 @@ def compile_article_patterns() -> List[Pattern]:
     """
     latin = LATIN_SUFFIX_PATTERN
     o = ORDINAL_MARK
+    # «Artículo 249 Bis 1.-» (LGSM), «Artículo 350 BIS-6.-» and «Artículo 77
+    # bis 35 A.-» (Ley General de Salud): each is an article of its own, never
+    # a repeat of the plain «Bis». The number must be taken whole, so «Artículo
+    # 46 Bis 3 de la presente Ley» cannot fall back to a heading «46 Bis».
+    numbered = rf"{latin}(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?(?!\w)(?!(?:\s+|-)\d)"
     # A letter suffix may carry a Latin one after it: «Artículo 1o.-A BIS.-»
-    # (LIVA), «Artículo 18-H QUÁTER.» (LIVA), «Artículo 32-B Ter.» (CFF).
-    lettered_tail = rf"(?:\s*-?\s*({latin})(?!\w))?"
+    # (LIVA), «Artículo 18-H QUÁTER.» (LIVA), «Artículo 87-C Bis 1.-» (LGOAAC).
+    lettered_tail = rf"(?:\s*-?\s*({numbered}))?"
+    # A letter after a space: «5 A.» (LSS), «228 b.-» (LGTOC). «1 o.» is the
+    # ordinal of a one-digit number, «228 o.-» the letter.
+    spaced_letter = r"([A-Za-np-z]|(?<=\d\d\s)o)"
     patterns = []
     for word in (r"Art[íi]culo", r"ART[ÍI]CULO"):
         patterns += [
             # Latin suffix after a dash: Artículo 82-Bis, 82-Ter, 82-Quáter.
             # Must precede the lettered patterns, which would otherwise read
             # "82-Bis" as article "82-B" (LISR 82-Bis/Ter/Quáter → 82-B/T/Q).
-            rf"^{word}\s+(\d+){o}?\.?\s*-\s*({latin}(?:\s+\d+)?)(?!\w){NOT_PROSE}",
+            rf"^{word}\s+(\d+){o}?\.?\s*-\s*({numbered}){NOT_PROSE}",
             # Latin suffix after a space: Artículo 5 Bis, Artículo 5o. Bis 1
-            rf"^{word}\s+(\d+{o}?\.?)\s+({latin}(?:\s+\d+)?)(?!\w){NOT_PROSE}",
+            rf"^{word}\s+(\d+{o}?\.?)\s+({numbered}){NOT_PROSE}",
             # Lettered after the ordinal's full stop: «Artículo 1o.-A.-»,
             # «Artículo 4o.-A.», «Artículo 1o. -B.-» (the Chamber's PDFs
             # sometimes print a space before the dash). ".-" is also the
@@ -63,17 +94,22 @@ def compile_article_patterns() -> List[Pattern]:
             # «Artículo 17 -B.-». The letter must stand alone so "27-Bis"
             # never reads as "27-B".
             rf"^{word}\s+(\d+)\s*{o}?\s*-([A-Z])(?!\w){lettered_tail}\.?{NOT_PROSE}",
-            # Lettered with a space: «Artículo 5 A.», «Artículo 286 N.» (LSS).
-            # The letter's full stop is required: «Artículo 5 A la…» is prose.
-            rf"^{word}\s+(\d+){o}?\s+([A-Z])(?=\.)",
+            # Lettered with a space: «Artículo 5 A.», «Artículo 286 N.» (LSS),
+            # «Artículo 69 C Bis.-» (LFPA). The full stop is required:
+            # «Artículo 5 A la…» is prose.
+            rf"^{word}\s+(\d+){o}?\s+{spaced_letter}(?:\s+({numbered}))?(?=\s*\.)",
         ]
+    # A suffix the patterns above refused belongs to a wrapped reference, and
+    # the plain patterns must refuse it too. «Artículo 27-A de esta Ley» is not
+    # «Artículo 27»; «Artículo 33 Bis de esta Ley;» opened a bogus Artículo 33
+    # inside article 11 of the Ley General de Sociedades Cooperativas, and the
+    # real 33 was dropped as its duplicate.
+    not_suffixed = rf"(?!{o}?-[A-Z](?![^\W\d_]))(?!{o}?\s*\.?\s*-?\s*{latin}(?!\w))"
     patterns += [
         # Standard: Artículo 5, Artículo 5., Artículo 1o.-, Artículo 5o
-        # («Artículo 27-A de esta Ley», a wrapped reference the lettered
-        # patterns refused, is not «Artículo 27» either.)
-        rf"^Art[íi]culo\s+(\d+(?!\d)[o]?(?!-[A-Z](?![^\W\d_]))\.?){NOT_PROSE}",
+        rf"^Art[íi]culo\s+(\d+(?!\d){not_suffixed}[o]?\.?){NOT_PROSE}",
         # Uppercase: ARTICULO 5
-        rf"^ART[ÍI]CULO\s+(\d+(?!\d)[o]?(?!-[A-Z](?![^\W\d_]))\.?){NOT_PROSE}",
+        rf"^ART[ÍI]CULO\s+(\d+(?!\d){not_suffixed}[o]?\.?){NOT_PROSE}",
         # Abbreviated: Art. 5
         r"^Art\.\s+(\d+)",
     ]

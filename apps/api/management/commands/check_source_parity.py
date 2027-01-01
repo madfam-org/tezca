@@ -86,6 +86,24 @@ def served_from_records(records):
     return served
 
 
+def served_from_es(law_id):
+    """``{article_id: text}`` of the substantive articles Elasticsearch holds."""
+    from apps.api.config import INDEX_NAME, es_client
+
+    res = es_client.search(
+        index=INDEX_NAME,
+        query={"match_phrase": {"law_id": law_id}},
+        source=["article", "text", "is_transitorio", "law_id"],
+        size=ES_MAX_DOCS,
+    )
+    rows = [
+        hit["_source"]
+        for hit in res["hits"]["hits"]
+        if hit["_source"].get("law_id") == law_id
+    ]
+    return served_from_records(rows)
+
+
 class Command(BaseCommand):
     help = (
         "Read-only: compare a law's served articles with its official text "
@@ -148,22 +166,6 @@ class Command(BaseCommand):
             pdf.write_bytes(response.content)
             return official_text_from_pdf(pdf)
 
-    def _served_from_es(self, law_id):
-        from apps.api.config import INDEX_NAME, es_client
-
-        res = es_client.search(
-            index=INDEX_NAME,
-            query={"match_phrase": {"law_id": law_id}},
-            source=["article", "text", "is_transitorio", "law_id"],
-            size=ES_MAX_DOCS,
-        )
-        rows = [
-            hit["_source"]
-            for hit in res["hits"]["hits"]
-            if hit["_source"].get("law_id") == law_id
-        ]
-        return served_from_records(rows)
-
     def _served_from_api(self, base, law_id):
         rows, page = [], 1
         while True:
@@ -194,7 +196,7 @@ class Command(BaseCommand):
             return served_from_records(rows), "json"
         if options["corpus_api"]:
             return self._served_from_api(options["corpus_api"], law_id), "api"
-        return self._served_from_es(law_id), "elasticsearch"
+        return served_from_es(law_id), "elasticsearch"
 
     def _version_note(self, law_id, last_reform):
         """Say whether the official text is the one the corpus should serve."""
