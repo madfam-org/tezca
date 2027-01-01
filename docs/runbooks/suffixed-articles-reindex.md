@@ -423,16 +423,17 @@ SHA-256. Each matched its dry run, and the index holds the text of the new parse
 was lost. The false passage leaves the number (`6`) and stays in the list as `6-dup1`. The
 other three of the 15 (`lpab`, `lcf`, `lfisan`) were in the 16.
 
-**LISR lost the file of its 2026 text.** The version in force until 2026-12-31 had its own
+**LISR lost the file of its 2026 text, and has it again since 21:21 UTC.** The version in force until 2026-12-31 had its own
 XML, `mx-fed-lisr-v2.xml`, and the 2027 text was in `mx-fed-lisr-v2-2027-01-01.xml`.
 `IngestionPipeline.xml_file_name` uses the dated name only while the reform is still to come,
 so on 2027-01-01 the load wrote the 2027 text over the 2026 one. The backup of the run held
-the current version only. The text served is right, and no endpoint reads the older file, but
-both versions now point to the 2027 text. It can be rebuilt: `raw/lisr_extracted.txt` is the
-official text with the reforms to 01-04-2024, the last one before 13-11-2026. Parsed in a
-trial, it gives 236 articles (grade A), and the 29 that differ from the 2027 text are the
-ones that reform changed. Writing it back is open. **Before a load, back up the file of every
-version, not only the current one.**
+the current version only. The text served was right, and no endpoint reads the older file. On the
+owner's word the text was parsed again from `raw/lisr_extracted.txt`, the official text with
+the reforms to 01-04-2024, the last one before 13-11-2026: 236 articles and 25 transitory ones
+(grade A). The 29 articles that differ from the 2027 text are the ones that reform changed. It
+is `federal/mx-fed-lisr-v2-until-2026-12-31.xml`, and the version of 2013-12-11 points to it
+(job `12598f43`; nothing indexed, the 2027 file not touched). **Before a load, back up the file
+of every version, not only the current one.**
 
 **Still not served:**
 
@@ -440,7 +441,17 @@ version, not only the current one.**
   «Se establecen las siguientes disposiciones transitorias de la Ley…».
 - «ARTICULO TRANSITORIO.- El presente decreto…» on one line: one in `ccom` (DOF 23-01-1981)
   and one in `cpf` (DOF 24-03-1944).
-- One transitory article of `lce`, read by #371: that law needs one more load.
+- Three articles in force that no parser reads yet: `lft` 353-Ñ and `lgoaac` 87-Ñ (Ñ becomes N
+  in the id, so they count as repeats of 353-N and 87-N), and `lgoaac` 81-B, printed
+  «Artículo 81- B.-» and read as Artículo 81.
+
+**Do not load `lftse` again with the parser of #371.** The second line of its page header is
+«ARTÍCULO 123 CONSTITUCIONAL», and the parser cuts the article there on every page (Artículo 43:
+448 characters of 5,586). Its index, from an older load, is complete.
+
+**Title and chapter are wrong in most laws.** The parser writes every heading before the first
+article, so the articles of 297 of the 319 federal laws with 10 or more hang from the last one
+(all of LISR from «TÍTULO VII, CAPÍTULO XII»). Numbers and texts are not affected.
 
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
