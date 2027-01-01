@@ -16,11 +16,17 @@ Id scheme (public; the API exposes it as ``article_id``):
   the first TRANSITORIOS section, each restarting at "Primero"):
   ``"T-R2-1"``, ``"T-R3-4"``. Every transitorio id starts with ``"T-"``.
 
+A state file can claim a number before the law does: with a recital
+(«PRIMERO.- Que…»), a table row («CUARTO DE MÁQUINAS») or an article its
+recitals quote from another law. ``split_from_the_law`` finds those copies;
+the number stays with the article of the law.
+
 This module is pure (lxml + re, no Django) so it can be unit-tested directly
 and reused by any indexer.
 """
 
 import re
+from bisect import bisect_left
 
 from apps.parsers.patterns.articles import ordinal_to_number
 from apps.parsers.patterns.structure import TRANSITORIO_ORDINAL_PATTERN
@@ -256,14 +262,148 @@ def _same_provision(first, second):
     return a[:_SAME_PROVISION_PREFIX] == b[:_SAME_PROVISION_PREFIX]
 
 
+# «Se reforma, en Decreto No. 308, publicado en el Periódico Oficial…»: Nuevo
+# León prints these notes after the law, each under the number it reforms.
+_REFORM_NOTE_RE = re.compile(
+    r"^\W*(?:se\s+)?(?:reform|adicion|derog|modific)[a-z]*\b"
+    r"(?:(?!\b(?:ley|art[íi]culo|c[óo]digo|reglamento)\b).){0,250}?"
+    r"\bdecreto\s+(?:n[úu]m|no\b|\d).{0,40}?\bpublicad",
+    re.IGNORECASE | re.DOTALL,
+)
+
+# "8", "1o", "27-A", "11-Bis 3": the number an id claims, and its suffix.
+_NUMBERED_ID_RE = re.compile(r"^(\d+)[oº°]?(-.+)?$")
+
+
+def _claimed_number(art):
+    """``(number, suffix)`` for a substantive article id; ``None`` otherwise."""
+    if art["is_transitorio"]:
+        return None
+    match = _NUMBERED_ID_RE.match(art["article_id"])
+    if not match:
+        return None
+    return int(match.group(1)), (match.group(2) or "").lower()
+
+
+def _opens_with_its_ordinal(art):
+    """True if the text still opens with the ordinal word of its own number.
+
+    The parser of the state files opened an article at any line starting with
+    such a word, and left the word in the text. A heading «Artículo 4.-» is
+    taken out of the text, so «CUARTO DE MÁQUINAS» under the number 4 was never
+    headed «Artículo 4».
+    """
+    number, suffix = _claimed_number(art)
+    match = _ORDINAL_WORD_RE.match(art["text"].lstrip())
+    if suffix or not match:
+        return False
+    word = match.group(0).lower().rstrip("s")
+    if word in ("único", "unico", "única", "unica"):
+        return number == 1
+    return ordinal_to_number(word) == number
+
+
+def _reads_as_an_article(text):
+    """False for a reform note and for an index line that is a page number."""
+    return bool(re.search(r"[^\W\d_]", text)) and not _REFORM_NOTE_RE.match(text)
+
+
+def _run_lengths(keys):
+    """For each key, the length of the longest rising run that ends with it."""
+    tails, lengths = [], []
+    for key in keys:
+        position = bisect_left(tails, key)
+        tails[position : position + 1] = [key]
+        lengths.append(position + 1)
+    return lengths
+
+
+def _numbering_body(claims):
+    """``(positions, length)``: the claims on the longest run of rising numbers.
+
+    When several runs are as long, every claim on one of them counts, so two
+    copies that fit equally well are both in the body. An earlier start of such
+    a run is skipped if fewer than half of its numbers follow there: it is an
+    «Artículo 1» of another law, quoted before the law's own. A file that holds
+    several whole laws (eight Yucatán towns in one record) keeps its first.
+    """
+    keys = [(number, 1 if suffix else 0) for number, suffix in claims]
+    onwards = _run_lengths([(-n, -s) for n, s in reversed(keys)])[::-1]
+    longest = max(onwards, default=0)
+
+    def on_a_longest_run(start):
+        return [
+            i
+            for i, before in enumerate(_run_lengths(keys[start:]), start)
+            if before + onwards[i] - 1 == longest
+        ]
+
+    starts = [i for i, length in enumerate(onwards) if length == longest]
+    start = starts[0] if starts else 0
+    body = on_a_longest_run(start)
+    for later in starts[1:]:
+        if 2 * len({keys[i] for i in body if start <= i < later}) >= longest:
+            break
+        start = later
+    return on_a_longest_run(start), longest
+
+
+def split_from_the_law(articles):
+    """``(displaced, worded)``: the nodes that are not articles of the law.
+
+    The law's own articles are those that keep the numbering in order, leaving
+    out the nodes that only open with an ordinal word, the index lines that
+    only hold a page number and the notes that list reforms. Each number goes
+    to the first of its copies that fits that order.
+
+    ``displaced``: indices of what claims a number before the law does, and of
+    everything numbered before its Artículo 1. ``worded``: indices of the other
+    nodes that only open with an ordinal word; none of them is an article.
+
+    Both are empty in a file that repeats no number, and in an instrument
+    numbered in words («PRIMERO… DÉCIMO», with an article of another law quoted
+    in between).
+    """
+    claims = [_claimed_number(art) for art in articles]
+    numbered = [i for i, claim in enumerate(claims) if claim]
+    if len({claims[i] for i in numbered}) == len(numbered):
+        return set(), set()
+
+    worded = {i for i in numbered if _opens_with_its_ordinal(articles[i])}
+    headed = [
+        i
+        for i in numbered
+        if i not in worded and _reads_as_an_article(articles[i]["text"])
+    ]
+    positions, length = _numbering_body([claims[i] for i in headed])
+    body = [headed[position] for position in positions]
+    in_words = max(_run_lengths([claims[i] for i in sorted(worded)]), default=0)
+    opening = [claims[i] for i in body if not claims[i][1]][:2]
+    if length <= in_words and opening != [(1, ""), (2, "")]:
+        return set(), set()
+
+    owners = {}
+    for i in body + headed:
+        owners.setdefault(claims[i], i)
+    displaced = {i for i in numbered if i < owners.get(claims[i], -1)}
+    displaced.update(i for i in worded if i < body[0])
+    article_one = owners.get((1, ""))
+    if article_one in body:
+        displaced.update(i for i in numbered if i < article_one)
+    return displaced, worded - displaced
+
+
 def resolve_article_ids(articles, has_numeric_articles, warn=None):
     """Make article ids unique without ever letting one overwrite another.
 
     ``articles`` are dicts in document order carrying at least ``article_id``,
     ``is_transitorio`` and ``text``. Returns a new list. Rules, in order:
 
-    1. The first node to claim a substantive id owns it. Substantive ids never
-       change (``lfpdppp-8`` stays Artículo 8).
+    1. The first node to claim a substantive id owns it, unless the law prints
+       that article later (``split_from_the_law``): the earlier copy is then
+       suffixed ``-dupN``. In a law with headed articles, a node that only
+       opens with an ordinal word owns none. Substantive ids never change
+       (``lfpdppp-8`` stays Artículo 8).
     2. Legacy XMLs (generated by the pre-#218 parser) serialise transitorios as
        ``<num>Artículo N</num>`` nodes whose TEXT opens with the ordinal
        heading ("Octavo.- …"). A non-transitorio node whose id is already
@@ -289,12 +429,25 @@ def resolve_article_ids(articles, has_numeric_articles, warn=None):
     seen_transitorio = False
     content_block = 0
     content_last = None
+    displaced, worded = (
+        split_from_the_law(articles) if has_numeric_articles else (set(), set())
+    )
 
-    for original in articles:
+    for position, original in enumerate(articles):
         art = dict(original)
         aid = art["article_id"]
+        if position in displaced:
+            dup_counts[aid] = dup_counts.get(aid, 0) + 1
+            art["article_id"] = f"{aid}-dup{dup_counts[aid]}"
+            warn(
+                f"article '{aid}' is printed before the law's own article "
+                f"{aid}; indexing as '{art['article_id']}'"
+            )
+            by_id[art["article_id"]] = art
+            resolved.append(art)
+            continue
         is_dup_substantive = not art["is_transitorio"] and (
-            aid in substantive_ids or f"{aid}o" in substantive_ids
+            aid in substantive_ids or f"{aid}o" in substantive_ids or position in worded
         )
 
         if (
@@ -316,6 +469,7 @@ def resolve_article_ids(articles, has_numeric_articles, warn=None):
                     text=remainder or art["text"],
                 )
                 aid = new_id
+                is_dup_substantive = False
             elif is_dup_substantive and resolved and resolved[-1]["is_transitorio"]:
                 previous = resolved[-1]
                 warn(
@@ -329,10 +483,11 @@ def resolve_article_ids(articles, has_numeric_articles, warn=None):
                 previous["text"] = f"{previous['text'].rstrip()}{glue}{art['text']}"
                 continue
 
-        if aid in by_id:
-            prior = by_id[aid]
+        if aid in by_id or is_dup_substantive:
+            prior = by_id.get(aid)
             if (
-                art["is_transitorio"]
+                prior
+                and art["is_transitorio"]
                 and prior["is_transitorio"]
                 and _same_provision(prior["text"], art["text"])
             ):
