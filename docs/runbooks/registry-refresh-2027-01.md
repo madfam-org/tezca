@@ -323,6 +323,10 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
 - **A new law that starts later than its publication** is dated by its publication
   (`apps/ingestion/db_saver.py`; `reforms_in_force` covers reforms only). Step 5b corrects
   two by hand.
+- **Two reforms are served as in force since their publication, and started on
+  2027-01-01**: `ladua` (DOF 2026-10-23) and `lfd` (DOF 2026-11-13), each by its first
+  transitorio. Only `lisr` has `reforms_in_force` in the registry. An entry for these two
+  works from their next ingest on; the versions already stored need their own correction.
 - **`lfiiedb`, transitorio 1**, carries the second article of its decree, which reforms the
   Ley Federal de Presupuesto y Responsabilidad Hacendaria. The articles of the law itself
   are right.
