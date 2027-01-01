@@ -526,8 +526,8 @@
             "status": "abrogated",
             "category": "energy",
             "remote_path": "abro/lhidro/LHidro_abro.pdf",
-            "notes": "Abrogated by the decree in DOF 18-03-2025, which issued the Ley del Sector Hidrocarburos (lsh). This entry pointed at LSH.pdf until 2027-01-01. Checked against the title printed in the official PDF, 2027-01-01.",
-            "abrogation_date": "2025-03-18"
+            "notes": "Abrogated from 19-03-2025 by the decree in DOF 18-03-2025, which issued the Ley del Sector Hidrocarburos (lsh). This entry pointed at LSH.pdf until 2027-01-01. Checked against the title printed in the official PDF, 2027-01-01.",
+            "abrogation_date": "2025-03-19"
         },
         {
             "id": "lie",

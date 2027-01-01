@@ -5,9 +5,8 @@ Operator runbook for the registry correction of 2027-01-01. The code and
 marked **write** change Postgres, Elasticsearch or storage. Run them only on the
 owner's explicit word. None of them is a side effect of a merge.
 
-**Steps 4 and 5 (`lie` and `lacp`) were run on 2027-01-01**, see «Run of 2027-01-01». The
-rest has not been run: do not repeat those two, and leave `lie` and `lacp` out of the list
-in step 2.
+**All of it was run on 2027-01-01**, see the two runs below. Do not run it again. It left
+one thing open: some old transitory articles are no longer served («Open items»).
 
 ## What is wrong
 
@@ -47,7 +46,7 @@ states say what each one is.
 | `lacp` | Ley de Adquisiciones, Arrendamientos y Servicios del Sector Público | Ley de Ahorro y Crédito Popular (2001-06-04) | `pdf/LACP.pdf`, 232 | 5 |
 | `lce` | Ley de Comercio Exterior, with a dead URL | The same law | `pdf/LCE.pdf`, 109 | 6 |
 | `lpi` | Ley Federal de Protección a la Propiedad Industrial, which is `lfppi` | Ley de la Propiedad Industrial, abrogated 2020-11-05 | `abro/lpi/LPI_abro.pdf`, 330 | 7 |
-| `lh` | Ley del Sector Hidrocarburos, which is `lsh` | Ley de Hidrocarburos, abrogated 2025-03-18 | `abro/lhidro/LHidro_abro.pdf`, 132 | 7 |
+| `lh` | Ley del Sector Hidrocarburos, which is `lsh` | Ley de Hidrocarburos, abrogated 2025-03-19 | `abro/lhidro/LHidro_abro.pdf`, 132 | 7 |
 | `lgamvlv` | …Libre de Violencia | …Libre de Violencias | `pdf/LGAMVLV.pdf` | 6 |
 | `lif_2026` | Ley de Ingresos 2026, in force | Abrogated 2027-01-01, in the Chamber's index | `pdf/LIF_2026.pdf` | 6 |
 
@@ -328,6 +327,35 @@ Two things follow from stopping here:
   step 9.
 - The procurement law has no category until step 6: `lacp` was holding «administrative».
 
+## Second run of 2027-01-01 (steps 6, 7 and 8, on the owner's word)
+
+On the image of `bdddf13`, while
+[`registry-refresh-2027-01.md`](./registry-refresh-2027-01.md) ran on other laws. Step 9
+was run from that runbook: the registry copy in storage equals the one in the image.
+
+| Step | Jobs | Result |
+| --- | --- | --- |
+| 6 | `e28bd703`, `b83a8fd9`, `4edeb24c`, `75725cb0` | 16 of 16 laws, grade A, each with the number of articles of step 6 |
+| 7 | `b1bb6684` | `lpi` 330 articles and `lh` 132, both «abrogada» |
+| 8a | `26ae92b5`, `5146ec16`, `6de18655`, `df9a7a97` | No id refused. No note, alert, list or webhook filter on any of the 16 |
+| Rows kept | `4e81bfe7` | 16 laws, 17 versions, 814 references |
+| 8, not in the steps | `694baad1` | 8 references unlinked before the removal, see below |
+| 8b | `f8419107`, `96c9e12e`, `460600b9`, `cf00af36` | 16 of 16 removed |
+| 10 | `791d51d1` and `check_source_parity` | 0 of 18 laws with a fault; `lce`, `lpi`, `lh` and `laassp` match their PDF article by article. No row, reference or document left under the 16 ids, and no reference points to a missing law |
+
+- **Steps 6 and 8 were split into four jobs each**, of four ids. Nothing else changed in
+  the commands.
+- **Eight references were unlinked, not moved.** Four cite the Ley de Ingresos of 2014
+  and `lif` would have sent them to the law of 2026. Four cite the competition law of
+  1992 and `lfc` would have sent them to the one of 2014. Rows 970, 1766, 2667 and 4628;
+  2626, 2628, 5931 and 5933.
+- **`remove_law_id` prints the law and its versions, not the references** it deletes or
+  moves. They were saved first, all in `ops-staging/registry-before/rows-step8.json`.
+- The 177 references to `lftaip` cite the telecommunications law of 2014, which is not
+  in the corpus. They are unlinked.
+- The staged PDFs were deleted. `ops-staging/registry-before/` holds the previous XML of
+  15 laws more.
+
 ## Rehearsal of 2027-01-01
 
 These commands ran in order on a throwaway copy: SQLite, local storage and a stand-in
@@ -385,6 +413,16 @@ It does not notice a PDF that changes after the title was stored: a law renamed 
 reform, as `lgamvlv` was, or a code the Chamber gives to another law, as `LFC`.
 
 ## Open items (found on the way, not done here)
+
+- **Old transitory articles are missing.** The parser reads «PRIMERO.-» as a transitory
+  article (`compile_ordinal_article_patterns` in `apps/parsers/patterns/articles.py`), not «ARTÍCULO
+  PRIMERO.-», as older decrees print it. The text before today kept those passages inside
+  a neighbouring article; the text of today leaves them out. Seen in `lbogm` (transitories
+  3 and 5 to 8 of the decree of 2005), `lagra` (from the decree of 1992), `lce`, and most
+  in `liva`, which was parsed again on 2026-12-11: its second id `iva` was the last place
+  that served them. The articles of the laws themselves are complete. Other laws parsed
+  since December can have the same gap: not measured. In `lbogm`, `T-1` to `T-9` are of a
+  later decree, not of the law.
 
 The laws missing from the registry, the dead addresses, `pef_2026`, the wrong dates and
 the Ley de la Industria Eléctrica were corrected in the registry the same day. Production
