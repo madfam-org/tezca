@@ -1,6 +1,8 @@
 """``load_law_texts`` gives a text to laws that serve a name and no articles."""
 
+import importlib
 import io
+import sys
 import zipfile
 from datetime import date
 from unittest.mock import patch
@@ -9,7 +11,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from apps.api.management.commands import index_laws, load_law_texts
+from apps.api.management import commands
 from apps.api.models import CrossReference, Law, LawVersion
 from apps.api.storage import LocalStorageBackend
 
@@ -89,7 +91,24 @@ def storage(tmp_path):
 
 
 @pytest.fixture
-def es(storage, monkeypatch):
+def loader(monkeypatch):
+    """The real command on the real ``index_laws``, for one test.
+
+    ``tests/pipeline/test_index_laws.py`` imports ``index_laws`` under a mocked
+    Django and leaves that module loaded. Importing either command at the top of
+    this file would hand that test the real one, as it is collected later.
+    """
+    for name in ("index_laws", "load_law_texts"):
+        path = f"{commands.__name__}.{name}"
+        if path in sys.modules:
+            monkeypatch.setattr(commands, name, sys.modules[path])
+            monkeypatch.delitem(sys.modules, path)
+    importlib.import_module(f"{commands.__name__}.index_laws")
+    return importlib.import_module(f"{commands.__name__}.load_law_texts")
+
+
+@pytest.fixture
+def es(storage, monkeypatch, loader):
     fake = FakeES()
     fake.docs["15_4-7"] = {"law_id": "15_4", "article": "7", "text": "Séptimo"}
 
@@ -97,10 +116,10 @@ def es(storage, monkeypatch):
         key = path.removeprefix("data/")
         return storage.get(key).decode() if storage.exists(key) else None
 
-    monkeypatch.setattr(load_law_texts, "es_client", fake)
-    monkeypatch.setattr(load_law_texts, "get_storage_backend", lambda: storage)
-    monkeypatch.setattr(index_laws, "read_data_content", read)
-    with patch.object(index_laws.helpers, "bulk", fake.bulk):
+    monkeypatch.setattr(loader, "es_client", fake)
+    monkeypatch.setattr(loader, "get_storage_backend", lambda: storage)
+    monkeypatch.setattr(loader.index_laws, "read_data_content", read)
+    with patch.object(loader.index_laws.helpers, "bulk", fake.bulk):
         yield fake
 
 
