@@ -6,8 +6,8 @@ them only on the owner's explicit word. None of them is a side effect of a merge
 
 The laws, one per row, are in
 [`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
-before any step. **LFPC was repaired on 2027-01-01** (steps 3 and 4; see «Run of
-2027-01-01»). The other 306 laws are still wrong.
+before any step. **All of them were repaired on 2027-01-01**, in two runs (see «Run of
+2027-01-01» below). The state and municipal laws of step 7 have not been measured.
 
 ## What is wrong
 
@@ -186,8 +186,14 @@ starting the second; never paste them together.
 
    5a. The Chamber's site refuses the cluster, so the PDFs go in through storage.
    Outside the cluster, download each `official_url` of the CSV, note its SHA-256,
-   and put it in the documents bucket as `ops-staging/siblings/<law_id>.pdf`, the
-   way the run of 2026-12-11 did (recorded in the runbook above).
+   and put it in the documents bucket as `ops-staging/siblings/<law_id>.pdf`. No pod
+   shell is needed: most PDFs are already in the bucket under `raw/pdfs/`, and a job can
+   copy those whose SHA-256 is the official one. For the others, a job prints a
+   presigned `put_object` link with the file's `ContentMD5` and a short expiry, and
+   `curl -T` uploads the file from outside. The link accepts that file and no other.
+
+   Before staging a PDF, read the last decree's transitorios in it. The Chamber prints
+   a reform on publication, also when it enters into force months later.
 
    5b. **Write** (storage only): keep a copy of the XML a re-parse overwrites.
 
@@ -282,6 +288,41 @@ Left over: 233 of the 497 transitorios have ids such as `T-8-dup18`. The Februar
 does not say which decree each belongs to, so they are kept apart by a counter. Their
 text is there. Parsing LFPC again (step 5) gives 301 with proper ids.
 
+## Run of 2027-01-01 (the other federal laws, on the owner's word)
+
+Steps 1, 2, 5 and 6, on the image of the merge `d92faea`. Jobs were split in three or
+four parts that ran at the same time, one call of the command per law.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Federal laws compared with their stored text | 328 | 328 |
+| Laws with a fault | 309 | 0 |
+| Numbers showing another provision's text | 3,713 | 0 |
+| Suffixed articles missing | 4,177 | 0 |
+
+- **Indexed:** 331 laws, 60,802 documents, 2,451 stale ones pruned, no errors.
+- **Parsed again first:** the 51 laws marked `parse`, less `218`, which has no version in
+  the database and serves nothing. Grades A (45) and B (5), none quarantined.
+- **Parsed again afterwards, same fault:** `lftse`, `208_190118` and
+  `lrart3_mmce_300919`. The list had them as `index`, but their stored XML was cut too. In
+  `lftse` the page header cites «artículo 123», and 28 loose pieces of the law were
+  filed under that number.
+- **Parsed again, another fault (old text):** 14 laws whose official PDF was newer than
+  the stored one: `cpeum`, `lcm`, `lcne`, `lfpca`, `lfppi`, `lgcdc`, `lgcg`, `lgeepa`,
+  `lgipe`, `lgpgir`, `lgt`, `ligie_2022`, `lissfam`, `lviv`. LFPCA's reform of 09-06-2026
+  is in force, but its new maximum time limits apply only from about 2027-02-04 (third
+  transitorio).
+- **Checked against the official PDF:** 326 laws match article by article, the 67
+  parsed in this run against the PDF of the day and the rest against the stored copy
+  (same size as the official one, except LFDA and `lie`). `lacp` is the matter of
+  [`registry-law-identity.md`](./registry-law-identity.md). Three entries have no articles
+  (`176_210618`, `204`, `79`), and `rmf_2026` has no PDF there.
+- **Side effects of the parse:** the 67 laws went from status «unknown» to «vigente»,
+  lost the «DOF …» debris in their names, and, where there is a reform, got a version
+  dated by the last one.
+- **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
+  PDFs were deleted.
+
 ## Going back
 
 Steps 3, 4 and 6 do not change the stored XML: indexing again from the previous image
@@ -311,5 +352,15 @@ part of this branch.
   PDFs were registered twice. The registry was corrected on 2027-01-01; production
   follows when the steps of [`registry-law-identity.md`](./registry-law-identity.md)
   are run.
+- **LFDA is out of date, on purpose.** The stored text is older than the reform of
+  14-05-2026 (in force). The Chamber's PDF has that one, but also the reform of
+  18-12-2026 (arts. 114 Octies, 114 Nonies and 232 Septies), which enters into force 180
+  days after publication, about 2027-06-16. Parsing it now would serve those articles as
+  law. It needs the PDF current to 14-05-2026, or `reforms_in_force` plus that text.
+- **Start of validity of two versions.** `lfd` (DOF 13-11-2026) and `ladua` (DOF
+  23-10-2026) entered into force on 2027-01-01. Their versions say the publication date,
+  because `reforms_in_force` in the registry only covers LISR.
+- **Nothing notices a newer official PDF.** Comparing `content-length` of the Chamber's
+  files with the copies in `raw/pdfs/` found the 14 laws above, and LFDA, in a minute.
 - **Articles of a later decree still attached** to the last article of some old laws
   (`109`-17, `35`-21, `211`-207, `lperc`-131, `lritf`-145): not this fault.
