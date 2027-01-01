@@ -75,6 +75,17 @@ code of the cinematography law, cannot be used: it was a second id of `lfce`.
 
 A text published in parts takes the date of the first one, as the Chamber does.
 
+### Reforms that start after their publication
+
+`reforms_in_force` had only `lisr`. Each of these dates was read in the first transitorio
+of the decree, in the Chamber's PDF:
+
+| Id | Reform | In force since | Production |
+| --- | --- | --- | --- |
+| `ladua` | DOF 2026-10-23 | 2027-01-01 | Right text, dated from its publication: step 5c |
+| `lfd` | DOF 2026-11-13 | 2027-01-01 | Same |
+| `lfda` | DOF 2026-12-18 | 2027-06-16, «a los ciento ochenta días naturales siguientes» | Still the text before the reform, which is right («Open items») |
+
 ## Before starting
 
 1. This pull request is merged, after
@@ -130,7 +141,7 @@ The first line must be `lif_2027 active`. `None` means the old image is still ru
 stop. Keep the rest: it is what production holds today for these ids.
 
 ```bash
-tezca_job tezca-refresh-before 'python manage.py shell -c "from apps.api.models import Law; from apps.scraper.utils.law_registry import LawRegistry; R = LawRegistry(); e = R.get_by_id(\"lif_2027\"); print(e and e[\"id\"], e and e[\"status\"]); [print(l.official_id, l.status, l.category, [(str(v.publication_date), str(v.valid_from), str(v.valid_to), v.xml_file_path) for v in l.versions.all()], sep=\" | \") for l in Law.objects.filter(official_id__in=\"lif_2026 lif_2027 pef_2026 pef_2027 ledpde lgfacr lfca lfiiedb lfrcf lfrcf_200521 lmeum 152 103_220321 88_200521 215 218 ccf ccom lgtaip lgpdppso lielec\".split())]"'
+tezca_job tezca-refresh-before 'python manage.py shell -c "from apps.api.models import Law; from apps.scraper.utils.law_registry import LawRegistry; R = LawRegistry(); e = R.get_by_id(\"lif_2027\"); print(e and e[\"id\"], e and e[\"status\"]); [print(l.official_id, l.status, l.category, [(str(v.publication_date), str(v.valid_from), str(v.valid_to), v.xml_file_path) for v in l.versions.all()], sep=\" | \") for l in Law.objects.filter(official_id__in=\"lif_2026 lif_2027 pef_2026 pef_2027 ledpde lgfacr lfca lfiiedb lfrcf lfrcf_200521 lmeum 152 103_220321 88_200521 215 218 ccf ccom lgtaip lgpdppso lielec ladua lfd\".split())]"'
 ```
 
 ### 2. Stage the official PDFs
@@ -196,6 +207,14 @@ would put both in force since November 2026. Expect `[1, 1]`.
 
 ```bash
 tezca_job tezca-refresh-2027-start 'python manage.py shell -c "from apps.api.models import LawVersion as V; print([V.objects.filter(law__official_id=i).update(valid_from=\"2027-01-01\") for i in (\"lif_2027\", \"pef_2027\")])"'
+```
+
+5c. **Write** (database only): the two reforms of the table above that already started.
+Their text is right; only the days are not. Expect `ladua 1 1` and `lfd 1 1`: the start of
+the new version and the end of the one before.
+
+```bash
+tezca_job tezca-refresh-reform-start 'python manage.py shell -c "from apps.api.models import LawVersion as V; [print(i, V.objects.filter(law__official_id=i, publication_date=d).update(valid_from=\"2027-01-01\"), V.objects.filter(law__official_id=i, valid_to=d).update(valid_to=\"2027-01-01\")) for i, d in ((\"ladua\", \"2026-10-23\"), (\"lfd\", \"2026-11-13\"))]"'
 ```
 
 ### 6. The other laws (write)
@@ -270,6 +289,8 @@ next one:
 | `ccf` | 1928-05-26 and 2025-11-14 |
 | `ccom` | 1889-10-07 and 2025-11-14 |
 | `218` | One, 2000-10-19 |
+| `ladua` | 1995-12-15 and 2026-10-23, the second `valid_from` 2027-01-01 |
+| `lfd` | 1981-12-31 and 2026-11-13, the second `valid_from` 2027-01-01 |
 | `152`, `lfrcf_200521` | No row |
 
 `103_220321`, `88_200521`, `215` and `pef_2026` (and `lielec`) must say `abrogada`; the
@@ -304,7 +325,7 @@ The last one must not be found.
   printed by 8b.
 - **A text (step 6).** The copy of step 3, put back as
   `federal/mx-fed-<law_id>-v2.xml` and indexed with `dataops.reindex_law`.
-- **The dates (step 4).** The same command with each pair reversed.
+- **The dates (steps 4 and 5c).** The same command with each pair reversed.
 - **A new law (steps 5 to 7).** `remove_law_id --law-id <id> --reset`, read, then again
   with `--apply`.
 
@@ -339,10 +360,11 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
 - **A new law that starts later than its publication** is dated by its publication
   (`apps/ingestion/db_saver.py`; `reforms_in_force` covers reforms only). Step 5b corrects
   two by hand.
-- **Two reforms are served as in force since their publication, and started on
-  2027-01-01**: `ladua` (DOF 2026-10-23) and `lfd` (DOF 2026-11-13), each by its first
-  transitorio. Only `lisr` has `reforms_in_force` in the registry. An entry for these two
-  works from their next ingest on; the versions already stored need their own correction.
+- **`lfda` changes on 2027-06-16.** Its reform of 2026-12-18 is already in the Chamber's
+  PDF. Do not ingest this law before an API image with this registry is live: the text of
+  June would be served at once. Ingested later, it waits as a version of its own, and on
+  2027-06-16 the law must be indexed again with `dataops.reindex_law`: nothing switches by
+  itself.
 - **`lfiiedb`, transitorio 1**, carries the second article of its decree, which reforms the
   Ley Federal de Presupuesto y Responsabilidad Hacendaria. The articles of the law itself
   are right.
