@@ -7,8 +7,10 @@ stores its text, points its version in force at it and indexes it. A document
 with numbered articles is stored as XML, one without them as its whole text
 (see ``StateLawParser.parse_law``).
 
-It never touches a law that already has a numbered article in the index, and it
-leaves out a file that holds only a title. Nothing is overwritten: the texts go
+It never touches a law that already has a numbered article in the index, nor one
+that shows something the new text does not hold, and it leaves out a file that
+holds only a title. A law that shows only its transitorios or its clauses
+(«PRIMERO», «SEGUNDA») gets the whole document in their place. Nothing is overwritten: the texts go
 to keys of their own, and the path a version had before is kept next to them,
 so ``--undo`` can put it back.
 
@@ -36,6 +38,7 @@ from apps.api.config import es_client
 from apps.api.management.commands import index_laws
 from apps.api.models import Law
 from apps.api.storage import get_storage_backend
+from apps.parsers.raw_text import holds
 from apps.parsers.state_parser import StateLawParser
 
 GUARD_VARIABLE = "LOCAL_LEGAL_DATA_OPS"
@@ -113,6 +116,8 @@ class Command(BaseCommand):
             return "already loaded", None
         if self._has_numbered_articles(law_id):
             return "has articles, left as it is", law.name[:80]
+        if not holds(text, self._served(law_id)):
+            return "shows another text, left as it is", law.name[:80]
 
         # The cross-references a parse finds are rows too: roll them back with
         # the rest when this is a dry run, or when the index refuses the law.
@@ -186,18 +191,33 @@ class Command(BaseCommand):
 
     @staticmethod
     def _has_numbered_articles(law_id):
-        """A transitorio or a ``full_text`` document is not a numbered article."""
+        """An id such as «7» or «27-Bis» that is not a transitorio.
+
+        Asking only for the mark is not enough: the index of February 2026 has
+        no ``is_transitorio``, and there «PRIMERO» is one, or a clause.
+        """
         return bool(
             es_client.count(
                 index=index_laws.INDEX_ARTICLES,
                 query={
                     "bool": {
-                        "filter": [{"term": {"law_id": law_id}}],
-                        "must_not": [
-                            {"term": {"article": "full_text"}},
-                            {"term": {"is_transitorio": True}},
+                        "filter": [
+                            {"term": {"law_id": law_id}},
+                            {"regexp": {"article": "[0-9].*"}},
                         ],
+                        "must_not": [{"term": {"is_transitorio": True}}],
                     }
                 },
             )["count"]
         )
+
+    @staticmethod
+    def _served(law_id):
+        """The texts the law shows today."""
+        found = es_client.search(
+            index=index_laws.INDEX_ARTICLES,
+            query={"term": {"law_id": law_id}},
+            source=["text"],
+            size=1000,
+        )
+        return [hit["_source"]["text"] for hit in found["hits"]["hits"]]

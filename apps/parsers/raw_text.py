@@ -90,6 +90,21 @@ def is_title_only(text):
     return bool(_ELSEWHERE_RE.search(text)) or not _PROVISION_RE.search(text)
 
 
+def _word_runs(text, length=5):
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i : i + length]) for i in range(len(words) - length + 1)}
+
+
+def holds(text, parts, share=0.8):
+    """True when ``text`` says what ``parts`` say: 80 % of their runs of five words.
+
+    Not all of them: an article is stored without its heading, and its last
+    words next to the first ones of the following article make no run.
+    """
+    runs = set().union(*(_word_runs(part) for part in parts))
+    return len(runs & _word_runs(text)) >= share * len(runs)
+
+
 # A law served whole is one search document. Elasticsearch refuses to highlight
 # a field of more than 1,000,000 characters
 # (``index.highlight.max_analyzed_offset``), and the refusal fails the whole

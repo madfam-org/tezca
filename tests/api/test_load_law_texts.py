@@ -2,6 +2,7 @@
 
 import importlib
 import io
+import re
 import sys
 import zipfile
 from datetime import date
@@ -45,24 +46,31 @@ class FakeES:
 
     def _matching(self, query):
         query = query.get("bool", {"filter": [query]})
-        law_id = query["filter"][0]["term"]["law_id"]
-        skipped = query.get("must_not", [])
         return [
             key
             for key, doc in self.docs.items()
-            if doc.get("law_id") == law_id
-            and not any(self._is(key, doc, condition) for condition in skipped)
+            if all(self._is(key, doc, condition) for condition in query["filter"])
+            and not any(
+                self._is(key, doc, condition) for condition in query.get("must_not", [])
+            )
         ]
 
     @staticmethod
     def _is(key, doc, condition):
         if "ids" in condition:
             return key in condition["ids"]["values"]
-        ((field, value),) = condition["term"].items()
+        ((kind, test),) = condition.items()
+        ((field, value),) = test.items()
+        if kind == "regexp":
+            return bool(re.fullmatch(value, doc.get(field, "")))
         return doc.get(field) == value
 
     def count(self, index, query):
         return {"count": len(self._matching(query))}
+
+    def search(self, index, query, source, size):
+        found = self._matching(query)[:size]
+        return {"hits": {"hits": [{"_source": self.docs[key]} for key in found]}}
 
     def delete_by_query(self, index, query, **_):
         found = self._matching(query)
@@ -269,3 +277,47 @@ def test_one_law(storage, es, allowed):
     assert es.articles("23_nl_2") == {}
     with pytest.raises(CommandError, match="no text for that"):
         run(law_id="nope")
+
+
+def show(es, law_id, **entries):
+    """What the index of February 2026 has: no ``is_transitorio`` on anything."""
+    for article, text in entries.items():
+        es.docs[f"{law_id}-{article}"] = {
+            "law_id": law_id,
+            "article": article,
+            "text": text,
+        }
+
+
+def test_the_whole_text_takes_the_place_of_unmarked_transitorios(es, allowed):
+    show(es, "17_nl_1", PRIMERO="Entrará en vigor al día siguiente.")
+
+    run(apply=True)
+
+    assert list(es.articles("17_nl_1")) == ["full_text"]
+
+
+@pytest.mark.parametrize("number", ["7", "27-Bis", "1o"])
+def test_one_numbered_article_is_enough_to_leave_a_law_alone(es, allowed, number):
+    """Nuevo León's Penal Code: 452 articles, and some of them are missing."""
+    entries = {"PRIMERO": "Entrará en vigor al día siguiente.", number: "Se crea"}
+    show(es, "17_nl_1", **entries)
+
+    out = run(apply=True)
+
+    assert es.articles("17_nl_1") == entries
+    assert "17_nl_1: has articles, left as it is" in out
+
+
+def test_a_text_that_lacks_what_the_law_shows_does_not_replace_it(es, allowed):
+    entries = {
+        "PRIMERO": "Entrará en vigor al día siguiente.",
+        "SEGUNDO": "Se abroga el decreto número veinte de la Legislatura anterior.",
+    }
+    show(es, "17_nl_1", **entries)
+
+    out = run(apply=True)
+
+    assert es.articles("17_nl_1") == entries
+    assert "17_nl_1: shows another text, left as it is" in out
+    assert path_of("17_nl_1") == "state_laws/x/akn/17_nl_1-v2.xml"
