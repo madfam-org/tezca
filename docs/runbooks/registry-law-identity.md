@@ -79,7 +79,10 @@ the clean name that the wrong entry was holding.
    - **Accept that the retired addresses answer 404?** Nothing redirects
      `/leyes/lda` to `/leyes/lagra`.
 3. Steps 5 and 6 of [`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md)
-   can run before or after this. Running this first leaves it fewer laws to index.
+   are not running. Never overlap the two: both write the same laws. **Do not merge this
+   pull request while step 5 runs either.** The merge deploys the API, and the new image
+   refuses five ids of that step, retired here: `lsv`, `ltpd`, `lssi`, `lfrfp`, `lgsns`.
+   If this goes first, leave the 16 retired ids out of that step.
 
 Commands run in the `tezca-api` image as one-off Enclii jobs. Define this once in
 the shell:
@@ -146,7 +149,8 @@ tezca_job tezca-identity-keep 'python manage.py shell -c "from apps.api.models i
 Ingesting over the row would keep the category «energy» and a version dated
 2014-08-11, the day of another law. So the row goes first.
 
-4a. Dry run (read-only). Expect 1 version and 70 articles:
+4a. Dry run (read-only). Expect 1 version and 70 articles, as on 2027-01-01, or about 190
+if step 6 of the other runbook has run since (it counts transitorios too):
 
 ```bash
 tezca_job tezca-lie-dry 'python manage.py remove_law_id --law-id lie --reset'
@@ -173,7 +177,8 @@ Ley de la Industria Eléctrica, abrogated in 2025, which the corpus does not hol
 
 The same three jobs. The references go to `laassp`, the law the old name meant.
 
-5a. Dry run (read-only). Expect 1 version and 130 articles:
+5a. Dry run (read-only). Expect 1 version and 130 articles, as on 2027-01-01, or a few
+more if step 6 of the other runbook has run since:
 
 ```bash
 tezca_job tezca-lacp-dry 'python manage.py remove_law_id --law-id lacp --reset --move-to laassp'
