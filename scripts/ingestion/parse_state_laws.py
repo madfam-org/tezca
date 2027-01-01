@@ -47,6 +47,7 @@ def parse_single_law(law_metadata):
         "success": result.success,
         "error": result.error,
         "akn_path": str(result.akn_path) if result.akn_path else None,
+        "raw_text_path": str(result.raw_text_path) if result.raw_text_path else None,
         "article_count": result.article_count,
         "duration": result.duration_seconds,
         "grade": (result.quality_metrics.grade if result.quality_metrics else "N/A"),
@@ -248,18 +249,26 @@ def _print_result(result):
 
 
 def _update_metadata(original_data, law_index_map, result):
-    """Update metadata entry with AKN file path."""
-    official_id = result["official_id"]
-    idx = law_index_map.get(official_id)
-    if idx is not None and result["akn_path"]:
-        laws = original_data.get("laws", [])
-        if idx < len(laws):
-            # Store path relative to project root
-            akn_path = result["akn_path"]
-            project_root = str(PROJECT_ROOT) + "/"
-            if akn_path.startswith(project_root):
-                akn_path = akn_path[len(project_root) :]
-            laws[idx]["akn_file_path"] = akn_path
+    """Update metadata entry with the path of the AKN file, or of the whole text.
+
+    The ingest commands store ``akn_file_path`` when it exists and ``text_file``
+    when not, so a law without articles must lose the first: an old, empty XML
+    would win over its text.
+    """
+    idx = law_index_map.get(result["official_id"])
+    laws = original_data.get("laws", [])
+    if idx is None or idx >= len(laws):
+        return
+    path = result["akn_path"] or result.get("raw_text_path")
+    if not path:
+        return
+    # Store path relative to project root
+    path = path.removeprefix(str(PROJECT_ROOT) + "/")
+    if result["akn_path"]:
+        laws[idx]["akn_file_path"] = path
+    else:
+        laws[idx]["text_file"] = path
+        laws[idx].pop("akn_file_path", None)
 
 
 if __name__ == "__main__":

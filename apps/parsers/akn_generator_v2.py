@@ -512,6 +512,43 @@ class AkomaNtosoGeneratorV2:
 
         return gaps
 
+    def _without_listed_transitorios(self, text: str) -> str:
+        """Blank the TRANSITORIOS line of a table of contents.
+
+        The articles end at the first TRANSITORIOS header, so a regulation whose
+        contents list «TRANSITORIOS» lost all 145 of its articles. A header is
+        taken for a line of the contents when no article comes before it and the
+        articles between it and the next header are most of the document. That
+        last condition keeps «TRANSITORIOS / Artículo 1.-» of a decree without
+        numbered articles out of the body.
+        """
+        lines = text.split("\n")
+        headers = [
+            i for i, line in enumerate(lines) if self._TRANSITORIOS_RE.match(line)
+        ]
+        if len(headers) < 2:
+            return text
+        first_article = next(
+            (
+                i
+                for i, line in enumerate(lines)
+                if self._try_patterns(line.strip(), self.article_patterns)[0]
+            ),
+            None,
+        )
+        if first_article is None:
+            return text
+        following = [i for i in headers if i > first_article]
+        if headers[0] > first_article or not following:
+            return text
+        body = sum(len(line) for line in lines[first_article : following[0]])
+        if body * 2 < len(text):
+            return text
+        return "\n".join(
+            "" if i in headers and i < first_article else line
+            for i, line in enumerate(lines)
+        )
+
     def parse_structure_v2(self, text: str) -> ParseResult:
         """
         Enhanced structure parser with better accuracy.
@@ -520,6 +557,7 @@ class AkomaNtosoGeneratorV2:
             ParseResult with elements, confidence, warnings
         """
         result = ParseResult()
+        text = self._without_listed_transitorios(text)
         lines = text.split("\n")
 
         # Find all structure types

@@ -1,9 +1,9 @@
 """
 Tests for text truncation behavior during ES indexing.
 
-The index_laws command applies text[:50000] on line 324 for raw text fallback,
-but AKN-extracted articles do NOT have this cap. These tests verify that
-boundary and document the asymmetry.
+A law served whole is one document and is cut where Elasticsearch stops
+highlighting, with a note that says so; AKN-extracted articles do NOT have this
+cap. These tests verify that boundary and document the asymmetry.
 """
 
 from datetime import date
@@ -13,13 +13,15 @@ import pytest
 
 from apps.api.management.commands.index_laws import Command
 from apps.api.models import Law, LawVersion
+from apps.parsers.raw_text import RAW_TEXT_CUT_NOTE, RAW_TEXT_MAX
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 AKN_NS = "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"
-RAW_TEXT_TRUNCATION_LIMIT = 50_000
+# index.highlight.max_analyzed_offset, Elasticsearch's default
+HIGHLIGHT_LIMIT = 1_000_000
 
 
 def _make_command() -> Command:
@@ -62,46 +64,70 @@ def _build_akn_xml(article_text: str) -> str:
 class TestTextTruncation:
     """Verify truncation rules for raw-text vs AKN article indexing."""
 
-    # -- 1. Raw text is capped at 50 000 chars ---------------------------------
-
-    def test_raw_text_truncated_at_50k(self):
-        """_index_raw_text must truncate the text field to 50 000 chars."""
+    @staticmethod
+    def _index(text, **kwargs):
         law = Law.objects.create(
-            official_id="test-trunc-50k",
-            name="Ley de Truncamiento",
-            tier="state",
+            official_id="test-trunc", name="Ley de Truncamiento", tier="state"
         )
         version = LawVersion.objects.create(
-            law=law,
-            publication_date=date(2023, 1, 1),
+            law=law, publication_date=date(2023, 1, 1), xml_file_path="data/x.txt"
         )
-
-        oversized_text = "A" * 60_000  # 10 000 chars over limit
-
-        cmd = _make_command()
-        captured_actions: list[dict] = []
-
-        def _capture_bulk(_es, actions):
-            captured_actions.extend(actions)
-
+        cmd, es, captured = _make_command(), MagicMock(), []
+        es.delete_by_query.return_value = {"deleted": 0}
         with patch(
             "apps.api.management.commands.index_laws.helpers.bulk",
-            side_effect=_capture_bulk,
+            side_effect=lambda _es, actions: captured.extend(actions),
         ):
-            cmd._index_raw_text(law, version, oversized_text, es=MagicMock())
+            count = cmd._index_raw_text(law, version, text, es=es, **kwargs)
+        return count, captured, cmd, es
 
-        # The first bulk call is the article doc; the second is the law-level doc
-        article_doc = captured_actions[0]
-        indexed_text = article_doc["_source"]["text"]
+    # -- 1. Raw text is whole up to the highlight limit ------------------------
 
-        assert len(indexed_text) == RAW_TEXT_TRUNCATION_LIMIT
-        assert indexed_text == "A" * RAW_TEXT_TRUNCATION_LIMIT
+    def test_raw_text_over_50k_is_whole(self):
+        """`17_nl_86884` has 209,717 characters; only 50,000 would be served."""
+        text = "Lineamiento primero. \n" * 9_600
+
+        count, captured, cmd, _ = self._index(text)
+
+        assert count == 1
+        assert captured[0]["_source"]["text"] == text
+        cmd.stderr.write.assert_not_called()
+
+    def test_raw_text_over_the_highlight_limit_is_cut_and_says_so(self):
+        _, captured, cmd, _ = self._index("Renglón del presupuesto.\n" * 50_000)
+
+        text = captured[0]["_source"]["text"]
+        assert len(text) < HIGHLIGHT_LIMIT
+        assert len(text) > RAW_TEXT_MAX - 100
+        assert text.endswith("presupuesto." + RAW_TEXT_CUT_NOTE)
+        cmd.stderr.write.assert_called_once()
+
+    def test_a_document_without_line_breaks_is_cut_too(self):
+        _, captured, _, _ = self._index("á" * 1_200_000)
+
+        text = captured[0]["_source"]["text"]
+        assert text == "á" * RAW_TEXT_MAX + RAW_TEXT_CUT_NOTE
+
+    def test_a_pdf_or_word_file_is_not_served_as_text(self):
+        """`9_173552476` showed «%PDF-1.5 …» as the text of the law."""
+        count, captured, cmd, _ = self._index("%PDF-1.5\n%\u00e2\u00e3\x00")
+
+        assert count == 0
+        assert [doc["_index"] for doc in captured] == ["laws"]  # the name stays
+        cmd.stderr.write.assert_called_once()
+
+    def test_pruning_keeps_only_the_whole_text(self):
+        _, _, _, es = self._index("Texto.", prune_stale=True)
+
+        query = es.delete_by_query.call_args.kwargs["query"]["bool"]
+        assert query["filter"] == [{"term": {"law_id": "test-trunc"}}]
+        assert query["must_not"] == [{"ids": {"values": ["test-trunc-full_text"]}}]
 
     # -- 2. AKN articles are NOT truncated -------------------------------------
 
     def test_akn_articles_not_truncated(self):
         """extract_articles_from_xml must preserve article text without any cap."""
-        long_body = "B" * 60_000  # well over the 50 000 raw-text limit
+        long_body = "B" * 60_000  # a long article
         xml = _build_akn_xml(long_body)
 
         cmd = _make_command()
@@ -110,33 +136,10 @@ class TestTextTruncation:
         assert len(articles) == 1
         assert len(articles[0]["text"]) == 60_000, (
             "AKN article text must NOT be truncated -- "
-            "only the raw-text fallback path applies the 50 000-char cap"
+            "only the raw-text fallback path applies a cap"
         )
 
-    # -- 3. Python slicing is codepoint-safe for multi-byte chars ---------------
-
-    def test_truncation_preserves_utf8(self):
-        """text[:50000] operates on Unicode codepoints, not bytes.
-
-        Placing a multi-byte character (e.g. 'a' U+00E1, 2 bytes in UTF-8)
-        right at the boundary must NOT corrupt the string.  Python 3 strings
-        are sequences of codepoints, so slicing is always safe regardless of
-        the underlying byte width.
-        """
-        # Build a string where position 49 999 is a multi-byte char
-        prefix = "X" * 49_999
-        text = prefix + "a" * 20_000  # total 69 999 chars
-
-        truncated = text[:RAW_TEXT_TRUNCATION_LIMIT]
-
-        assert len(truncated) == RAW_TEXT_TRUNCATION_LIMIT
-        assert truncated[-1] == "a"
-        # Round-trip through UTF-8 encoding must succeed without errors
-        encoded = truncated.encode("utf-8")
-        decoded = encoded.decode("utf-8")
-        assert decoded == truncated
-
-    # -- 4. Raw-text fallback sets article field to "full_text" -----------------
+    # -- 3. Raw-text fallback sets article field to "full_text" -----------------
 
     def test_full_text_articles_are_raw_fallback(self):
         """_index_raw_text must set the article field to 'full_text'."""

@@ -211,6 +211,23 @@ class TestSearchViewBasic:
         data = response.json()
         assert "offline" in data.get("warning", "").lower()
 
+    @patch("apps.api.search_views.es_client")
+    def test_a_law_served_whole_is_cut_in_results(self, mock_es):
+        """Its page has all of it; an article is never cut."""
+        long_text = "a" * 60_000
+        mock_es.search.return_value = _build_es_response(
+            [
+                _make_hit("x-full_text", "17_nl_1", "full_text", long_text),
+                _make_hit("cpeum-123", "cpeum", "123", long_text),
+            ],
+            aggregations={},
+        )
+
+        response = self.client.get(reverse("search"), {"q": "instituto"})
+
+        lengths = [len(r["text"]) for r in response.json()["results"]]
+        assert lengths == [50_000, 60_000]
+
 
 @pytest.mark.django_db
 class TestSearchViewFilters:

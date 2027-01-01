@@ -630,6 +630,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/parsers/rmf/` | RMF rule-by-rule parser: styled PDF lines (`lines.py`), pure segmenter (`segmenter.py`), AKN writer (`akn.py`), pinned source manifests (`manifests/`) |
 | `apps/api/management/commands/ingest_rmf_rules.py` | Hash-verified RMF ingest → dated LawVersions + AKN (R2-synced); see `docs/runbooks/rmf-rule-ingestion.md` |
 | `apps/api/management/commands/remove_law_id.py` | Takes a retired or wrongly named law id out of Postgres and Elasticsearch, and moves what was attached to the kept id. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; see `docs/runbooks/registry-law-identity.md` |
+| `apps/api/management/commands/load_law_texts.py` | Gives a text to laws that serve a name and no articles, from a zip of `<law_id>.txt` in storage. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; `--undo` puts back what was there; see `docs/runbooks/state-laws-without-text.md` |
 | `scripts/check_sat_rmf_compilations.py` | SAT RMF page vs manifest; run weekly off-cluster by `.github/workflows/sat-rmf-watch.yml` |
 | `scripts/check_registry_index.py` | `data/law_registry.json` vs the Chamber's index and its list of abrogated laws: new, moved and abrogated laws, publication dates. Run weekly off-cluster by `.github/workflows/registry-index-watch.yml`, which opens an issue; never edits the registry |
 | `apps/api/chat/__init__.py` | First-party AI assistant package — exports `SelvaClient`, `MockSelvaClient`, `get_selva_client()` |
@@ -653,6 +654,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/scraper/playwright_base.py` | Shared Playwright ABC for browser-automated scrapers |
 | `apps/scraper/judicial/scjn_playwright.py` | SJF browser scraper (Playwright, 4 extraction strategies + detail page enrichment) |
 | `scripts/scraping/ojn_multipath_recovery.py` | OJN 3-path waterfall recovery for failed downloads (partial result persistence) |
+| `scripts/scraping/fetch_state_source_text.py` | Text of state laws from the OJN site by law id, off-cluster, two connections; first step of `docs/runbooks/state-laws-without-text.md` |
 | `scripts/scraping/wayback_bulk_recovery.py` | CDX API bulk mining for dead legal domains |
 | `scripts/scraping/dof_historical_scan.py` | DOF 2000-2026 scan for gap-filling + NOM detection + checkpointing + cross-reference |
 | `scripts/scraping/probe_datos_gob.py` | datos.gob.mx CKAN API probe, resource download, and legal relevance assessment |

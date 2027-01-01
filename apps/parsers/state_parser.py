@@ -17,6 +17,7 @@ from typing import Any, Dict, Optional
 
 from apps.parsers.akn_generator_v2 import AkomaNtosoGeneratorV2
 from apps.parsers.quality import QualityCalculator, QualityMetrics
+from apps.parsers.raw_text import clean_text, is_title_only
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,8 @@ class StateParseResult:
 
     text_path: Optional[Path] = None
     akn_path: Optional[Path] = None
+    # Set instead of ``akn_path`` for a document without numbered articles.
+    raw_text_path: Optional[Path] = None
     quality_metrics: Optional[QualityMetrics] = None
     duration_seconds: float = 0.0
     article_count: int = 0
@@ -145,7 +148,34 @@ class StateLawParser:
         akn_dir.mkdir(parents=True, exist_ok=True)
         return akn_dir / f"{official_id}-v2.xml"
 
-    def parse_law(self, law_metadata: Dict[str, Any]) -> StateParseResult:
+    def _keep_whole_text(self, akn_path: Path, text: str) -> Path:
+        """Store ``text`` itself, and no XML, for a law without numbered articles.
+
+        The XML holds headings, numbered articles and transitorios, and nothing
+        else. An agreement or a decree of «Artículo Primero» came out empty, and
+        at best with its transitorios alone: 10,266 state records served a name
+        and no text. The indexer serves a text file as one «Texto completo».
+        """
+        akn_path.unlink(missing_ok=True)
+        official_id = akn_path.name.removesuffix("-v2.xml")
+        text_path = akn_path.parent.parent / "text" / f"{official_id}.txt"
+        text_path.parent.mkdir(parents=True, exist_ok=True)
+        text_path.write_text(text, encoding="utf-8")
+        return text_path
+
+    @staticmethod
+    def _articles_in_order(elements) -> bool:
+        """True when the articles start at 1 and never go back."""
+        numbers = [
+            int(re.match(r"\d+", e["number"])[0])
+            for e in elements
+            if e["type"] == "article" and re.match(r"\d+", e["number"])
+        ]
+        return numbers[:1] == [1] and numbers == sorted(numbers)
+
+    def parse_law(
+        self, law_metadata: Dict[str, Any], only_ordered_articles: bool = False
+    ) -> StateParseResult:
         """
         Parse a single state/municipal law to AKN XML.
 
@@ -153,9 +183,13 @@ class StateLawParser:
             law_metadata: Dict with keys: official_id, law_name, state, tier,
                          text_file (relative path to raw text),
                          publication_date (optional), municipality (optional)
+            only_ordered_articles: Keep the whole text unless the articles run
+                from 1 upwards. A court ruling that quotes other laws parsed as
+                34 articles of its own: 2, 30, 66, 16…
 
         Returns:
-            StateParseResult with paths and quality info
+            StateParseResult with paths and quality info. A document without
+            numbered articles has ``raw_text_path`` and no ``akn_path``.
         """
         start_time = time.time()
         official_id = law_metadata.get("official_id", "unknown")
@@ -215,13 +249,14 @@ class StateLawParser:
             else:
                 text = text_path.read_text(encoding="utf-8", errors="ignore")
 
-            # Strip NULL bytes and control characters (common in .doc extracts)
-            import re as _re
-
-            text = _re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+            # Control characters and Word field codes, common in .doc extracts
+            text = clean_text(text)
 
             if not text or len(text.strip()) < 100:
                 result.error = f"Text too short ({len(text.strip())} chars)"
+                return result
+            if is_title_only(text):
+                result.error = "The source holds only the title, not the text"
                 return result
 
             # 3. Generate AKN XML
@@ -230,8 +265,17 @@ class StateLawParser:
 
             _, parse_result = self.parser.generate_xml(text, metadata, akn_path)
 
-            result.akn_path = akn_path
             result.article_count = parse_result.metadata.get("articles", 0)
+            if not result.article_count or (
+                only_ordered_articles
+                and not self._articles_in_order(parse_result.elements)
+            ):
+                result.article_count = 0
+                result.raw_text_path = self._keep_whole_text(akn_path, text)
+                result.success = True
+                result.duration_seconds = time.time() - start_time
+                return result
+            result.akn_path = akn_path
 
             # 4. Calculate quality
             parse_time = time.time() - start_time
