@@ -5,6 +5,9 @@ merge; **production does not**. The steps marked **write** change Postgres,
 Elasticsearch or storage. Run them only on the owner's explicit word. None of them is a
 side effect of a merge.
 
+**Steps 1 to 6, 9 and 10 were run on 2027-01-01**, see [«Run of 2027-01-01»](#run-of-2027-01-01-on-the-owners-word).
+Steps 7 (`lielec`) and 8 (the two retired ids) were not: the owner has not asked for them.
+
 ## What is wrong
 
 `data/law_registry.json` was compared on 2027-01-01 with the
@@ -318,6 +321,37 @@ The last one must not be found.
 10e. Delete what was staged under `ops-staging/registry-2027/`. Keep
 `ops-staging/registry-2027-before/` until the owner closes the matter.
 
+## Run of 2027-01-01 (on the owner's word)
+
+On the image of `bdddf13`, 19:08 to 19:25 UTC. Nothing was quarantined.
+
+| Step | Result |
+| --- | --- |
+| 2 | 17 PDFs staged (not `lielec`), checksums and printed titles confirmed |
+| 3 | 8 texts and the registry kept in `ops-staging/registry-2027-before/` |
+| 4 | `1` after each of the four ids |
+| 5, 6 | 17 laws `completed` and indexed: grade A, `215` grade B. 5b `[1, 1]`; 5c `ladua 1 1`, `lfd 1 1` |
+| 9 | The copy in storage has the checksum of `data/law_registry.json` on `main` |
+| 10a | The versions of the table, except the two ids of step 8, which still have their rows |
+| 10b | 0 of 17 laws with a fault |
+
+Besides step 10b, `check_source_parity` compared every article of the 17 laws with its
+PDF: 7,595 of 7,596 match. The other is article 615 of `ccom`, repealed, which ends with
+the heading of the next title. It is cosmetic and was left.
+
+**Neither check reads the transitory articles, and this load lost some.** `ccf`, `215`
+and `103_220321` were parsed again by a parser that dropped every transitory article not
+headed «PRIMERO.-». `ccom`, `lmeum` and `218` lacked some too, not because of this load.
+The parser was corrected the same day
+([`transitory-article-headings.md`](./transitory-article-headings.md)) and the six laws
+were loaded again on the image of `f6c98d6`. What the public API serves for each of them
+was then compared with a local parse of the same PDF: no difference in any article or
+transitory article. One provision of `ccom` is still not read (same runbook, «Loaded again»). The texts served between the two loads are in
+`ops-staging/registry-2027-before-2/`.
+
+Before loading any law over an older text, compare its transitory articles too, before
+and after.
+
 ## Going back
 
 - **A removed id (step 8b).** As in
@@ -361,12 +395,19 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
   (`apps/ingestion/db_saver.py`; `reforms_in_force` covers reforms only). Step 5b corrects
   two by hand.
 - **`lfda` changes on 2027-06-16.** Its reform of 2026-12-18 is already in the Chamber's
-  PDF. Do not ingest this law before an API image with this registry is live: the text of
-  June would be served at once. Ingested later, it waits as a version of its own, and on
-  2027-06-16 the law must be indexed again with `dataops.reindex_law`: nothing switches by
-  itself.
+  PDF. The API image has this registry since 2027-01-01, so an ingest keeps that text as a
+  version of its own, waiting for its day. On 2027-06-16 the law must be indexed again with
+  `dataops.reindex_law`: nothing switches by itself. It has not been ingested yet.
 - **`lfiiedb`, transitorio 1**, carries the second article of its decree, which reforms the
   Ley Federal de Presupuesto y Responsabilidad Hacendaria. The articles of the law itself
   are right.
 - **`LIF_2026.pdf`, `PEF_2026.pdf` and `LFC.pdf`** are still in the index of laws in force.
   When the Chamber moves them to `abro/`, as it does, these three addresses die.
+- **Step 8 can take `152` now.** Until the second load, two transitory articles of the
+  Ley Monetaria were only in `152`; `lmeum` has them since.
+- **The articles of a law are paged in text order.** `/laws/<id>/articles/?page_size=3`
+  answers with articles 10, 11 and 12 first: Elasticsearch sorts the number as text and
+  only the page itself is put in order. Who reads a long law page by page gets every
+  article, in the wrong order.
+- **The annexes of the two budgets** (`pef_2026`, `pef_2027`), where the detailed amounts
+  are, are at least partly missing from the corpus. Not measured.

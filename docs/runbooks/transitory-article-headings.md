@@ -62,6 +62,29 @@ The load itself is the one in
 [`suffixed-articles-reindex.md`](suffixed-articles-reindex.md): a production
 write, on the owner's word.
 
+## Loaded again
+
+On 2027-01-01, on the owner's word and on the image of `f6c98d6`. No `Annotation` and no
+`CrossReference` row pointed to a `T-…` address of any law.
+
+| Law | Transitory articles before | After |
+| --- | ---: | ---: |
+| `ccf` | 81 | 128 |
+| `ccom` | 125 | 171 |
+| `lmeum` | 52 | 70 |
+| `103_220321` | 44 | 51 |
+| `215` (not in the table of laws: it had no local PDF) | 9 | 14 |
+| `218` | 3 | 7 |
+
+What the public API serves was compared with a local parse of each PDF: the same text in
+every article and transitory article. The laws' own articles did not change.
+
+That comparison cannot see what the parser does not read. The headings of the 17 laws of
+the registry refresh were therefore read in their PDFs too, and one provision is still
+missing: in `ccom`, the decree of DOF 23-01-1981 has its only transitory article on the
+line of its heading, «ARTICULO TRANSITORIO.- El presente decreto entrará en vigor el día
+primero de enero de 1981.» The parser does not read that form.
+
 ## Left as it was
 
 Signatures in an older form («México, D. F., a 22 de diciembre de 1978.- …») stay
