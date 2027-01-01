@@ -94,6 +94,18 @@ def load_manifest(path: Path) -> dict:
                 raise CommandError(
                     f"Manifest version {version.get('key', '?')} lacks '{key}'"
                 )
+        if "source_pages" in version:
+            pages = version["source_pages"]
+            if (
+                not isinstance(pages, list)
+                or len(pages) != 2
+                or any(type(n) is not int for n in pages)
+                or not 1 <= pages[0] <= pages[1]
+            ):
+                raise CommandError(
+                    f"Invalid source_pages for {version['key']}: "
+                    "expected [first, last] in 1-based inclusive order"
+                )
     return manifest
 
 
@@ -294,7 +306,12 @@ class Command(BaseCommand):
         Path(tmp.name).replace(path)
 
     def _parse(self, manifest: dict, version: dict, pdf: Path):
-        doc = segment(extract_lines(pdf))
+        pages = version.get("source_pages")
+        try:
+            lines = extract_lines(pdf, source_pages=tuple(pages) if pages else None)
+        except ValueError as exc:
+            raise CommandError(f"Cannot extract RMF text: {exc}") from exc
+        doc = segment(lines)
         problems = validate(doc)
         for warning in doc.warnings[:_MAX_WARNINGS_SHOWN]:
             self.stdout.write(f"  warning: {warning}")

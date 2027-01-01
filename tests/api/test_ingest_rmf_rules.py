@@ -65,7 +65,7 @@ def fixture_lines(monkeypatch):
     lines = load_jsonl(FIXTURE)
     monkeypatch.setattr(
         "apps.api.management.commands.ingest_rmf_rules.extract_lines",
-        lambda _path: lines,
+        lambda _path, *, source_pages=None: lines,
     )
     return lines
 
@@ -259,3 +259,98 @@ def test_shipped_manifest_pins_every_document():
     assert all(
         e["dof_url"].startswith("https://dof.gob.mx/") for e in manifest["instruments"]
     )
+
+
+def test_malformed_issue_bounds_are_rejected(tmp_path, two_versions):
+    from apps.api.management.commands.ingest_rmf_rules import load_manifest
+
+    data = json.loads(two_versions.read_text())
+    for pages in (
+        None,
+        "2..684",
+        [True, 684],
+        [0, 1],
+        [2],
+        [3, 2],
+        [2, 684.0],
+        [2, 3, 4],
+    ):
+        data["versions"][0]["source_pages"] = pages
+        two_versions.write_text(json.dumps(data))
+        with pytest.raises(CommandError, match="source_pages"):
+            load_manifest(two_versions)
+
+
+def test_issue_range_is_forwarded_after_hash_check(tmp_path, two_versions, monkeypatch):
+    from apps.api.management.commands import ingest_rmf_rules
+
+    data = json.loads(two_versions.read_text())
+    data["versions"][0]["source_pages"] = [2, 684]
+    two_versions.write_text(json.dumps(data))
+    captured = []
+
+    def read(path, *, source_pages):
+        captured.append((path.name, source_pages))
+        return load_jsonl(FIXTURE)
+
+    monkeypatch.setattr(ingest_rmf_rules, "extract_lines", read)
+    _run(tmp_path, two_versions, "--dry-run")
+    assert captured == [("base.pdf", (2, 684)), ("compilada.pdf", None)]
+    assert not (tmp_path / "out").exists()
+    captured.clear()
+    (tmp_path / "sources" / "base.pdf").write_bytes(b"different issue")
+    with pytest.raises(CommandError, match=r"version\(s\) failed"):
+        _run(tmp_path, two_versions, "--dry-run", "--only", "dof")
+    assert not captured
+
+
+def test_2026_uncompiled_amendments_do_not_extend_old_rules():
+    from pathlib import Path
+
+    from apps.api.management.commands.ingest_rmf_rules import (
+        DEFAULT_MANIFEST,
+        load_manifest,
+    )
+
+    m = load_manifest(Path(__file__).resolve().parents[2] / DEFAULT_MANIFEST)
+    assert [(p["dof_date"], p["in_force"]) for p in m["pending"]] == [
+        ("2026-10-30", "2026-10-30"),
+        ("2026-12-17", "2026-12-18"),
+    ]
+    assert m["versions"][-1]["valid_to"] == m["pending"][0]["in_force"]
+    assert "3.13.1." in m["pending"][1]["affects"]
+    for entry in m["pending"]:
+        (instrument,) = [
+            i for i in m["instruments"] if i["dof_date"] == entry["dof_date"]
+        ]
+        for key in ("document_url", "dof_url", "sha256", "in_force"):
+            assert entry[key] == instrument[key]
+        assert entry["document_url"].startswith("https://www.sat.gob.mx/")
+        assert entry["document_url"].endswith(".pdf")
+    assert m["pending"][0]["dof_original"]["document_url"].endswith("codnota=5802597")
+
+
+def test_2027_takes_effect_after_publication_and_excludes_annexes():
+    from pathlib import Path
+
+    from apps.api.management.commands.ingest_rmf_rules import (
+        DEFAULT_MANIFEST,
+        load_manifest,
+    )
+
+    path = Path(__file__).resolve().parents[2] / DEFAULT_MANIFEST
+    m = load_manifest(path.with_name("rmf_2027.json"))
+    assert m["official_id"] == "rmf_2027"
+    version = m["versions"][0]
+    assert m["work_date"] == version["publication_date"] == "2026-12-29"
+    assert version["valid_from"] == m["vigencia"]["from"] == "2027-01-01"
+    assert version["valid_to"] == "2028-01-01"
+    assert m["vigencia"]["to"] == "2027-12-31"
+    assert version["source_pages"] == [2, 684]
+    assert "codigo=5809324" in version["dof_url"]
+    assert version["document_url"].startswith("https://dof.gob.mx/abrirPDF.php?")
+    assert version["filename"] == "29122026-VES.pdf"
+    assert version["filename"] in version["document_url"]
+    assert len(bytes.fromhex(version["sha256"])) == 32
+    for key in ("document_url", "dof_url", "sha256"):
+        assert version[key] == m["instruments"][0][key]

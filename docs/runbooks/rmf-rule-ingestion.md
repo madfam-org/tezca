@@ -64,6 +64,47 @@ the same URLs return 200 from Mexico. The in-cluster
 it. `ingest_rmf_rules --download` fails in-cluster for the same reason; stage
 the PDFs instead (below).
 
+## Coverage at the 2026–2027 boundary
+
+**2026.** The SAT index checked on 30 December 2026 (UTC) lists the
+[fourth](https://dof.gob.mx/nota_detalle.php?codigo=5802597&fecha=30/10/2026)
+and [fifth](https://dof.gob.mx/nota_detalle.php?codigo=5807946&fecha=17/12/2026)
+amendments, but the consolidated PDFs end at the third amendment.
+The third compilation's exclusive end remains 30 October. Consult both
+instruments and their transitional provisions for later dates. The fifth
+changes rule 3.13.1 and adds transitory provision 34, among other changes.
+The [SAT index](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/normatividad_rmf_rgce2026.html)
+check can therefore report zero unknown links while the consolidated
+text is incomplete. Check `pending` separately. Keep both amendments
+pending until an official consolidation incorporates them.
+
+**2027.** The [29 December evening edition](https://dof.gob.mx/nota_detalle.php?codigo=5809324&fecha=29/12/2026)
+is a separate annual instrument. Its first transitory provision on page
+676 sets the calendar-year validity. The fifth on page 677 addresses the
+fine under article 86-D of the CFF in the stated mailbox cases. Its
+application from 1 January 2028 does not move return or payment dates.
+
+The 2027 manifest pins the entire 1,054-page DOF PDF. Download the original
+as `29122026-VES.pdf` and verify its SHA-256 before processing. When
+`source_pages` is present the parser reads those original page numbers
+(1-based, inclusive) after validating the whole file. Here the resolution
+starts on page 2 and ends with the signature on page 684. Annex 3 starts
+on page 685. The cover and annexes would otherwise affect extraction.
+Keep the complete PDF intact.
+
+For a local read-only check with the file already in the source directory:
+
+```bash
+python manage.py ingest_rmf_rules --dry-run \
+  --manifest apps/parsers/rmf/manifests/rmf_2027.json \
+  --source-dir /path/to/verified/pdfs
+```
+
+The command still defaults to the 2026 manifest. A successful local check
+does not publish a version, create a search index or authorize a production
+operation. Compare any subsequent SAT publication with the pinned DOF
+instrument before changing the manifest.
+
 ## Adding a new compiled edition (or the next year's RMF)
 
 1. Download the PDF from SAT (from outside the cluster), verify it, and

@@ -69,10 +69,24 @@
       "dof_date": "2026-10-30",
       "in_force": "2026-10-30",
       "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5802597&fecha=30/10/2026",
-      "document_url": "https://dof.gob.mx/nota_to_doc.php?codnota=5802597",
-      "sha256": "14c05133009decfe7fe29fb71c33dae9b118c20f242e2304318f9063e25195af",
-      "reason": "SAT has not published a compiled edition that includes it (minisite checked 2026-11-09). Tezca does not apply amendments itself.",
-      "affects": "Glosario; Título 11; Capítulo 11.4. (reglas 11.4.1. a 11.4.10.); reglas 2.1.6., 2.2.5., 2.5.20., 2.8.1.6., 2.14.5., 2.14.11., 5.2.23., 8.5., 8.6., 8.7., 11.7.3. (reformadas o adicionadas); nuevas 2.1.52., 2.5.25., 2.7.1.49., 2.7.1.50., 2.7.1.51., 3.10.1.26.; derogada 2.7.1.27.; transitorio Vigésimo Tercero reformado y Trigésimo a Trigésimo Tercero adicionados. No toca el Capítulo 3.13."
+      "document_url": "https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/rmf/4aRM_RMF2026_DOF-30102026.pdf",
+      "sha256": "339e9e594f95991668e67303f81062da6bc3e33c589b1674cc1561771b0cf35f",
+      "reason": "No SAT compilation incorporates this amendment (2026 index checked 2026-12-30 UTC). The general effective date is subject to the Único proviso on advance publication under rule 1.3.",
+      "affects": "Glosario; Título 11; Capítulo 11.4. (reglas 11.4.1. a 11.4.10.); reglas 2.1.6., 2.2.5., 2.5.20., 2.8.1.6., 2.14.5., 2.14.11., 5.2.23., 8.5., 8.6., 8.7., 11.7.3. (reformadas o adicionadas); nuevas 2.1.52., 2.5.25., 2.7.1.49., 2.7.1.50., 2.7.1.51., 3.10.1.26.; derogada 2.7.1.27.; transitorio Vigésimo Tercero reformado y Trigésimo a Trigésimo Tercero adicionados. No toca el Capítulo 3.13.",
+      "dof_original": {
+        "document_url": "https://dof.gob.mx/nota_to_doc.php?codnota=5802597",
+        "sha256": "14c05133009decfe7fe29fb71c33dae9b118c20f242e2304318f9063e25195af"
+      }
+    },
+    {
+      "instrument": "Quinta Resolución de Modificaciones a la Resolución Miscelánea Fiscal para 2026 y anexos 1 y 2",
+      "dof_date": "2026-12-17",
+      "in_force": "2026-12-18",
+      "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5807946&fecha=17/12/2026",
+      "document_url": "https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/rmf/5aRM_RMF2026_DOF-17122026.pdf",
+      "sha256": "6c204c7513613a0aea01db13599dd22333621fe5a6c1ea2a545e3eaccd3d2474",
+      "reason": "No SAT compilation incorporates this amendment (2026 index checked 2026-12-30 UTC). The general effective date is subject to the Único proviso on advance publication under rule 1.3.",
+      "affects": "Reforma las reglas 2.4.10., fracción XII, y 3.13.1. Adiciona la fracción IV a la regla 2.1.6. (la anterior pasa a ser V), las fracciones XXXI a XXXIX a la regla 11.7.3. y el transitorio Trigésimo Cuarto. Modifica los anexos 1 y 2."
     }
   ],
   "instruments": [
@@ -112,8 +126,20 @@
       "dof_date": "2026-10-30",
       "in_force": "2026-10-30",
       "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5802597&fecha=30/10/2026",
-      "document_url": "https://dof.gob.mx/nota_to_doc.php?codnota=5802597",
-      "sha256": "14c05133009decfe7fe29fb71c33dae9b118c20f242e2304318f9063e25195af"
+      "document_url": "https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/rmf/4aRM_RMF2026_DOF-30102026.pdf",
+      "sha256": "339e9e594f95991668e67303f81062da6bc3e33c589b1674cc1561771b0cf35f",
+      "dof_original": {
+        "document_url": "https://dof.gob.mx/nota_to_doc.php?codnota=5802597",
+        "sha256": "14c05133009decfe7fe29fb71c33dae9b118c20f242e2304318f9063e25195af"
+      }
+    },
+    {
+      "instrument": "Quinta Resolución de Modificaciones a la Resolución Miscelánea Fiscal para 2026 y anexos 1 y 2",
+      "dof_date": "2026-12-17",
+      "in_force": "2026-12-18",
+      "dof_url": "https://dof.gob.mx/nota_detalle.php?codigo=5807946&fecha=17/12/2026",
+      "document_url": "https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/rmf/5aRM_RMF2026_DOF-17122026.pdf",
+      "sha256": "6c204c7513613a0aea01db13599dd22333621fe5a6c1ea2a545e3eaccd3d2474"
     }
   ],
   "out_of_scope": "Anexos 1 a 30 de la RMF 2026 y sus modificaciones (publicados por separado en el DOF y el SAT). Sólo se ingieren el Glosario, las reglas y los transitorios."
