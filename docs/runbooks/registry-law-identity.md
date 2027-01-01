@@ -349,13 +349,6 @@ reform, as `lgamvlv` was, or a code the Chamber gives to another law, as `LFC`.
 
 ## Open items (found on the way, not done here)
 
-- **The Ley de Ingresos 2027 is not in the registry.** The one of 2026 was abrogated on
-  2027-01-01. Seven more instruments of the Chamber's index are missing: `ledpde`,
-  `lfrcf`, `lfca`, `lgfacr`, `lmeum`, `lfiiedb` and `pef_2027`.
-- **Five entries have a dead URL**: `103_220321`, `152`, `215`, `88_200521` and
-  `lfrcf_200521`. Two moved (`LMEUM.pdf`, `LFRCF.pdf`) and three were abrogated.
-- **`pef_2026`** is abrogated too, and the registry says it is in force.
-- **Some publication dates are of another law or reform** (`ccf`, `ccom`, `lgtaip`,
-  `lgpdppso`). The names and the PDFs are right.
-- **The Ley de la Industria Eléctrica** (2014, abrogated in 2025) is not in the corpus,
-  only its name was.
+The laws missing from the registry, the dead addresses, `pef_2026`, the wrong dates and
+the Ley de la Industria Eléctrica were corrected in the registry the same day. Production
+needs its own steps: [`registry-refresh-2027-01.md`](./registry-refresh-2027-01.md).

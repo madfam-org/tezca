@@ -209,3 +209,31 @@ def test_registry_liva_entry_is_curated():
     assert (liva["category"], liva["tier"], liva["type"]) == ("fiscal", "fiscal", "ley")
     assert "\t" not in liva["name"]
     assert entries["lisr"]["reforms_in_force"] == {"2026-11-13": "2027-01-01"}
+
+
+def test_registry_reform_dates_are_usable():
+    """A date the code cannot read is ignored without an error, and the reform
+    is then served from its publication."""
+    import json
+    from datetime import date
+    from pathlib import Path
+
+    from apps.parsers.diputados_pdf import reform_in_force_date
+
+    registry = json.loads(
+        (Path(__file__).resolve().parents[2] / "data" / "law_registry.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    found = {
+        entry["id"]: [
+            (published, reform_in_force_date(entry, date.fromisoformat(published)))
+            for published in entry["reforms_in_force"]
+        ]
+        for entry in registry["federal_laws"]
+        if "reforms_in_force" in entry
+    }
+    assert found["lfda"] == [("2026-12-18", date(2027, 6, 16))]
+    for law_id, reforms in found.items():
+        for published, starts in reforms:
+            assert starts and starts > date.fromisoformat(published), law_id
