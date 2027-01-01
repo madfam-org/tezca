@@ -77,9 +77,16 @@ A text published in parts takes the date of the first one, as the Chamber does.
 
 ## Before starting
 
-1. This pull request and
-   [the one it is built on](./registry-law-identity.md) are merged, and the API image is
-   live (step 1 checks it).
+1. This pull request is merged, after
+   [the one it is built on](./registry-law-identity.md), and **the API was deployed since
+   then**. This merge does not deploy it: `deploy-api.yml` does not watch `data/`, and the
+   registry travels inside the image. Any later API deploy carries it, or the owner starts
+   one (step 1 checks it):
+
+   ```bash
+   gh workflow run deploy-api.yml --repo madfam-org/tezca -f deploy_ack=production -f reason="Registry refresh 2027-01: new law_registry.json"
+   ```
+
 2. The owner has said yes to the writes, and has answered two questions:
    - **Publish the Ley de la Industria Eléctrica** (`lielec`)? It would be served,
      marked «abrogada». If not, skip step 7.
@@ -94,8 +101,8 @@ A text published in parts takes the date of the first one, as the Chamber does.
 4. Steps 5 and 6 of [`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md) are
    not running. Both runs write the same laws, and its step 6e deletes what is staged
    under `ops-staging/`, which would include these PDFs. Do not merge this pull request
-   while its step 5 runs either: the merge deploys the API and changes the dates that
-   step reads. If it runs after the merge, run step 4 below first.
+   while its step 5 runs either: the next API deploy, for any reason, would change the
+   dates that step reads. If it runs after that deploy, run step 4 below first.
 
 Define these once in the shell. `tezca_job` is the one of that runbook; `tezca_ingest`
 takes the staged PDFs of the ids it is given, ingests them and indexes them:
