@@ -612,6 +612,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/web/components/RouteError.tsx` | Shared i18n route error component (used by 20 route `error.tsx` files) |
 | `apps/web/app/global-error.tsx` | Layout-level catch-all (raw styles, Sentry) |
 | `apps/api/management/commands/spot_check.py` | Data integrity spot-check (samples laws, traces DB→file→ES→API) |
+| `apps/parsers/akn_generator_v2.py` | Law text → AKN XML: headings, articles and transitorios in printed order, so each article hangs from its own title and chapter. Its helpers for what opens an article are in `article_headings.py`; the patterns are in `patterns/articles.py` and `patterns/structure.py` |
 | `apps/parsers/error_tracker.py` | ErrorTracker + ErrorRecord for pipeline error logging |
 | `apps/parsers/pipeline.py` | Ingestion pipeline (Download→Extract→Parse→Validate→Quality→Quarantine) with ErrorTracker |
 | `apps/ingestion/db_saver.py` | DatabaseSaver — persists law versions with quality metrics to Django DB |
