@@ -179,6 +179,9 @@ python manage.py check_source_parity --law-id liva --source-url https://www.dipu
 # the parser, transitorios.py or index_laws; repair: docs/runbooks/suffixed-articles-reindex.md
 python manage.py check_article_siblings --all --tier federal
 
+# Registry names against the titles printed in the official PDFs (stored, no download)
+poetry run pytest tests/scraper/test_registry_pdf_titles.py --no-cov
+
 # Web (vitest, 976 tests across 108 files as of 2026-11-09; 63% coverage with all:true)
 cd apps/web && npx vitest run
 
@@ -623,6 +626,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/management/commands/ingest_rmf.py` | Upserts RMF catalog into `Law` + `LawVersion` (sister to `ingest_non_legislative_laws`) |
 | `apps/parsers/rmf/` | RMF rule-by-rule parser: styled PDF lines (`lines.py`), pure segmenter (`segmenter.py`), AKN writer (`akn.py`), pinned source manifests (`manifests/`) |
 | `apps/api/management/commands/ingest_rmf_rules.py` | Hash-verified RMF ingest → dated LawVersions + AKN (R2-synced); see `docs/runbooks/rmf-rule-ingestion.md` |
+| `apps/api/management/commands/remove_law_id.py` | Takes a retired or wrongly named law id out of Postgres and Elasticsearch, and moves what was attached to the kept id. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; see `docs/runbooks/registry-law-identity.md` |
 | `scripts/check_sat_rmf_compilations.py` | SAT RMF page vs manifest; run weekly off-cluster by `.github/workflows/sat-rmf-watch.yml` |
 | `apps/api/chat/__init__.py` | First-party AI assistant package — exports `SelvaClient`, `MockSelvaClient`, `get_selva_client()` |
 | `apps/api/chat/selva_client.py` | OpenAI-compatible HTTP client + mock; selected via `CHAT_BACKEND` env. Tezca holds zero LLM API keys |

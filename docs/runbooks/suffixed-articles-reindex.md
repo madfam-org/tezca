@@ -179,8 +179,10 @@ starting the second; never paste them together.
    reference under a number that is right today (`207`-27, `219`-93, `lfzee`-5).
    So parse them first and index once, in step 6.
 
-   Do not stage `lacp` or `lie`: the registry gives them another law's PDF (see
-   «Open items»), and a new parse would publish that other law under their name.
+   Do not stage `lacp` or `lie` here. Their rows in production carry another law's
+   name and history, and have to be removed before the new parse. That is
+   [`registry-law-identity.md`](./registry-law-identity.md), which also retires 16
+   second ids of this list.
 
    5a. The Chamber's site refuses the cluster, so the PDFs go in through storage.
    Outside the cluster, download each `official_url` of the CSV, note its SHA-256,
@@ -304,15 +306,10 @@ part of this branch.
 
 ## Open items (found on the way, not done by this branch)
 
-- **Two registry entries point at another law's PDF.** `lacp` is named «Ley de
-  Adquisiciones, Arrendamientos y Servicios del Sector Público» and its URL is
-  `LACP.pdf`, the Ley de Ahorro y Crédito Popular. `lie` is named «Ley de la
-  Industria Eléctrica» and its URL is `LIE.pdf`, the Ley de Inversión Extranjera;
-  production serves that text under `lie` today, and public-procurement text under
-  `lacp`. Correct
-  `data/law_registry.json` before either is parsed again.
-- **Laws with no document in the index.** `lpi` and `lgimh` answered with 0
-  articles on 2027-01-01. Each was replaced by another entry (`lfppi`, `lgismh`).
-  The check lists them as «not in the index».
+- **Laws under another law's name, and laws under two ids.** `lacp` and `lie`
+  published one law under the name of another, `lpi` and `lgimh` had no text, and 17
+  PDFs were registered twice. The registry was corrected on 2027-01-01; production
+  follows when the steps of [`registry-law-identity.md`](./registry-law-identity.md)
+  are run.
 - **Articles of a later decree still attached** to the last article of some old laws
   (`109`-17, `35`-21, `211`-207, `lperc`-131, `lritf`-145): not this fault.
