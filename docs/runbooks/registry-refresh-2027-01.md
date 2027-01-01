@@ -346,7 +346,7 @@ The parser was corrected the same day
 ([`transitory-article-headings.md`](./transitory-article-headings.md)) and the six laws
 were loaded again on the image of `f6c98d6`. What the public API serves for each of them
 was then compared with a local parse of the same PDF: no difference in any article or
-transitory article. The texts served between the two loads are in
+transitory article. One provision of `ccom` is still not read (same runbook, «Loaded again»). The texts served between the two loads are in
 `ops-staging/registry-2027-before-2/`.
 
 Before loading any law over an older text, compare its transitory articles too, before

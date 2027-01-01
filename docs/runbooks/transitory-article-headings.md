@@ -79,6 +79,12 @@ On 2027-01-01, on the owner's word and on the image of `f6c98d6`. No `Annotation
 What the public API serves was compared with a local parse of each PDF: the same text in
 every article and transitory article. The laws' own articles did not change.
 
+That comparison cannot see what the parser does not read. The headings of the 17 laws of
+the registry refresh were therefore read in their PDFs too, and one provision is still
+missing: in `ccom`, the decree of DOF 23-01-1981 has its only transitory article on the
+line of its heading, «ARTICULO TRANSITORIO.- El presente decreto entrará en vigor el día
+primero de enero de 1981.» The parser does not read that form.
+
 ## Left as it was
 
 Signatures in an older form («México, D. F., a 22 de diciembre de 1978.- …») stay
