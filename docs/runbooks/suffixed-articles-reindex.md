@@ -324,7 +324,7 @@ four parts that ran at the same time, one call of the command per law.
 - **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
   PDFs were deleted.
 
-**What this run lost (found the same day, not repaired).** «0 faults» above means that no
+**What this run lost (found the same day; repair below).** «0 faults» above means that no
 number shows another provision's text. It does not mean that every text is there: the
 parser drops three kinds of text, and the checks of this runbook do not see it. Measured
 against the previous XML of 62 of the 67 laws:
@@ -341,8 +341,54 @@ against the previous XML of 62 of the 67 laws:
 
 The rest of the body was compared word by word with the official PDF in `lfd`, `lfpca`,
 `cpf`, `lgs`, `lft`, `lfppi` and `lviv`: only these articles and repealed ones are absent.
-The repair is a parser fix and a new parse of these laws. Until then keep
-`ops-staging/xml-before/`: it holds the lost text.
+The repair is a parser fix and a new parse of these laws: see the next section. Keep
+`ops-staging/xml-before/` until the last of them is loaded: it holds the lost text.
+
+## Run of 2027-01-01 (the lost text, on the owner's word)
+
+**24 laws, loaded and checked.** They needed only the parser that reads every transitory
+heading ([`transitory-article-headings.md`](transitory-article-headings.md)), live since
+20:18 UTC. Each was parsed again from its stored PDF, which was the official one of that day
+by SHA-256, and indexed. Transitory articles went from 2,584 to 3,065:
+
+| Law | Before | After | Law | Before | After |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `lic` | 214 | 312 | `lplan` | 67 | 73 |
+| `cpf` | 368 | 447 | `207` | 3 | 9 |
+| `cpeum` | 568 | 636 | `lopgjdf` | 3 | 9 |
+| `loapf` | 364 | 396 | `larefagn` | 44 | 50 |
+| `lgeepa` | 101 | 130 | `136_300118` | 34 | 40 |
+| `lgs` | 372 | 400 | `219` | 20 | 25 |
+| `cfpc` | 67 | 91 | `124` | 0 | 4 |
+| `cnpcf` | 18 | 38 | `lgp` | 36 | 40 |
+| `lncm` | 19 | 39 | `lopdc` | 10 | 13 |
+| `lft` | 130 | 145 | `lram` | 2 | 5 |
+| `lcid_061120` | 30 | 39 | `lcm` | 35 | 37 |
+| `reg_senado` | 39 | 46 | `lfi` | 40 | 41 |
+
+- Every document of the 24 laws in the index (10,497) has the text of the new parse, and no
+  other document is left. The laws' own articles are the same ones, and the versions, dates
+  and status did not change.
+- Of the 224 transitory texts these laws had lost, 221 are back. The other three are
+  articles of reform decrees, not transitory ones: two in `cpf` (1941 and 1985) and the
+  interpretation of 22-03-2024 in `cpeum`.
+- The XML of before this run is in `ops-staging/xml-before-run2/`.
+- `lss` and `lgamvlv` were loaded in the run of the nine laws, and `ccom` in the registry
+  run of the same day.
+
+**Seven laws wait for a second parser fix** (#371): `lfd`, `lfpca`, `ligie_2022`, `lieps`,
+`ladua`, `lfprh` and `lfrsp`. It reads «58-2» and «195-K-1», the tariff, and the transitory
+sections that name their law («Disposiciones Transitorias de la Ley Aduanera»). The dry run
+with that fix, on the pipeline's own text, gives 787 articles in `lfd` (697 today), 135 in
+`lfpca` (106 today) and the whole tariff. Of the 126 transitory texts they had lost, 20 do
+not come back: agreements that update the rates of LIEPS, articles of reform decrees, and
+the import decree printed after LIGIE. Two of those decree articles do hold transitory
+rules, one in `lfd` and one in `lfprh`: «Se establecen las siguientes disposiciones
+transitorias de la Ley…». They are still not served.
+
+**Ten more laws lack transitory articles of the same kind** and were not part of this run:
+`liva` 17, `cff` 17, `lisr` 8, `lcf` 5, `lfisan` 3, `lgsmime` 3, `lce` 1, `lpab` 1,
+`lifnvt` 1 and `74` 1. They need #371 and a new load, on the owner's word.
 
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
