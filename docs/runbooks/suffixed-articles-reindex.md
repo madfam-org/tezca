@@ -324,6 +324,26 @@ four parts that ran at the same time, one call of the command per law.
 - **Kept:** the previous XML of the 67 laws, under `ops-staging/xml-before/`. The staged
   PDFs were deleted.
 
+**What this run lost (found the same day, not repaired).** «0 faults» above means that no
+number shows another provision's text. It does not mean that every text is there: the
+parser drops three kinds of text, and the checks of this runbook do not see it. Measured
+against the previous XML of 62 of the 67 laws:
+
+- **Transitorios headed «ARTÍCULO PRIMERO.-» or «Artículo Único.»:** 375 of 607 texts, in
+  33 laws (`lieps` 58, `lic` 47, `cpeum` 41, `lfd` 41, `cfpc` 18, `cnpcf` 18, `ccom` 16,
+  `lfrsp` 15). The parser only reads «PRIMERO.-».
+- **Articles numbered «58-1» or «195-K-1»:** `lfpca` lacks 58-1 to 58-29 (the summary
+  trial) and `lfd` 78 articles in force. The parser reads 58 and 195-K, finds the number
+  used and skips the article. The reading of the official text does the same. No other
+  federal law has such numbers.
+- **The tariff of `ligie_2022`:** Artículo 1o ends at «TARIFA». Text under a Sección or
+  Capítulo heading, with no article of its own, is dropped.
+
+The rest of the body was compared word by word with the official PDF in `lfd`, `lfpca`,
+`cpf`, `lgs`, `lft`, `lfppi` and `lviv`: only these articles and repealed ones are absent.
+The repair is a parser fix and a new parse of these laws. Until then keep
+`ops-staging/xml-before/`: it holds the lost text.
+
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
 What the index serves against the stored XML as today's indexer reads it, for every law.
