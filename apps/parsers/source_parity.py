@@ -19,7 +19,9 @@ parser would agree with every parser bug. Ids follow the corpus convention:
   «Artículo 3o. Bis.-» → ``3-Bis``, «Artículo 5 A.» → ``5-A`` (LSS),
   «Artículo 1o.-A BIS.-» → ``1-A-BIS``, «Artículo 18-H QUÁTER.» →
   ``18-H-QUÁTER`` (the Latin suffix keeps its printed case, as the parser
-  has always done).
+  has always done);
+* a number after the number stays: «ARTÍCULO 58-2.-» → ``58-2`` (LFPCA),
+  «Artículo 195-K-1.-» → ``195-K-1`` (LFD).
 """
 
 import difflib
@@ -28,6 +30,8 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Mapping, Optional, Tuple
+
+from apps.parsers.patterns.structure import CAPTIONS_MAX
 
 # Latin suffixes are read by their shape, not from a list, so a suffix the
 # ingestion parser does not know yet («78 Novodecies», «84 Sexíes») still shows
@@ -54,6 +58,8 @@ _LATIN_RE = re.compile(
     + r"(?:(?:\s+|-)\d+(?:\s+[A-Z](?=\s*\.))?)?)"
     + _LETTER_AFTER
 )
+# The number after the number or its letter: «58-2.-», «195-K-1.-».
+_SUB_NUMBER_RE = re.compile(r"-(\d{1,2})(?!\d)")
 _DELIM_RE = re.compile(r"\s*(?:\.\s*-|\.|-|–)\s*")
 
 _TRANSITORIOS_LINE_RE = re.compile(
@@ -127,6 +133,10 @@ def parse_heading(line: str) -> Optional[Tuple[str, int]]:
     if letter:
         parts.append(letter.group(1) or letter.group(2))
         pos = letter.end()
+    sub_number = _SUB_NUMBER_RE.match(line, pos)
+    if sub_number:
+        parts.append(sub_number.group(1))
+        pos = sub_number.end()
     latin = _LATIN_RE.match(line, pos)
     if latin:
         parts.append(re.sub(r"-(?=\d)", " ", latin.group(1)))
@@ -164,16 +174,27 @@ def split_official_articles(text: str) -> Dict[str, str]:
 
     Stops at the first «TRANSITORIOS» heading. The first occurrence of an id
     wins (a later repeat is a quotation or a decree article). Structural
-    headings (TÍTULO, CAPÍTULO, Sección…) are not article text.
+    headings (TÍTULO, CAPÍTULO, Sección…) are not article text, unless more than
+    captions follows them before the next article (LIGIE's tariff).
     """
     articles: Dict[str, List[str]] = {}
     current: Optional[List[str]] = None
+    owner: Optional[List[str]] = None
+    under_headings: List[str] = []
+
+    def close_headings():
+        if owner is not None and sum(map(len, under_headings)) > CAPTIONS_MAX:
+            owner.extend(under_headings)
+        under_headings.clear()
+
     for raw_line in (text or "").split("\n"):
         line = raw_line.strip()
         if _TRANSITORIOS_LINE_RE.match(line) or _BODY_END_RE.match(line):
             break
         heading = parse_heading(line)
         if heading:
+            close_headings()
+            owner = None
             article_id, end = heading
             if article_id in articles:
                 current = None
@@ -183,11 +204,16 @@ def split_official_articles(text: str) -> Dict[str, str]:
             continue
         if _is_structure_heading(line, current[-1] if current else ""):
             # A heading ends the article; its caption and notes are not text.
+            owner = current if current is not None else owner
             current = None
+            under_headings.append(line)
             continue
+        if owner is not None and line:
+            under_headings.append(line)
         if current is None or not line:
             continue
         current.append(line)
+    close_headings()
     return {aid: "\n".join(lines).strip() for aid, lines in articles.items()}
 
 
