@@ -1,6 +1,7 @@
 """check_article_siblings: read-only search for numbers that show a sibling."""
 
 import json
+import sys
 from datetime import date
 from io import StringIO
 from unittest.mock import patch
@@ -9,6 +10,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
+from apps.api.management import commands
 from apps.api.models import Law, LawVersion
 
 OFFICIAL = "\n".join(
@@ -104,6 +106,16 @@ def test_text_report_and_exit_status(folders):
 
 @pytest.mark.django_db
 class TestAgainstStoredXml:
+    @pytest.fixture(autouse=True)
+    def real_index_laws(self, monkeypatch):
+        """``tests/pipeline/test_index_laws.py`` imports ``index_laws`` under a
+        mocked Django and leaves that module loaded for the whole run. Import the
+        real one here, and put the other back afterwards."""
+        name = "apps.api.management.commands.index_laws"
+        if name in sys.modules:
+            monkeypatch.setattr(commands, "index_laws", sys.modules[name])
+            monkeypatch.delitem(sys.modules, name)
+
     @pytest.fixture
     def law(self, tmp_path):
         xml = tmp_path / "lfpc.xml"

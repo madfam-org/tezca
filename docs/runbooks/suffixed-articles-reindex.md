@@ -5,7 +5,9 @@ marked **write** change Elasticsearch, and step 5 also Postgres and storage. Run
 them only on the owner's explicit word. None of them is a side effect of a merge.
 
 The laws, one per row, are in
-[`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv).
+[`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
+before any step. **LFPC was repaired on 2027-01-01** (steps 3 and 4; see «Run of
+2027-01-01»). The other 306 laws are still wrong.
 
 ## What is wrong
 
@@ -260,6 +262,23 @@ starting the second; never paste them together.
 
    If they have the fault, repair them as in step 6 with `--tier municipal` and
    `--tier state`. That is a separate decision for the owner: read the counts first.
+
+## Run of 2027-01-01 (LFPC only, on the owner's word)
+
+Steps 3 and 4, on the image already live, before this branch was merged.
+
+| | |
+| --- | --- |
+| Dry run, job `df0b20f5` | 687 documents, as expected; no ordinary article renumbered as a duplicate |
+| Write, job `508eb7ad` | 687 indexed, 19 stale documents pruned (`PRIMERO`…) |
+| Check against the official PDF, before | 28 wrong numbers, 47 articles missing |
+| Check against the official PDF, after | 190 of 190 articles match in `check_article_siblings` and `check_source_parity` |
+
+The public address answered with the new text a few minutes after the write.
+
+Left over: 233 of the 497 transitorios have ids such as `T-8-dup18`. The February XML
+does not say which decree each belongs to, so they are kept apart by a counter. Their
+text is there. Parsing LFPC again (step 5) gives 301 with proper ids.
 
 ## Going back
 
