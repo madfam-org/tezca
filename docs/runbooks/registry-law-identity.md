@@ -7,9 +7,9 @@ owner's explicit word. None of them is a side effect of a merge.
 
 ## What is wrong
 
-Each entry of `data/law_registry.json` was compared with the title printed on the
-first page of its official PDF, and the corpus was read from the public API, on
-2027-01-01.
+On 2027-01-01 each entry of `data/law_registry.json` was compared with the title printed
+on the first page of its official PDF, except five with a dead URL («Open items») and
+the instruments published only in the DOF. The corpus was read from the public API.
 
 | | Ids | What a reader gets today |
 | --- | ---: | --- |
@@ -285,6 +285,18 @@ Popular», `lce` «Ley de Comercio Exterior», and the other three must not be f
 
 10e. Delete what was staged under `ops-staging/registry/`. Keep
 `ops-staging/registry-before/` until the owner closes the matter.
+
+## Rehearsal of 2027-01-01
+
+These commands ran in order on a throwaway copy: SQLite, local storage and a stand-in
+for Elasticsearch, loaded with the rows and articles production served that day. What
+it does not prove is the Enclii side (`tezca_job`) and the real Elasticsearch.
+
+- All 20 ingests completed with grade A, and the article counts are those given here.
+- `28` was refused until `lce` had its text. Then the 16 ids were removed.
+- Step 10a listed no id of the two tables.
+- Step 10b found no fault in the 20 laws (run in five parts). It reads 20 PDFs and is slow.
+- The way back restored `lda`.
 
 ## What API users will see
 
