@@ -612,6 +612,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/web/components/RouteError.tsx` | Shared i18n route error component (used by 20 route `error.tsx` files) |
 | `apps/web/app/global-error.tsx` | Layout-level catch-all (raw styles, Sentry) |
 | `apps/api/management/commands/spot_check.py` | Data integrity spot-check (samples laws, traces DB→file→ES→API) |
+| `apps/parsers/akn_generator_v2.py` | Law text → AKN XML: headings, articles and transitorios in printed order, so each article hangs from its own title and chapter. Its helpers for what opens an article are in `article_headings.py`; the patterns are in `patterns/articles.py` and `patterns/structure.py` |
 | `apps/parsers/error_tracker.py` | ErrorTracker + ErrorRecord for pipeline error logging |
 | `apps/parsers/pipeline.py` | Ingestion pipeline (Download→Extract→Parse→Validate→Quality→Quarantine) with ErrorTracker |
 | `apps/ingestion/db_saver.py` | DatabaseSaver — persists law versions with quality metrics to Django DB |
@@ -631,7 +632,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/parsers/rmf/` | RMF rule-by-rule parser: styled PDF lines (`lines.py`), pure segmenter (`segmenter.py`), AKN writer (`akn.py`), pinned source manifests (`manifests/`) |
 | `apps/api/management/commands/ingest_rmf_rules.py` | Hash-verified RMF ingest → dated LawVersions + AKN (R2-synced); see `docs/runbooks/rmf-rule-ingestion.md` |
 | `apps/api/management/commands/remove_law_id.py` | Takes a retired or wrongly named law id out of Postgres and Elasticsearch, and moves what was attached to the kept id. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; see `docs/runbooks/registry-law-identity.md` |
-| `apps/api/management/commands/load_law_texts.py` | Gives a text to laws that serve no numbered article (a name only, or only transitorios), from a zip of `<law_id>.txt` in storage. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; `--undo` puts back what was there; see `docs/runbooks/state-laws-without-text.md` |
+| `apps/api/management/commands/load_law_texts.py` | Gives a text to laws that serve no numbered article (a name only, or only transitorios), from a zip of `<law_id>.txt` in storage. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; `--undo` puts back what was there; `--replace-articles` only for the 25 records the runbook lists; see `docs/runbooks/state-laws-without-text.md` |
 | `scripts/check_sat_rmf_compilations.py` | SAT RMF page vs manifest; run weekly off-cluster by `.github/workflows/sat-rmf-watch.yml` |
 | `scripts/check_registry_index.py` | `data/law_registry.json` vs the Chamber's index and its list of abrogated laws: new, moved and abrogated laws, publication dates. Run weekly off-cluster by `.github/workflows/registry-index-watch.yml`, which opens an issue; never edits the registry |
 | `apps/api/chat/__init__.py` | First-party AI assistant package — exports `SelvaClient`, `MockSelvaClient`, `get_selva_client()` |

@@ -1,8 +1,23 @@
 # Runbook — state laws served with a name and no text
 
-Operator runbook for branch `claude/state-laws-without-text-2027-01-01`. The steps
-marked **write** change Postgres, Elasticsearch or storage. Run them only on the owner's
-explicit word. None of them is a side effect of a merge.
+Operator runbook. Its code is in main since 2027-01-01: #369 (the repair), #374 (laws that show
+only their transitorios) and #376 (the 25 with incomplete articles). The steps marked
+**write** change Postgres, Elasticsearch or storage. Run them only on the owner's explicit
+word. None of them is a side effect of a merge.
+
+## Where this stands (2027-01-01, 21:35 UTC)
+
+**Nothing is loaded yet: every record below still serves what it served before.** Bring this
+table up to date after each load.
+
+| Group | Records | Texts | Load |
+| --- | ---: | --- | --- |
+| A name and no text | 10,266, and 12 with file bytes | being collected since 20:10 UTC, about 3,500 read | not started |
+| Only transitorios or clauses | 646 | 36 read | after the first group |
+| Incomplete articles | 25 | all 25 read | after #376 is live, last |
+
+Load nothing before #376 is live. With the parser before it, a law whose last chapter is
+called «Transitorios» gets all its articles as transitorios.
 
 The records, one per row, are in
 [`state-laws-without-text.csv`](./state-laws-without-text.csv), as they were on
@@ -126,7 +141,7 @@ enclii jobs get "$JOB_ID" && enclii jobs logs "$JOB_ID"
 A dry run and the write it previews are two separate jobs. Read the first before
 starting the second; never paste them together.
 
-### 1. Collect the texts (outside the cluster, about four hours)
+### 1. Collect the texts (outside the cluster, about five hours)
 
 On a Mac (`textutil` reads the Word files; with `antiword`, only the .doc ones). It
 needs about 750 MB of free disk: the texts take 230 MB, and it stops when less than 500 MB
@@ -194,9 +209,12 @@ curl -sSf -T ~/tezca-state-texts/state-texts.zip -H "Content-MD5: $MD5" "$(encli
 tezca_job tezca-texts-dry 'python manage.py load_law_texts --archive ops-staging/state-texts.zip'
 ```
 
-It ends with the counts. Expect about 8,950 in all, `with articles` near 1 % of them, 0
-`failed`, and few in `has articles, left as it is` (laws repaired some other way since).
-`not in the database` must be 0.
+It ends with the counts. Go on only if all of this is so:
+
+- the job completed, with 0 `failed` and 0 `not in the database`;
+- `whole text` and `with articles` together are the texts in the archive, but for 1 % at most
+  (`has articles, left as it is`: laws repaired some other way since; `not a full text`);
+- `with articles` is under 3 % (14 of the first 3,511 texts).
 
 ### 5. Fifty laws first (**write**)
 
@@ -213,6 +231,10 @@ tezca_job tezca-texts-loaded 'python manage.py shell -c "from apps.api.models im
 Open `https://tezca.mx/leyes/<law_id>` for three. The page must show «Texto completo» with the
 document from its first line to its signatures. Note how long the job took: nobody has
 timed this, and a job stops after two hours.
+
+Go on only if the job ended with 50 loaded and 0 `failed`; the indexed text of all 50 is the
+text in the archive, or their articles cover it; the three pages are right; a search that finds one
+of them answers 200; and the API's pods log no new errors. If not, load nothing more.
 
 ### 6. All of them (**write**)
 
@@ -232,7 +254,11 @@ laws. API answers are cached for one hour; the version parameter avoids a cached
 curl -s "https://api.tezca.mx/api/v1/laws/22_nl_73248/articles/?v=1" | python3 -c "import sys, json; a = json.load(sys.stdin)['articles']; print(len(a), a[0]['article_id'], len(a[0]['text']))"
 ```
 
-Expect `1 full_text` and about 171,400 characters. Then delete the archive (**write**, staging only):
+Expect `1 full_text` and about 171,400 characters. Compare 100 of the loaded laws, drawn at
+random, with their text in the archive, and run a search on the site.
+
+If all of it is right, and `~/tezca-state-texts/state-texts.zip` is intact, delete the archive
+(**write**, that key only; other keys under `ops-staging/` belong to other work):
 
 ```bash
 tezca_job tezca-texts-clean 'python manage.py shell -c "from apps.api.storage import get_storage_backend; print(get_storage_backend().delete(\"ops-staging/state-texts.zip\"))"'
@@ -250,8 +276,8 @@ the index the same day, they are two groups:
   [`state-laws-only-transitorios.csv`](./state-laws-only-transitorios.csv); `entries` is how
   many each one shows. It is the same fault as above.
 - **25 have numbered articles**, among them the Penal, Civil and Criminal Procedure Codes
-  of Nuevo León and the Constitution of Colima. The whole text must not take their place. The loader
-  leaves them as they are, and this runbook does not repair them.
+  of Nuevo León and the Constitution of Colima. The whole text must not take their place: see
+  «The 25 records with incomplete articles».
 
 43 originals were read, from 21 states, 36 of them of the first group. All 36 have their text. In
 those, a record shows between 0.4 % and 94 % of its document, half of them less than 15 %, and
@@ -276,6 +302,31 @@ count of state laws in step 7 does not grow: these laws are in the index already
 changes is that each one has the article `full_text` and no `PRIMERO`. `--undo` shows their
 transitorios again, read from the previous file, with today's ids (`T-1`).
 
+## The 25 records with incomplete articles
+
+The ids: `13_nl_79910 14_nl_81470 14_nl_81471 14_nl_81959 14_nl_81960 14_nl_82002 17_nl_102807
+17_nl_102808 17_nl_102836 17_nl_96094 17_nl_98739 17_nl_98763 17_nl_99769 17_nl_99885 19_6152
+19_6307 19_6321 22_nl_57677 22_nl_57680 22_nl_57878 27_nl_17802 29_nl_54830 6_23728 6_44747
+6_nl_77478`.
+
+Most of them show every article number, and little of the text: the Penal Code of Nuevo León
+showed 153,000 of its 672,000 characters, and its Criminal Procedure Code shows a reform note
+in place of about 90 articles. Indexing their stored file again is **worse**: with the
+parser before #376, 22 of them come out with all their articles as transitorios (`T-1`, `T-2`…).
+
+All 25 originals were read and compared on 2027-01-01. 22 load with their articles, and 3 as
+whole text (`13_nl_79910`, `14_nl_81470`, `14_nl_81471`: agreements and a decree whose
+recitals are a third of the document). Everything they show today is in the new articles, but
+for the reform notes of `19_6307`.
+
+Steps 1, 3, 4 and 5 repair them, with these differences:
+
+1. The archive holds these 25 texts and nothing else. It is `state-incomplete-articles.zip`.
+2. The command needs `--replace-articles`. Without it, it leaves them as they are. Never use
+   the flag with another archive: it skips the check that protects laws with good articles.
+3. **Save what they show first.** `--undo` points each law to its previous file and indexes it
+   again, and that is not what they show today (see above). Keep a copy of their search documents.
+
 ## Going back
 
 Nothing is overwritten. The texts are under `state_laws/full_text/`, and next to each one
@@ -294,11 +345,12 @@ tezca_job tezca-texts-undo 'LOCAL_LEGAL_DATA_OPS=yes python manage.py load_law_t
 
 Both commands take `--law-id` for a single law.
 
-## Open items (found on the way, not done by this branch)
+## Open items (found on the way, not done)
 
-- **25 state records** of the measurement's 671 «only transitorios» have numbered articles,
-  some of them missing (next section). They need a repair of their own.
 - **The records that stay empty** need the state gazettes or OCR.
+- **Title and chapter of state and municipal laws already in the index** are those of the last
+  heading. #376 corrects the parser; each law needs to be parsed and indexed again. The same is
+  true of the federal laws: see [`suffixed-articles-reindex.md`](suffixed-articles-reindex.md).
 - **Ten records serve file bytes** and the loader has no text for them (see above). The new indexer no
   longer writes such a document, but the old one stays in the index until somebody
   deletes it.

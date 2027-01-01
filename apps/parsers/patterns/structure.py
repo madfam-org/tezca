@@ -10,32 +10,61 @@ from typing import List, Pattern
 # Article patterns moved to articles.py
 
 
+_ORDINAL_WORD = (
+    r"(?:"
+    r"PRIMER[OA]|SEGUND[OA]|TERCER[OA]|CUART[OA]|QUINT[OA]|SEXT[OA]|"
+    r"S[ÉE]PTIM[OA]|OCTAV[OA]|NOVEN[OA]|"
+    r"UND[ÉE]CIM[OA]|DUOD[ÉE]CIM[OA]|D[ÉE]CIM[OA]|"
+    r"VIG[ÉE]SIM[OA]|TRIG[ÉE]SIM[OA]|CUADRAG[ÉE]SIM[OA]|QUINCUAG[ÉE]SIM[OA]|"
+    r"SEXAG[ÉE]SIM[OA]|SEPTUAG[ÉE]SIM[OA]|OCTOG[ÉE]SIM[OA]|NONAG[ÉE]SIM[OA]|"
+    # ÚLTIMO / ÚNICO have no cardinal position (see _transitorio_ordinal_number:
+    # ÚLTIMO→999 sentinel, ÚNICO→1). The indexer's _ORDINAL_WORD_RE already
+    # recognises "único" for the same reason, so emitting it here keeps the
+    # parser and the indexer's transitorio vocabulary consistent.
+    r"[ÚU]LTIM[OA]|[ÚU]NIC[OA]"
+    r")"
+)
+
+_ONE_WORD_ORDINAL = (
+    r"(?:D[ÉE]CIM|VIG[ÉE]SIM)(?:OCTAV|[OA](?:PRIMER|SEGUND|TERCER|CUART|QUINT|"
+    r"SEXT|S[ÉE]PTIM|OCTAV|NOVEN))[OA]"
+)
+
+# The number of a heading in words, with or without accents: «TITULO SEPTIMO»,
+# «CAPÍTULO ÚNICO», «LIBRO DÉCIMO PRIMERO», «TITULO DIECISEIS» (LFT). A heading
+# missing here left its articles under the heading before it. These go before
+# the Roman numerals, which read «VIGÉSIMO» as VI.
+_HEADING_WORDS = (
+    rf"({_ONE_WORD_ORDINAL}|{_ORDINAL_WORD}(?:\s+{_ORDINAL_WORD})?|ONCE|DOCE|TRECE|"
+    r"CATORCE|QUINCE|DIECIS[ÉE]IS|DIECISIETE|DIECIOCHO|DIECINUEVE|VEINTE)"
+)
+
 # Structure patterns (Titles, Books, Chapters)
 TITLE_PATTERNS = [
+    rf"^T[ÍI]TULO\s+{_HEADING_WORDS}",
     r"^T[ÍI]TULO\s+([IVX]+)",  # TÍTULO I, II, III
-    r"^T[ÍI]TULO\s+(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SÉPTIMO|OCTAVO|NOVENO|DÉCIMO)",
     r"^Título\s+([IVX]+)",  # Title case
 ]
 
 BOOK_PATTERNS = [
+    rf"^LIBRO\s+{_HEADING_WORDS}",
     r"^LIBRO\s+([IVX]+)",  # LIBRO I, II, III
-    r"^LIBRO\s+(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO)",
 ]
 
 PART_PATTERNS = [
+    rf"^PARTE\s+{_HEADING_WORDS}",
     r"^PARTE\s+([IVX]+)",
-    r"^PARTE\s+(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA)",
 ]
 
 CHAPTER_PATTERNS = [
+    rf"^CAP[ÍI]TULO\s+{_HEADING_WORDS}",
     r"^CAP[ÍI]TULO\s+([IVX]+)",  # CAPÍTULO I, II, III
-    r"^CAP[ÍI]TULO\s+(PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|SÉPTIMO|OCTAVO|NOVENO|DÉCIMO)",
     r"^Capítulo\s+([IVX]+)",  # Title case
 ]
 
 SECTION_PATTERNS = [
+    rf"^SECCI[ÓO]N\s+{_HEADING_WORDS}",
     r"^SECCI[ÓO]N\s+([IVX]+)",
-    r"^SECCI[ÓO]N\s+(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA)",
 ]
 
 
@@ -62,9 +91,11 @@ CAPTIONS_MAX = 2000
 
 # Transitory article patterns
 # The heading with a mark after it, in capitals («TRANSITORIOS:»; «…el Segundo\n
-# Transitorio.» is a reference), or with its letters spaced out.
+# Transitorio.» is a reference), or with its letters spaced out. «Artículos
+# Transitorios.» alone in its line is a heading too (Colima's Constitution).
 TRANSITORIOS_HEADER_VARIANTS = [
     r"^\s*(?-i:(?:ART[ÍI]CULOS?\s+)?TRANSITORIOS?)\s*[:.]\s*$",
+    r"^\s*(?-i:Art[íi]culos\s+Transitorios)\s*\.\s*$",
     r"^\s*T +R +A +N +S +I +T +O +R +I +O(?: +S)?\s*$",
 ]
 TRANSITORIOS_HEADER = [
@@ -100,21 +131,6 @@ ORDINAL_PATTERNS = {
 # The numeric value of a matched phrase is resolved by
 # apps.parsers.patterns.articles.ordinal_to_number (single source of truth),
 # which combines a tens base with a unit (e.g. TRIGÉSIMO PRIMERO → 31).
-_ORDINAL_WORD = (
-    r"(?:"
-    r"PRIMER[OA]|SEGUND[OA]|TERCER[OA]|CUART[OA]|QUINT[OA]|SEXT[OA]|"
-    r"S[ÉE]PTIM[OA]|OCTAV[OA]|NOVEN[OA]|"
-    r"UND[ÉE]CIM[OA]|DUOD[ÉE]CIM[OA]|D[ÉE]CIM[OA]|"
-    r"VIG[ÉE]SIM[OA]|TRIG[ÉE]SIM[OA]|CUADRAG[ÉE]SIM[OA]|QUINCUAG[ÉE]SIM[OA]|"
-    r"SEXAG[ÉE]SIM[OA]|SEPTUAG[ÉE]SIM[OA]|OCTOG[ÉE]SIM[OA]|NONAG[ÉE]SIM[OA]|"
-    # ÚLTIMO / ÚNICO have no cardinal position (see _transitorio_ordinal_number:
-    # ÚLTIMO→999 sentinel, ÚNICO→1). The indexer's _ORDINAL_WORD_RE already
-    # recognises "único" for the same reason, so emitting it here keeps the
-    # parser and the indexer's transitorio vocabulary consistent.
-    r"[ÚU]LTIM[OA]|[ÚU]NIC[OA]"
-    r")"
-)
-
 # A transitorio ordinal at line start: one ordinal word, optionally followed by
 # a second (the unit of a compound tens ordinal), then the "." / ".-" delimiter
 # these headings use. Captured as group 1 so callers can resolve the number.
@@ -126,10 +142,6 @@ TRANSITORIO_ORDINAL_PATTERN = rf"^\s*({_ORDINAL_WORD}(?:\s+{_ORDINAL_WORD})?)\s*
 # way ("ARTÍCULO PRIMERO.- Se reforma …"): they only count inside a section. The
 # capital is required: a wrapped reference ("… en el\nartículo segundo. …") is
 # not a heading.
-_ONE_WORD_ORDINAL = (
-    r"(?:D[ÉE]CIM|VIG[ÉE]SIM)(?:OCTAV|[OA](?:PRIMER|SEGUND|TERCER|CUART|QUINT|"
-    r"SEXT|S[ÉE]PTIM|OCTAV|NOVEN))[OA]"
-)
 _ARTICLE_WORD = r"(?:ART[ÍI]CULO|Art[íi]culo)[ \t]+"
 TRANSITORIO_OTHER_PATTERNS = [
     # "ARTÍCULO PRIMERO.-", "Artículo Segundo.", "ARTICULO DECIMOQUINTO.-"

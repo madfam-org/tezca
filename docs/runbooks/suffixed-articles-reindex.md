@@ -447,17 +447,22 @@ of every version, not only the current one.**
   «Se establecen las siguientes disposiciones transitorias de la Ley…».
 - «ARTICULO TRANSITORIO.- El presente decreto…» on one line: one in `ccom` (DOF 23-01-1981)
   and one in `cpf` (DOF 24-03-1944).
-- Three articles in force that no parser reads yet: `lft` 353-Ñ and `lgoaac` 87-Ñ (Ñ becomes N
-  in the id, so they count as repeats of 353-N and 87-N), and `lgoaac` 81-B, printed
-  «Artículo 81- B.-» and read as Artículo 81.
+- Three articles in force: `lft` 353-Ñ, `lgoaac` 87-Ñ and `lgoaac` 81-B (printed «Artículo 81-
+  B.-»). Before #376 they were read as repeats of 353-N, 87-N and 81. The parser reads them now,
+  and they will be served when those two laws are loaded again. The same goes for three
+  repealed ones: `lfd` 29-Ñ and 195-Ñ, and `lieps` 26-Ñ. `lieps` 26-LL, also repealed, is still
+  read as 26-L.
 
-**Do not load `lftse` again with the parser of #371.** The second line of its page header is
-«ARTÍCULO 123 CONSTITUCIONAL», and the parser cuts the article there on every page (Artículo 43:
-448 characters of 5,586). Its index, from an older load, is complete.
+**`lftse` can be loaded again.** The second line of its page header is «ARTÍCULO 123
+CONSTITUCIONAL». A comparison that read the PDF without `join_pages` cut its articles there. The
+pipeline removes that header: checked with pdfplumber on its first 14 pages. Since #376
+the same line in the law's title opens no article either. Its index, from an older load, is complete.
 
-**Title and chapter are wrong in most laws.** The parser writes every heading before the first
-article, so the articles of 297 of the 319 federal laws with 10 or more hang from the last one
-(all of LISR from «TÍTULO VII, CAPÍTULO XII»). Numbers and texts are not affected.
+**Title and chapter are wrong in most laws in the index.** Before #376 the parser wrote every
+heading before the first article, so the articles of 297 of the 319 federal laws with 10 or more
+hang from the last one (all of LISR from «TÍTULO VII, CAPÍTULO XII»). Numbers and texts are not
+affected. The parser is corrected; each law shows its right headings once it is parsed and
+indexed again, and that waits for the owner's word.
 
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
