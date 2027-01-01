@@ -1,18 +1,22 @@
 import json
 import logging
 import os
-import re
 
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import cache_page
 from drf_spectacular.utils import extend_schema
+from elasticsearch.exceptions import ApiError
+from elasticsearch.exceptions import ConnectionError as ESConnectionError
+from elasticsearch.exceptions import ConnectionTimeout, NotFoundError
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .article_order import article_sort_key, natural_sort_key
+from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP
 from .models import Law, LawVersion
 from .schema import (
@@ -24,25 +28,12 @@ from .schema import (
     LawStructureSchema,
     StatesListSchema,
 )
-
-
-def _natural_sort_key(text: str):
-    """Generate a sort key that orders numbers numerically within strings.
-
-    'Art. 2' < 'Art. 10' (instead of alphanumeric '10' < '2')
-    """
-    parts = re.split(r"(\d+)", text or "")
-    return [int(p) if p.isdigit() else p.lower() for p in parts]
-
-
-from elasticsearch.exceptions import ApiError
-from elasticsearch.exceptions import ConnectionError as ESConnectionError
-from elasticsearch.exceptions import ConnectionTimeout, NotFoundError
-
-from .config import ES_HOST, INDEX_NAME, es_client
 from .transitorios import article_kind
 
 logger = logging.getLogger(__name__)
+
+# Elasticsearch returns at most this many documents for one search.
+MAX_ARTICLES_PER_LAW = 10000
 
 
 class LawDetailView(APIView):
@@ -467,13 +458,24 @@ def law_articles(request, law_id):
         )
         total_count = count_res.get("count", 0)
 
-        res = es.search(
-            index=INDEX_NAME,
-            query={"match_phrase": {"law_id": law.official_id}},
-            sort=[{"article": {"order": "asc"}}],
-            from_=offset,
-            size=page_size,
-        )
+        query = {"match_phrase": {"law_id": law.official_id}}
+        if offset or total_count >= page_size:
+            # The law does not fit in one page. The index sorts ids as text
+            # (1, 10, 100, 11…), so a page cut there would hold the wrong
+            # articles: put all the ids in order, then ask for this page's.
+            ids_res = es.search(
+                index=INDEX_NAME,
+                query=query,
+                source=["article"],
+                size=MAX_ARTICLES_PER_LAW,
+            )
+            ids = {hit["_source"].get("article") for hit in ids_res["hits"]["hits"]}
+            page_ids = sorted(ids, key=article_sort_key)[offset : offset + page_size]
+            query = {
+                "bool": {"must": [query], "filter": [{"terms": {"article": page_ids}}]}
+            }
+
+        res = es.search(index=INDEX_NAME, query=query, size=MAX_ARTICLES_PER_LAW)
 
         articles = []
         seen = set()
@@ -491,7 +493,7 @@ def law_articles(request, law_id):
                 }
             )
 
-        articles.sort(key=lambda a: _natural_sort_key(a.get("article_id", "")))
+        articles.sort(key=lambda a: article_sort_key(a["article_id"]))
 
         response = Response(
             {
@@ -574,7 +576,7 @@ def law_structure(request, law_id):
                 current_level = found["children"]
 
         def _sort_tree(nodes):
-            nodes.sort(key=lambda n: _natural_sort_key(n["label"]))
+            nodes.sort(key=lambda n: natural_sort_key(n["label"]))
             for node in nodes:
                 _sort_tree(node["children"])
 

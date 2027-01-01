@@ -24,6 +24,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from . import posthog_analytics
+from .article_order import article_sort_key
 from .config import INDEX_NAME, es_client
 from .export_throttles import check_export_quota, log_export
 from .models import Law
@@ -165,13 +166,15 @@ def _get_articles(law_id: str, max_articles: int = 10000) -> list[dict]:
             sort=[{"article": {"order": "asc"}}],
             source=["article", "text"],
         )
-        return [
+        articles = [
             {
                 "article_id": hit["_source"].get("article", ""),
                 "text": hit["_source"].get("text", ""),
             }
             for hit in result["hits"]["hits"]
         ]
+        # The index sorts ids as text; an exported law reads 1, 2, 3…
+        return sorted(articles, key=lambda a: article_sort_key(a["article_id"]))
     except Exception:
         logger.warning("ES unavailable for export %s", law_id, exc_info=True)
         return []
