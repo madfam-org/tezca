@@ -341,8 +341,8 @@ against the previous XML of 62 of the 67 laws:
 
 The rest of the body was compared word by word with the official PDF in `lfd`, `lfpca`,
 `cpf`, `lgs`, `lft`, `lfppi` and `lviv`: only these articles and repealed ones are absent.
-The repair is a parser fix and a new parse of these laws: see the next section. Keep
-`ops-staging/xml-before/` until the last of them is loaded: it holds the lost text.
+The repair is a parser fix and a new parse of these laws: see the next section. The last of them
+was loaded the same day. `ops-staging/xml-before/` holds the previous text.
 
 ## Run of 2027-01-01 (the lost text, on the owner's word)
 
@@ -376,19 +376,71 @@ by SHA-256, and indexed. Transitory articles went from 2,584 to 3,065:
 - `lss` and `lgamvlv` were loaded in the run of the nine laws, and `ccom` in the registry
   run of the same day.
 
-**Seven laws wait for a second parser fix** (#371): `lfd`, `lfpca`, `ligie_2022`, `lieps`,
-`ladua`, `lfprh` and `lfrsp`. It reads «58-2» and «195-K-1», the tariff, and the transitory
-sections that name their law («Disposiciones Transitorias de la Ley Aduanera»). The dry run
-with that fix, on the pipeline's own text, gives 787 articles in `lfd` (697 today), 135 in
-`lfpca` (106 today) and the whole tariff. Of the 126 transitory texts they had lost, 20 do
-not come back: agreements that update the rates of LIEPS, articles of reform decrees, and
-the import decree printed after LIGIE. Two of those decree articles do hold transitory
-rules, one in `lfd` and one in `lfprh`: «Se establecen las siguientes disposiciones
-transitorias de la Ley…». They are still not served.
+The other seven of the 31 needed #371 and were loaded with it: see the next section.
 
-**Ten more laws lack transitory articles of the same kind** and were not part of this run:
-`liva` 17, `cff` 17, `lisr` 8, `lcf` 5, `lfisan` 3, `lgsmime` 3, `lce` 1, `lpab` 1,
-`lifnvt` 1 and `74` 1. They need #371 and a new load, on the owner's word.
+## Run of 2027-01-01 (with the parser of #371, on the owner's word)
+
+#371 was merged at 20:42 UTC (`8afa02d`) and was live in the five API pods before the first
+write. It reads «58-2» and «195-K-1», text under a heading inside an article, and the
+transitory sections that name their law («Disposiciones Transitorias de la Ley Aduanera»).
+
+**16 laws parsed again and indexed.** Their stored PDFs were the official ones of that day by
+SHA-256. Each matched its dry run, and the index holds the text of the new parse in all
+4,394 documents.
+
+| Law | Articles before | After | Transitory before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `lfd` | 697 | 787 | 191 | 302 |
+| `lfpca` | 106 | 135 | 47 | 47 |
+| `ligie_2022` | 2 | 2 | 54 | 54 |
+| `lieps` | 68 | 68 | 94 | 175 |
+| `ladua` | 277 | 277 | 82 | 111 |
+| `lfprh` | 124 | 124 | 146 | 148 |
+| `lfrsp` | 94 | 94 | 47 | 68 |
+| `liva` | 80 | 80 | 84 | 144 |
+| `cff` | 421 | 421 | 159 | 192 |
+| `lisr` | 242 | 242 | 20 | 28 |
+| `lcf` | 68 | 67 | 158 | 124 |
+| `lfisan` | 15 | 14 | 16 | 26 |
+| `lgsmime` | 119 | 118 | 44 | 42 |
+| `lpab` | 96 | 95 | 40 | 42 |
+| `lifnvt` | 96 | 95 | 142 | 151 |
+| `74` | 73 | 73 | 60 | 48 |
+
+- `lfpca` has its summary trial (58-1 to 58-29) and `lfd` its 90 articles such as 195-K-1.
+  Article 1o of `ligie_2022` has the whole tariff in the XML (1.8 million characters). The
+  index serves the first 990,000 and a note, because a longer text breaks the search.
+- `lcf`, `lpab`, `lfisan`, `lgsmime`, `lifnvt` and `74` had never been parsed again since
+  February. Besides the transitory articles, they lost repeated ones, two false articles
+  (`lgsmime` 5o, `lifnvt` 123) and the remains of page breaks. They have a new version dated
+  on their last reform, a clean name, and the status `vigente` in place of `unknown`.
+- What `lfd`, `lieps`, `lfrsp` and `ligie_2022` had before the first run of that day and do
+  not show now are articles of reform decrees, agreements that update the rates of LIEPS, and the
+  import decree printed after LIGIE.
+
+**12 laws only indexed again**, for the 22 false entries: `lgpas`, `lrsic`, `lfcdo`,
+`lpdusf`, `lvgc`, `amparo`, `lcpaf`, `lnep`, `lgtoc`, `lfra`, `ldefagn` and `lfsv`. No text
+was lost. The false passage leaves the number (`6`) and stays in the list as `6-dup1`. The
+other three of the 15 (`lpab`, `lcf`, `lfisan`) were in the 16.
+
+**LISR lost the file of its 2026 text.** The version in force until 2026-12-31 had its own
+XML, `mx-fed-lisr-v2.xml`, and the 2027 text was in `mx-fed-lisr-v2-2027-01-01.xml`.
+`IngestionPipeline.xml_file_name` uses the dated name only while the reform is still to come,
+so on 2027-01-01 the load wrote the 2027 text over the 2026 one. The backup of the run held
+the current version only. The text served is right, and no endpoint reads the older file, but
+both versions now point to the 2027 text. It can be rebuilt: `raw/lisr_extracted.txt` is the
+official text with the reforms to 01-04-2024, the last one before 13-11-2026. Parsed in a
+trial, it gives 236 articles (grade A), and the 29 that differ from the 2027 text are the
+ones that reform changed. Writing it back is open. **Before a load, back up the file of every
+version, not only the current one.**
+
+**Still not served:**
+
+- One article in `lfd` and one in `lfprh` that set transitory rules inside a reform decree:
+  «Se establecen las siguientes disposiciones transitorias de la Ley…».
+- «ARTICULO TRANSITORIO.- El presente decreto…» on one line: one in `ccom` (DOF 23-01-1981)
+  and one in `cpf` (DOF 24-03-1944).
+- One transitory article of `lce`, read by #371: that law needs one more load.
 
 ## Measurement of 2027-01-01 (state and municipal laws, read-only)
 
