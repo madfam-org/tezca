@@ -12,6 +12,7 @@ import { SearchAutocomplete } from '@/components/SearchAutocomplete';
 import { Pagination } from '@/components/Pagination';
 import { api, APIError } from '@/lib/api';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { TierGate } from '@/components/TierGate';
@@ -495,7 +496,7 @@ function SearchContent() {
 
                                                             {result.date && (
                                                                 <div className="mt-3 text-xs text-muted-foreground">
-                                                                    {t.published} {lang === 'nah' ? new Date(result.date).toISOString().slice(0, 10) : new Date(result.date).toLocaleDateString(t.dateLocale, { year: 'numeric', month: 'long', day: 'numeric' })}
+                                                                    {t.published} {lang === 'nah' ? result.date.slice(0, 10) : formatCalendarDate(result.date, t.dateLocale, { year: 'numeric', month: 'long', day: 'numeric' })}
                                                                 </div>
                                                             )}
                                                         </div>
