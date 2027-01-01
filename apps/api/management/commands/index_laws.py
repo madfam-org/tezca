@@ -38,11 +38,18 @@ from apps.parsers.diputados_pdf import (
     trim_decree_tail,
 )
 from apps.parsers.patterns.articles import LATIN_SUFFIX_PATTERN, ORDINAL_MARK
+from apps.parsers.raw_text import is_binary
 
 logger = logging.getLogger(__name__)
 
 INDEX_LAWS = "laws"
 INDEX_ARTICLES = "articles"
+
+# A law served whole is one document. Elasticsearch refuses to highlight a field
+# of more than 1,000,000 characters (``index.highlight.max_analyzed_offset``),
+# and the refusal fails the whole search, not that one result.
+RAW_TEXT_MAX = 990_000
+RAW_TEXT_CUT_NOTE = "\n\n[El texto continúa en la fuente oficial.]"
 
 NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
 
@@ -448,8 +455,24 @@ class Command(BaseCommand):
         }
         helpers.bulk(es, [doc])
 
-    def _index_raw_text(self, law, version, text, es, dry_run=False):
-        """Index raw text as a single article (degraded but searchable)."""
+    def _index_raw_text(self, law, version, text, es, dry_run=False, prune_stale=False):
+        """Index a law without numbered articles as one ``full_text`` document."""
+        if is_binary(text):
+            # The stored file is the PDF or Word document itself. Twelve state
+            # laws were served as «%PDF-1.5 …».
+            self.stderr.write(
+                f"{law.official_id}: {version.xml_file_path} is not text; "
+                "indexed by name only"
+            )
+            self._index_law_doc(law, version, 0, es, dry_run)
+            return 0
+        if len(text) > RAW_TEXT_MAX:
+            self.stderr.write(
+                f"{law.official_id}: {len(text):,} characters, cut at {RAW_TEXT_MAX:,}"
+            )
+            cut = text.rfind("\n", RAW_TEXT_MAX // 2, RAW_TEXT_MAX)
+            text = text[: cut if cut > 0 else RAW_TEXT_MAX] + RAW_TEXT_CUT_NOTE
+
         if dry_run:
             self.stdout.write(
                 f"Dry run: Would index raw text for {law.official_id} "
@@ -464,7 +487,7 @@ class Command(BaseCommand):
                 "law_id": law.official_id,
                 "law_name": law.name,
                 "article": "full_text",
-                "text": text[:50000],  # Cap at 50KB to avoid ES limits
+                "text": text,
                 "category": law.category or "unknown",
                 "domains": law.domains or [],
                 "tier": law.tier or "state",
@@ -489,6 +512,8 @@ class Command(BaseCommand):
             },
         }
         helpers.bulk(es, [doc])
+        if prune_stale:
+            self._prune_stale_articles(law, {doc["_id"]}, es)
 
         # Also index law-level doc
         self._index_law_doc(law, version, 0, es, dry_run)
@@ -562,7 +587,7 @@ class Command(BaseCommand):
         is_akn = text.strip().startswith("<?xml") or "<akomaNtoso" in text[:500]
 
         if not is_akn:
-            return self._index_raw_text(law, version, text, es, dry_run)
+            return self._index_raw_text(law, version, text, es, dry_run, prune_stale)
 
         # Extract articles from AKN XML
         extracted_articles = self.extract_articles_from_xml(text, law.official_id)
