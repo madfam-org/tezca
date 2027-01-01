@@ -5,6 +5,10 @@ Operator runbook for the registry correction of 2027-01-01. The code and
 marked **write** change Postgres, Elasticsearch or storage. Run them only on the
 owner's explicit word. None of them is a side effect of a merge.
 
+**Steps 4 and 5 (`lie` and `lacp`) were run on 2027-01-01**, see «Run of 2027-01-01». The
+rest has not been run: do not repeat those two, and leave `lie` and `lacp` out of the list
+in step 2.
+
 ## What is wrong
 
 On 2027-01-01 each entry of `data/law_registry.json` was compared with the title printed
@@ -131,14 +135,16 @@ SHA-256:
 mkdir -p /tmp/tezca-registry && python3 -c "import json; E = {e['id']: e for e in json.load(open('data/law_registry.json'))['federal_laws']}; [print(E[i]['url'], i) for i in 'lie lacp lce lpi lh lagra lgismh lopjf lss lfce lgsnsp lmigra lbogm lfprh laassp lfppi lmtr lsh lif_2026 lgamvlv'.split()]" | while read -r url id; do curl -sSf --retry 5 --retry-delay 5 -A 'Mozilla/5.0' -o "/tmp/tezca-registry/$id.pdf" "$url" || echo "FAILED $id"; sleep 1; done; shasum -a 256 /tmp/tezca-registry/*.pdf
 ```
 
-Put each one in the documents bucket as `ops-staging/registry/<law_id>.pdf`, the way
-the run of 2026-12-11 did
-([`federal-fiscal-laws-source-parity.md`](./federal-fiscal-laws-source-parity.md)).
+Put each one in the documents bucket as `ops-staging/registry/<law_id>.pdf`. It needs no
+pod shell: a job prints a presigned `put_object` link for that key, with the file's
+`ContentMD5` and 15 minutes of life, and `curl -T` uploads from outside. Compare the
+SHA-256 in the bucket before going on. Do not take a PDF from `raw/pdfs/` instead without
+comparing it: on 2027-01-01 `raw/pdfs/lacp.pdf` was the procurement law.
 
 ### 3. Keep what will be overwritten (write, storage only)
 
 The ingest writes a new XML over the stored one. It must print one key per law that
-has text today, 17, and the key of the registry.
+has text today, 15 without `lie` and `lacp`, and the key of the registry.
 
 ```bash
 tezca_job tezca-identity-keep 'python manage.py shell -c "from apps.api.models import Law; from apps.api.storage import get_storage_backend; from apps.api.utils.paths import read_data_content; s = get_storage_backend(); ids = [k.split(\"/\")[-1][:-4] for k in s.list_keys(\"ops-staging/registry/\")]; [print(s.put(\"ops-staging/registry-before/\" + w.official_id + \".xml\", read_data_content(w.version_in_force().xml_file_path).encode())) for w in Law.objects.filter(official_id__in=ids) if w.versions.exists()]; print(s.exists(\"law_registry.json\") and s.put(\"ops-staging/registry-before/law_registry.json\", s.get(\"law_registry.json\")))"'
@@ -290,6 +296,37 @@ Popular», `lce` «Ley de Comercio Exterior», and the other three must not be f
 
 10e. Delete what was staged under `ops-staging/registry/`. Keep
 `ops-staging/registry-before/` until the owner closes the matter.
+
+## Run of 2027-01-01 (`lie` and `lacp`, on the owner's word)
+
+Steps 2 to 5 for these two ids, on the image of `4fec2dc`, after the run of
+[`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md) had ended.
+
+| | `lie` | `lacp` |
+| --- | --- | --- |
+| Dry run | 1 version, 180 documents | 1 version, 137 documents |
+| Notes, alerts, lists, webhook filters | none | none |
+| References from other laws | 1, unlinked: `lfd` cites the Ley de la Industria Eléctrica (row 3547) | none |
+| Removal, job | `f45c3a5f`, 09:46 UTC | `464e4ccd`, 09:49 UTC |
+| Ingest, job | `ad7ff998`, done 09:48 UTC, grade A | `c9770fc5`, done 09:51 UTC, grade A |
+| Served now | Ley de Inversión Extranjera, reform of 2026-11-19 | Ley de Ahorro y Crédito Popular, reform of 2025-11-14 |
+| `check_source_parity` against the official PDF | 47 of 47 articles | 232 of 232 articles |
+| SHA-256 of that PDF | `894055609aa9c4f2…` | `d7c97f38c1dfe7db…` |
+
+The two staged PDFs were deleted. The XML both ids had, and the storage copy of the
+registry, are in `ops-staging/registry-before/`. The removed rows, for «Going back»:
+
+```json
+[{"model": "api.law", "pk": 35, "fields": {"official_id": "lie", "name": "Ley de la Industria Eléctrica", "short_name": "Ley de Industria Eléctrica", "category": "energy", "domains": [], "tier": "federal", "municipality": null, "state": null, "source_url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LIE.pdf", "last_verified": null, "status": "unknown", "law_type": "legislative", "created_at": "2026-02-23T21:22:57.597Z", "updated_at": "2026-02-23T21:23:31.893Z"}}, {"model": "api.lawversion", "pk": 31, "fields": {"law": 35, "publication_date": "2014-08-11", "valid_from": null, "valid_to": null, "dof_url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LIE.pdf", "xml_file_path": "federal/mx-fed-lie-v2.xml", "change_summary": null, "quality_grade": null, "quality_score": null, "amendment_year": null, "amendment_tags": [], "created_at": "2026-02-23T21:23:31.898Z", "updated_at": "2026-02-27T08:11:38.543Z"}}]
+[{"model": "api.law", "pk": 22, "fields": {"official_id": "lacp", "name": "Ley de Adquisiciones, Arrendamientos y Servicios del Sector Público", "short_name": "Ley de Adquisiciones Públicas", "category": "administrative", "domains": ["civil"], "tier": "federal", "municipality": null, "state": null, "source_url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LACP.pdf", "last_verified": null, "status": "unknown", "law_type": "legislative", "created_at": "2026-02-23T21:22:57.523Z", "updated_at": "2026-02-23T21:23:31.779Z"}}, {"model": "api.lawversion", "pk": 22, "fields": {"law": 22, "publication_date": "1993-05-04", "valid_from": null, "valid_to": null, "dof_url": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LACP.pdf", "xml_file_path": "federal/mx-fed-lacp-v2.xml", "change_summary": null, "quality_grade": null, "quality_score": null, "amendment_year": null, "amendment_tags": [], "created_at": "2026-02-23T21:23:31.783Z", "updated_at": "2026-02-27T08:11:38.543Z"}}]
+```
+
+Two things follow from stopping here:
+
+- **Step 9 is now pending for these two as well.** The registry copy in storage still has
+  the old names. `ingest_federal_from_r2.py` would write them back; do not run it before
+  step 9.
+- The procurement law has no category until step 6: `lacp` was holding «administrative».
 
 ## Rehearsal of 2027-01-01
 
