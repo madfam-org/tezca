@@ -10,6 +10,15 @@ from typing import Dict, List, Optional
 
 from apps.scraper.utils.law_name import normalize_law_name, normalize_short_name
 
+# A second id for a law that another entry holds (``duplicate_of``). It stays in
+# the registry so that no script adds it again, and nothing ever ingests it.
+RETIRED = "retired"
+
+
+def is_retired(entry: Dict) -> bool:
+    """True for an id that must not be ingested or published any more."""
+    return entry.get("status") == RETIRED
+
 
 class LawRegistry:
     """

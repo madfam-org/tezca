@@ -18,5 +18,10 @@ The `apps/scraper/catalog_spider.py` script crawls the official index page and e
 
 ## Data Storage
 - **Registry**: `data/law_registry.json` (Curated list with metadata)
+  - The name must be the title printed in the PDF the entry points to
+    (`tests/fixtures/law_registry_pdf_titles.json`, checked by
+    `tests/scraper/test_registry_pdf_titles.py`).
+  - `status`: `active`, `abrogated` (with `abrogation_date`), or `retired` for a second
+    id of a law another entry holds (`duplicate_of`). A retired id is never ingested.
 - **Discovery**: `data/discovered_laws.json` (Raw output from spider)
 - **Artifacts**: `data/federal/*.xml` (Parsed Akoma Ntoso files)

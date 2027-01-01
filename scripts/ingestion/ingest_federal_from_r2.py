@@ -72,6 +72,10 @@ def ingest_laws(metadata_list, r2_keys, dry_run=False, label="federal"):
         law_id = meta.get("id", meta.get("official_id", "unknown"))
         name = meta.get("name", meta.get("law_name", "Unknown"))
 
+        # Its XML is still in storage: without this the removed id comes back.
+        if meta.get("status") == "retired":
+            continue
+
         try:
             # Determine XML path in R2 (use pre-fetched key set)
             xml_key = None

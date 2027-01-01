@@ -44,6 +44,7 @@ from apps.parsers.diputados_pdf import (
     strip_furniture,
 )
 from apps.parsers.quality import QualityCalculator, QualityMetrics
+from apps.scraper.utils.law_registry import is_retired
 
 
 @dataclass
@@ -202,6 +203,16 @@ class IngestionPipeline:
         law_name = law_metadata.get("short_name", law_metadata["name"])
 
         result = IngestionResult(law_id=law_id, law_name=law_name, success=False)
+
+        # Every ingestion path ends here, so this is where a retired id stops:
+        # parsing it would publish one law under two ids again.
+        if is_retired(law_metadata):
+            kept = law_metadata.get("duplicate_of")
+            result.error = f"Retired id: '{law_id}' is not ingested" + (
+                f", use '{kept}'" if kept else ""
+            )
+            print(f"⏭️  {result.error}")
+            return result
 
         # Retry loop
         for attempt in range(max_retries + 1):
