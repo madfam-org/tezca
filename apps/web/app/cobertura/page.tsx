@@ -5,6 +5,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { CoverageDashboard } from '@/components/coverage/CoverageDashboard';
 import { JsonLd } from '@/components/JsonLd';
+import { pageLang } from '@/lib/page-lang';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
@@ -118,8 +119,7 @@ export default async function CoberturaPage({
 }: {
   searchParams: Promise<{ lang?: string }>;
 }) {
-  const params = await searchParams;
-  const lang = (['es', 'en', 'nah'].includes(params.lang ?? '') ? params.lang : 'es') as 'es' | 'en' | 'nah';
+  const lang = await pageLang(searchParams);
   const t = content[lang];
 
   return (

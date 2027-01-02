@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { Card, CardContent, Badge } from '@tezca/ui';
 import type { Metadata } from 'next';
 import { apiCategoryNames, isCategorySlug, type CategorySlug } from '@/lib/categories';
+import type { Lang } from '@/lib/lang';
 import { decodeName } from '@/lib/law-route';
+import { pageLang } from '@/lib/page-lang';
 import { readShared } from '@/lib/shared-read';
 import { JsonLd } from '@/components/JsonLd';
 import { OG_CARD } from '@/lib/og-card';
@@ -87,15 +89,15 @@ const CATEGORIES: Record<CategorySlug, CategoryMeta> = {
   },
 };
 
-function getCategoryDisplay(slug: string, field: 'es' | 'en' | 'nah'): string {
+function getCategoryDisplay(slug: string, field: Lang): string {
   if (isCategorySlug(slug)) return CATEGORIES[slug][field];
   // Title-case unknown slugs: "ley" → "Ley", "derecho_agrario" → "Derecho agrario"
   return slug.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 }
 
-function getCategoryDesc(slug: string, field: 'desc_es' | 'desc_en' | 'desc_nah'): string {
-  if (isCategorySlug(slug)) return CATEGORIES[slug][field];
-  return getCategoryDisplay(slug, 'es');
+function getCategoryDesc(slug: string, lang: Lang): string {
+  if (isCategorySlug(slug)) return CATEGORIES[slug][`desc_${lang}`];
+  return getCategoryDisplay(slug, lang);
 }
 
 function getCategoryIcon(slug: string): string {
@@ -242,7 +244,7 @@ export async function generateMetadata({
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function tierLabel(tier: string, lang: 'es' | 'en' | 'nah'): string {
+function tierLabel(tier: string, lang: Lang): string {
   const map: Record<string, Record<string, string>> = {
     federal: { es: 'Federal', en: 'Federal', nah: 'Hueyaltepetl' },
     state: { es: 'Estatal', en: 'State', nah: 'Altepetl' },
@@ -268,16 +270,16 @@ export default async function CategoryDetailPage({
   searchParams,
 }: {
   params: Promise<{ category: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; lang?: string }>;
 }) {
   const category = decodeName((await params).category);
   const { page: pageParam } = await searchParams;
 
-  const lang = 'es' as const;
+  const lang = await pageLang(searchParams);
   const t = content[lang];
 
   const displayName = getCategoryDisplay(category, lang);
-  const displayDesc = getCategoryDesc(category, 'desc_es');
+  const displayDesc = getCategoryDesc(category, lang);
   const displayIcon = getCategoryIcon(category);
 
   const currentPage = pageNumber(pageParam);

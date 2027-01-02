@@ -1,8 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useSyncExternalStore } from 'react';
+import { asLang, type Lang } from '@/lib/lang';
 
-export type Lang = 'es' | 'en' | 'nah';
+export type { Lang };
 
 export const LOCALE_MAP: Record<Lang, string> = {
   es: 'es-MX',
@@ -24,9 +25,7 @@ function getSnapshot(): Lang {
     if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
       return 'es';
     }
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'en' || stored === 'nah') return stored;
-    return 'es';
+    return asLang(localStorage.getItem(STORAGE_KEY)) ?? 'es';
   } catch {
     return 'es';
   }

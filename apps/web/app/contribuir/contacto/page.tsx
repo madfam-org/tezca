@@ -7,6 +7,7 @@ import { Card, CardContent, Button, Input, Label, Select, SelectTrigger, SelectV
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { API_BASE_URL } from '@/lib/config';
 import { FormNotice } from '@/components/privacy/FormNotice';
+import { useLang } from '@/components/providers/LanguageContext';
 
 const expertiseOptions = [
   { value: 'constitucional', es: 'Derecho constitucional', en: 'Constitutional law', nah: 'Constitucional tenahuatilli' },
@@ -102,18 +103,8 @@ const content = {
   },
 };
 
-type Lang = 'es' | 'en' | 'nah';
-
-function getLangFromSearch(): Lang {
-  if (typeof window === 'undefined') return 'es';
-  const params = new URLSearchParams(window.location.search);
-  const lang = params.get('lang');
-  if (lang === 'en' || lang === 'nah') return lang;
-  return 'es';
-}
-
 export default function ContactoPage() {
-  const [lang] = useState<Lang>(getLangFromSearch);
+  const { lang } = useLang();
   const t = content[lang];
 
   const [formData, setFormData] = useState({

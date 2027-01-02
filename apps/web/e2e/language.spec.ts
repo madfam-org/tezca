@@ -41,4 +41,22 @@ test.describe('Language toggle', () => {
         // The "Compare" button label should be in English
         await expect(page.getByText('Compare').first()).toBeVisible();
     });
+
+    test('a page drawn on the server follows the choice', async ({ page }) => {
+        await page.goto('/terminos');
+        await expect(page.getByRole('heading', { level: 1, name: 'Términos y Condiciones' })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Switch to English' }).first().click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Terms and Conditions' })).toBeVisible();
+
+        // The next page is in English from its first line, not only once the browser runs.
+        const response = await page.goto('/aviso-legal');
+        expect(await response?.text()).toContain('Legal Notice');
+    });
+
+    test('an English address turns the menu to English too', async ({ page }) => {
+        await page.goto('/terminos?lang=en');
+        await expect(page.getByRole('heading', { level: 1, name: 'Terms and Conditions' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Switch to English' }).first()).toHaveAttribute('aria-pressed', 'true');
+    });
 });

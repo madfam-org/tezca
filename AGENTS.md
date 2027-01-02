@@ -564,6 +564,7 @@ type Lang = 'es' | 'en' | 'nah';
 - `useLang()` hook provides current language
 - Content objects use `Record<Lang, string>` pattern
 - `LOCALE_MAP` in `LanguageContext.tsx` for lookups (replaces ternaries)
+- A page drawn on the server asks `pageLang(searchParams)` (`lib/page-lang.ts`): the address (`?lang=`), then the cookie `preferred-lang`, then Spanish. `components/LanguageSync.tsx` keeps that cookie and asks for the page again when a reader changes the language. `__tests__/lib/page-lang.test.ts` fails on a page that picks its language any other way
 - `layout.tsx` includes `"latin-ext"` font subset for Nahuatl macrons
 
 ---
