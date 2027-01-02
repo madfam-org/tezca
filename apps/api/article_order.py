@@ -7,7 +7,7 @@ gives the order of the law instead:
 * the law's own articles by number, «7o» before «7-BIS»;
 * after a number, in this order: further numbers («58-2»), Latin suffixes by
   their value (Bis, Ter, Quáter…), letters («1-A», «1-A-Bis», «1-B»);
-* provisions numbered with a word («PRIMERO», «Segunda»), masculine first;
+* provisions numbered with a word («PRIMERO», «Segunda», «ÚNICO»), masculine first;
 * transitory articles (``T-3``, then ``T-R2-1`` block by block);
 * anything else, such as ``full_text``.
 
@@ -118,6 +118,8 @@ def article_sort_key(article_id):
     if match := _TRANSITORY_RE.match(text):
         number = (int(match.group(1) or 1), int(match.group(2)))
         return (_TRANSITORY, number, _suffix(match.group(3)), duplicate, original)
+    if text in ("unico", "unica"):
+        return (_WORD, (text.endswith("a"), 1), (), duplicate, original)
     if ordinal := ordinal_to_number(text.upper()):
         return (_WORD, (text.endswith("a"), ordinal), (), duplicate, original)
     return (_OTHER, tuple(natural_sort_key(text)), (), duplicate, original)
@@ -129,10 +131,15 @@ def page_query(es, index, query, offset, page_size):
     The index sorts ids as text (1, 10, 100, 11…), so a page cut there holds the
     wrong articles. This puts all the ids in order first, then asks for the ones
     of the page.
+
+    Returns the narrowed query and all the ids in order: with them a reader can
+    tell which page holds an article without asking for every page.
     """
     res = es.search(
         index=index, query=query, source=["article"], size=MAX_ARTICLES_PER_LAW
     )
     ids = {hit["_source"].get("article") for hit in res["hits"]["hits"]}
-    page = sorted(ids, key=article_sort_key)[offset : offset + page_size]
-    return {"bool": {"must": [query], "filter": [{"terms": {"article": page}}]}}
+    ordered = sorted(ids, key=article_sort_key)
+    page = ordered[offset : offset + page_size]
+    narrowed = {"bool": {"must": [query], "filter": [{"terms": {"article": page}}]}}
+    return narrowed, ordered

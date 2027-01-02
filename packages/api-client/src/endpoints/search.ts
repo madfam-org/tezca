@@ -13,6 +13,7 @@ export interface SearchResultItem {
   score: number;
   tier: string | null;
   law_type: string | null;
+  status: string | null;
   state: string | null;
   hierarchy: string[];
 }

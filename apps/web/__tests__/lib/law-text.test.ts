@@ -69,6 +69,15 @@ describe('lib/law-text', () => {
       expect(text!.complete).toBe(false);
     });
 
+    it('reads where every article is when the law takes more than one page', () => {
+      const ids = ['1', '153-V', 'T-1'];
+      expect(parseLawText({ ...articlesBody(1), article_ids: ids })!.articleIds).toEqual(ids);
+    });
+
+    it.each([undefined, null, 'x', [], ['1', 7], ['1', '']])('leaves the list of articles out for %j', (ids) => {
+      expect(parseLawText({ ...articlesBody(1), article_ids: ids })).not.toHaveProperty('articleIds');
+    });
+
     it('accepts a law with no article', () => {
       expect(parseLawText({ total: 0, articles: [] })).toEqual({ articles: [], total: 0, complete: true });
     });

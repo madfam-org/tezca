@@ -11,7 +11,8 @@ Usage:
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.api.models import Law, LawVersion
+from apps.api.law_dates import get_or_create_version
+from apps.api.models import Law
 from apps.api.utils.paths import data_exists, read_metadata_json
 
 
@@ -89,11 +90,9 @@ class Command(BaseCommand):
                 )
                 action = "created"
 
-            pub_date = publication_date if publication_date else "2023-01-01"
-
-            version, v_created = LawVersion.objects.get_or_create(
-                law=law,
-                publication_date=pub_date,
+            version, v_created = get_or_create_version(
+                law,
+                publication_date,
                 defaults={
                     "dof_url": metadata.get("url", ""),
                     "xml_file_path": stored_path,

@@ -1,0 +1,288 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<akomaNtoso xmlns="http://docs.oasis-open.org/legaldocml/ns/akn/3.0">
+  <act name="acuerdo">
+    <meta>
+      <identification source="#tezca-dof-acuerdo">
+        <FRBRWork>
+          <FRBRthis value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026/main"/>
+          <FRBRuri value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026"/>
+          <FRBRdate date="2026-05-27" name="publication"/>
+          <FRBRauthor href="#stps"/>
+          <FRBRcountry value="mx"/>
+        </FRBRWork>
+        <FRBRExpression>
+          <FRBRthis value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026/spa@2026-05-27/main"/>
+          <FRBRuri value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026/spa@2026-05-27"/>
+          <FRBRdate date="2026-05-27" name="publication"/>
+          <FRBRauthor href="#stps"/>
+          <FRBRlanguage language="spa"/>
+        </FRBRExpression>
+        <FRBRManifestation>
+          <FRBRthis value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026/spa@2026-05-27/main.xml"/>
+          <FRBRuri value="/mx/fed/acuerdo/2026-05-27/jcf-acuerdo-simplificacion-2026/spa@2026-05-27"/>
+          <FRBRdate date="2026-05-27" name="publication"/>
+          <FRBRauthor href="#tezca-dof-acuerdo"/>
+        </FRBRManifestation>
+      </identification>
+    </meta>
+    <body>
+      <article eId="art-1" id="art-1">
+        <num>Artículo PRIMERO</num>
+        <paragraph eId="art-1-para-1">
+          <content>
+            <p>Se elimina la obligación de presentar los siguientes requisitos:</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-2">
+          <content>
+            <p>No. | Homoclave | Nombre del trámite | Requisitos eliminados</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-3">
+          <content>
+            <p>1 | STPS-03-025-A | Solicitud de inscripción para jóvenes. | 1. Comprobante de domicilio actual, tal como recibo de luz, agua, predial o teléfono, o, en su caso, escrito libre de la autoridad local en el que se valide la residencia del solicitante, no mayor a 3 (tres) meses de haber sido expedido.
+2. Identificación oficial vigente, legible y por ambos lados.
+3. Registrar CURP.
+4. Aceptar los términos de la carta compromiso donde accede a cumplir con lo establecido en las Reglas de Operación y otras disposiciones que le apliquen como participante del Programa.
+5. Autorizar el uso de sus datos personales a la STPS, de acuerdo con la normatividad vigente en la materia.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-4">
+          <content>
+            <p>2 | STPS-03-026-A | Solicitud de registro para centros de trabajo.
+Modalidad: Personas físicas.
+3 | STPS-03-026-B | Solicitud de registro para centros de trabajo.
+Modalidad: Personas morales.
+1. Identificación oficial vigente por ambos lados de las y los Tutores designados y en su caso, de las y los Administradores de sucursales.
+2. Fotografía actual, sin ediciones ni modificaciones de la o el Representante del Centro de Trabajo, de las y los Tutores designados y, en su caso, de las y los Administradores de sucursales.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-5">
+          <content>
+            <p>4 | STPS-03-026-C | Solicitud de registro para centros de trabajo.
+Modalidad: Instituciones públicas. | 3. Clave Única de Registro de Población CURP de la o el Representante del Centro de Trabajo, de las y los Tutores designados y en su caso, de las y los Administradores de sucursales.
+4. En caso de contar con ella, Constancia de Situación Fiscal.
+5. Comprobante de domicilio del Centro de Trabajo y en su caso, de sus Sucursales donde se desarrollará la Capacitación, tal como recibo de luz, agua, predial, teléfono o en su caso, escrito libre de la autoridad local en el que se valide la residencia del solicitante, no mayor a 4 (cuatro) meses de haber sido expedido.
+6. Correo electrónico único de la o el Representante del Centro de Trabajo, de las y los Tutores designados y en su caso, de las y los Administradores de sucursales.
+7. Fotografías recientes del interior del Centro de Trabajo y Sucursales registradas donde se muestre el lugar donde se va a desarrollar la Capacitación, los materiales, equipos y otros elementos necesarios para su realización, así como la disponibilidad de espacios para su implementación.
+8. Presentar un Plan de Actividades por cada Capacitación ofertada, que cumpla con las características indicadas en la regla Décima Primera de las Reglas de Operación del Programa Jóvenes Construyendo el Futuro.
+9. Designar a una o un Tutor por cada Plan de Actividades y proporcionar sus datos de contacto.
+10. Señalar el nombre comercial del Centro de Trabajo, en caso de contar con él.
+11. Señalar el nombre institucional o en su caso, razón social del Centro de Trabajo.
+12. Señalar el número de Aprendices que puede recibir para desarrollar la Capacitación por cada Plan de Actividades presentado.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-6">
+          <content>
+            <p>5 | STPS-04-017 | Solicitud para formarse como instructor interno del Centro de Trabajo. | 1. La documentación que acredite su cumplimiento legal en materia de capacitación y adiestramiento. Acuse de la Presentación de Lista de Constancias de Competencias o de Habilidades Laborales DC-4.
+2. CURP.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-7">
+          <content>
+            <p>6 | STPS-09-001-A | Aviso de los accidentes de trabajo y de las defunciones por riesgos de trabajo. | 1. Formato "Avisos de accidentes de trabajo".
+2. Llenar por duplicado el formato en cada una de las secciones.
+3. Firmar en original los formatos.
+4. Presentar por duplicado el formato en las oficinas de la Dirección General de Investigación y Estadísticas del Trabajo (DGIET).</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-1-para-8">
+          <content>
+            <p>7 | STPS-04-003 | Registro de agente capacitador externo. | 1. Formato DC-5 "Solicitud de registro de agente capacitador externo".</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-2" id="art-2">
+        <num>Artículo SEGUNDO</num>
+        <paragraph eId="art-2-para-1">
+          <content>
+            <p>Se fusionan los siguientes trámites:</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-2-para-2">
+          <content>
+            <p>No. | Nombre del trámite | Mejora implementada</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-2-para-3">
+          <content>
+            <p>1 | Solicitud de registro para centros de trabajo. Modalidad: Personas físicas.
+2 | Solicitud de registro para centros de trabajo. Modalidad: Personas morales.
+3 | Solicitud de registro para centros de trabajo. Modalidad: Instituciones públicas.
+Se fusionan los trámites STPS-03-026-A, STPS-03-026-B y STPS-03-026-C para quedar con el nombre de "Registro para centro de trabajo".</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-3" id="art-3">
+        <num>Artículo TERCERO</num>
+        <paragraph eId="art-3-para-1">
+          <content>
+            <p>Se establecen los requisitos de los trámites fusionados en el artículo que antecede, así como sus homoclaves:</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-3-para-2">
+          <content>
+            <p>No. | Homoclave | Nombre del trámite | Requisitos después de la simplificación</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-3-para-3">
+          <content>
+            <p>1 | STPS-03-026 | Registro para centro de trabajo. | 1. Formulario en línea.
+2. Identificación oficial vigente por ambos lados de la persona Representante del Centro de Trabajo.
+3. Fotografías actuales del exterior del Centro de Trabajo y Sucursales registradas donde se muestre el lugar donde se va a desarrollar la Capacitación.
+Las personas morales deberán presentar, adicionalmente:
+1. Escritura notarial, Acta Constitutiva u otro documento emitido y/o validado por fedatario público con el que se acredite la representación legal.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-4" id="art-4">
+        <num>Artículo CUARTO</num>
+        <paragraph eId="art-4-para-1">
+          <content>
+            <p>Se actualiza la homoclave, denominación y requisitos a presentar respecto de los trámites siguientes:</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-4-para-2">
+          <content>
+            <p>No. | Homoclave | Nombre del trámite | Requisitos después de la simplificación</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-4-para-3">
+          <content>
+            <p>1 | STPS-03-025 | Registro en el programa Jóvenes Construyendo el Futuro. | 1. Formulario en línea.
+2. Fotografía del o la Joven registrado(a) con el rostro descubierto, sin ediciones ni modificaciones, sosteniendo su identificación oficial vigente.
+En el caso de personas extranjeras, el documento de identificación será el documento que acredite su condición de estancia migratoria regular en el país, expedido por la autoridad migratoria, mismo que deberá contar con vigencia durante la totalidad del periodo de la capacitación.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-4-para-4">
+          <content>
+            <p>2 | STPS-04-017 | Capacitación para formarse como instructor interno en el Centro de Trabajo. | 1. Credencial vigente expedida por el Centro de Trabajo.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-4-para-5">
+          <content>
+            <p>3 | STPS-09-001 | Aviso de los accidentes de trabajo y de las defunciones por riesgos de trabajo. | 1. Formulario en línea.</p>
+          </content>
+        </paragraph>
+        <paragraph eId="art-4-para-6">
+          <content>
+            <p>4 | STPS-04-003 | Registro de agente capacitador externo. | Para el caso de registro inicial de instructores independientes o personas morales, deberán presentar:
+1. Formulario en línea.
+2. Identificación oficial vigente con fotografía. En el caso de personas morales, deberá presentarse identificación de cada persona instructora que forme parte de la plantilla.
+3. Constancias que acrediten conocimientos técnicos y habilidades pedagógicas para impartir capacitaciones. En el caso de personas morales, deberán presentarse por cada persona instructora que forme parte de la plantilla.
+4. Constancia de situación fiscal.
+Para el caso del registro inicial de instructores independientes, además se deberá presentar:
+5. Una fotografía tamaño infantil blanco y negro o color.
+En el caso de nuevos cursos y plantilla de instructores, solamente se deberán presentar los requisitos 1, 2 y 3.
+Para baja del registro:
+1. Identificación oficial de los agentes capacitadores externos.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-5" id="art-5">
+        <num>Artículo QUINTO</num>
+        <paragraph eId="art-5-para-1">
+          <content>
+            <p>Se deja sin efectos el numeral 4 del ARTÍCULO TERCERO, "Registro, modificación o baja de cursos y/o plantilla docente de Agente Capacitador Externo" del "Acuerdo por el que se establecen acciones de Simplificación para trámites que se realizan ante la Secretaría del Trabajo y Previsión Social" publicado el 04 de abril del año 2025.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-6" id="art-6">
+        <num>Artículo SEXTO</num>
+        <paragraph eId="art-6-para-1">
+          <content>
+            <p>Se elimina el trámite "Constitución de la comisión mixta de capacitación, adiestramiento y productividad", con homoclave STPS-04-004. Sin embargo, se estará a lo dispuesto en el artículo 153-E de la Ley Federal del Trabajo, en el que se establece que las empresas que tengan más de 50 personas trabajadoras constituirán, por sí mismas, Comisiones Mixtas de Capacitación, Adiestramiento y Productividad, integradas por igual número de representantes de los trabajadores y de los patrones.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-7" id="art-7">
+        <num>Artículo SÉPTIMO</num>
+        <paragraph eId="art-7-para-1">
+          <content>
+            <p>Se elimina la modalidad presencial del trámite "Aviso de los accidentes de trabajo y de las defunciones por riesgos de trabajo", con homoclave STPS-09-001. En virtud de lo anterior, dicho trámite podrá ser ingresado únicamente a través de la plataforma digital correspondiente.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-8" id="art-8">
+        <num>Artículo OCTAVO</num>
+        <paragraph eId="art-8-para-1">
+          <content>
+            <p>Para la solicitud del trámite "Registro de agente capacitador externo" se deberá presentar el documento que acredite la representación legal para personas físicas o morales, el acta constitutiva correspondiente, así como la identificación oficial de la persona apoderada o representante legal.</p>
+          </content>
+        </paragraph>
+      </article>
+      <article eId="art-9" id="art-9">
+        <num>Artículo NOVENO</num>
+        <paragraph eId="art-9-para-1">
+          <content>
+            <p>La Secretaría del Trabajo y Previsión Social no solicitará documentación emitida por la misma, copias simples, ni requisitos adicionales a los establecidos en el presente Acuerdo.</p>
+          </content>
+        </paragraph>
+      </article>
+      <hcontainer name="transitorios" eId="transitorios">
+        <heading>Transitorios</heading>
+        <article eId="trans-1" id="trans-1">
+          <num>PRIMERO</num>
+          <paragraph eId="trans-1-para-1">
+            <content>
+              <p>El presente Acuerdo entrará en vigor a partir del día hábil siguiente a su publicación en el Diario Oficial de la Federación.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-2" id="trans-2">
+          <num>SEGUNDO</num>
+          <paragraph eId="trans-2-para-1">
+            <content>
+              <p>Los trámites ingresados con anterioridad a la publicación del presente Acuerdo, se resolverán de conformidad con la normatividad aplicable vigente en el momento de su presentación.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-3" id="trans-3">
+          <num>TERCERO</num>
+          <paragraph eId="trans-3-para-1">
+            <content>
+              <p>La Secretaría del Trabajo y Previsión Social modificará la información que resulte necesaria en las fichas de trámites inscritos en el Portal Ciudadano Único de Trámites y Servicios, de conformidad con lo establecido en los artículos 53 y 54 de la Ley Nacional para Eliminar Trámites Burocráticos.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-4" id="trans-4">
+          <num>CUARTO</num>
+          <paragraph eId="trans-4-para-1">
+            <content>
+              <p>La Secretaría del Trabajo y Previsión Social deberá realizar las adecuaciones necesarias a los instrumentos normativos, como los son la Ley Federal del Trabajo, el Reglamento Interior de la Secretaría del Trabajo y Previsión Social, lineamientos, procedimientos administrativos, sistemas de registro, o cualquier otro mecanismo vinculado al presente Acuerdo, en un plazo no mayor a un año a partir de la publicación del presente Acuerdo, de conformidad con el párrafo último del artículo 24 de la Ley Nacional para Eliminar Trámites Burocráticos, con excepción de la edición del año 2026 de las REGLAS de Operación del Programa Jóvenes Construyendo el Futuro, mismas que fueron intervenidas previamente para su simplificación.</p>
+            </content>
+          </paragraph>
+          <paragraph eId="trans-4-para-2">
+            <content>
+              <p>Concluido el plazo referido, en ningún caso los instrumentos normativos podrán contravenir las disposiciones establecidas en el presente Acuerdo de Simplificación.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-5" id="trans-5">
+          <num>QUINTO</num>
+          <paragraph eId="trans-5-para-1">
+            <content>
+              <p>El requisito consistente en la presentación de "Fotografías actuales del exterior del Centro de Trabajo y de las Sucursales registradas donde se muestre el lugar donde se va a desarrollar la Capacitación", previsto en el trámite STPS-03-026, será eliminado del listado de requisitos. Lo anterior, será reflejado en las Reglas de Operación aplicables a los ejercicios fiscales posteriores al año 2026.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-6" id="trans-6">
+          <num>SEXTO</num>
+          <paragraph eId="trans-6-para-1">
+            <content>
+              <p>La constancia de situación fiscal para realizar el trámite Registro de Agente Capacitador Externo, con homoclave STPS-04-003, dejará de solicitarse una vez que se encuentren implementadas las mejoras en los servicios tecnológicos necesarios para la obtención de la información contenida en ella a través de mecanismos de interoperabilidad interinstitucional.</p>
+            </content>
+          </paragraph>
+        </article>
+        <article eId="trans-7" id="trans-7">
+          <num>SÉPTIMO</num>
+          <paragraph eId="trans-7-para-1">
+            <content>
+              <p>El contenido del presente Acuerdo deberá difundirse en las áreas que integren la Secretaría del Trabajo y Previsión Social para su correcta aplicación.</p>
+            </content>
+          </paragraph>
+        </article>
+      </hcontainer>
+    </body>
+  </act>
+</akomaNtoso>
