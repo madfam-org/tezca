@@ -3,6 +3,7 @@ import { ArrowLeft, Scale } from 'lucide-react';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { pageLang } from '@/lib/page-lang';
+import { PAID_PLANS } from './paid-plans';
 
 export const metadata: Metadata = {
   title: 'Términos y Condiciones — Tezca',
@@ -13,7 +14,7 @@ const content = {
   es: {
     back: 'Volver al inicio',
     title: 'Términos y Condiciones',
-    lastUpdated: 'Última actualización: 6 de febrero de 2026',
+    lastUpdated: 'Última actualización: 2 de enero de 2027',
     sections: [
       {
         title: '1. Naturaleza del Servicio',
@@ -51,8 +52,9 @@ const content = {
         title: '9. Legislación Aplicable',
         body: 'Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Para cualquier controversia derivada del uso de este sitio, las partes se someten a la jurisdicción de los tribunales competentes de la Ciudad de México, renunciando a cualquier otro fuero que pudiera corresponderles.',
       },
+      PAID_PLANS.es,
       {
-        title: '10. Modificaciones y Contacto',
+        title: '11. Modificaciones y Contacto',
         body: 'Nos reservamos el derecho de modificar estos términos en cualquier momento. Las modificaciones entrarán en vigor desde su publicación en este sitio. El uso continuado del servicio después de cualquier modificación constituye la aceptación de los nuevos términos. Para consultas relacionadas con estos términos, puede contactarnos en: admin@madfam.io',
       },
     ],
@@ -60,7 +62,7 @@ const content = {
   en: {
     back: 'Back to home',
     title: 'Terms and Conditions',
-    lastUpdated: 'Last updated: February 6, 2026',
+    lastUpdated: 'Last updated: January 2, 2027',
     sections: [
       {
         title: '1. Nature of Service',
@@ -98,8 +100,9 @@ const content = {
         title: '9. Governing Law',
         body: 'These terms are governed by the laws of the United Mexican States. For any dispute arising from the use of this site, the parties submit to the jurisdiction of the competent courts of Mexico City, waiving any other jurisdiction that may apply.',
       },
+      PAID_PLANS.en,
       {
-        title: '10. Modifications and Contact',
+        title: '11. Modifications and Contact',
         body: 'We reserve the right to modify these terms at any time. Modifications take effect upon publication on this site. Continued use of the service after any modification constitutes acceptance of the new terms. For inquiries related to these terms, you may contact us at: admin@madfam.io',
       },
     ],
@@ -107,7 +110,7 @@ const content = {
   nah: {
     back: 'Xicmocuepa caltenco',
     title: 'Tlanahuatilli ihuan Tlahtōltzin',
-    lastUpdated: 'Tlāmian yancuīliztli: 6 de febrero de 2026',
+    lastUpdated: 'Tlāmian yancuīliztli: 2 de enero de 2027',
     sections: [
       {
         title: '1. Tequitl Tlamantli',
@@ -145,19 +148,54 @@ const content = {
         title: '9. Tenahuatilli Mochihua',
         body: 'Inīn tlanahuatilli mochihua ic tenahuatilli mēxihcatl. Ic mochi tlahtōlli, tetlahtōlpialōyan monāhuatia México Āltepētl.',
       },
+      // No speaker has checked a Náhuatl version, and this is about money.
+      PAID_PLANS.es,
       {
-        title: '10. Tlapatiliztli ihuan Tlanōnōtzaliztli',
+        title: '11. Tlapatiliztli ihuan Tlanōnōtzaliztli',
         body: 'Huelīz ticpātia inīn tlanahuatilli. In tlapatiliztli mochihua ihcuāc monextia. Ic tlatlanīliztli: admin@madfam.io',
       },
     ],
   },
 };
 
-function LegalSection({ title, body }: { title: string; body: string }) {
+/** The addresses the text names, each with where it goes. */
+const ADDRESSES: Record<string, string> = {
+  'tezca.mx/precios': '/precios',
+  'app.dhan.am/billing': 'https://app.dhan.am/billing',
+  'support@madfam.io': 'mailto:support@madfam.io',
+};
+const ADDRESS = new RegExp(`(${Object.keys(ADDRESSES).map((a) => a.replaceAll('.', '\\.')).join('|')})`);
+
+function Paragraph({ text }: { text: string }) {
   return (
-    <section className="space-y-3">
+    <p className="text-sm sm:text-base leading-relaxed text-muted-foreground">
+      {text.split(ADDRESS).map((part, i) =>
+        ADDRESSES[part] ? (
+          <a key={i} href={ADDRESSES[part]} className="text-primary underline underline-offset-2">
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
+
+interface Section {
+  title: string;
+  body: string | readonly string[];
+  /** The language of the text, when it is not the page's. */
+  textLang?: string;
+}
+
+function LegalSection({ title, body, textLang }: Section) {
+  return (
+    <section className="space-y-3" lang={textLang}>
       <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-      <p className="text-sm sm:text-base leading-relaxed text-muted-foreground">{body}</p>
+      {(typeof body === 'string' ? [body] : body).map((text) => (
+        <Paragraph key={text} text={text} />
+      ))}
     </section>
   );
 }
@@ -197,7 +235,12 @@ export default async function TerminosPage({
         {/* Sections */}
         <div className="space-y-8">
           {t.sections.map((section) => (
-            <LegalSection key={section.title} title={section.title} body={section.body} />
+            <LegalSection
+              key={section.title}
+              title={section.title}
+              body={section.body}
+              textLang={lang === 'nah' && section === PAID_PLANS.es ? 'es' : undefined}
+            />
           ))}
         </div>
       </div>
