@@ -409,6 +409,8 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
 - **The articles of a law were paged in text order** (1, 10, 100, 11…). Corrected the same
   day: since #375 `/laws/<id>/articles/` and the exports follow the order of the law.
 - **The website shows only the first 500 articles of a law.** 143 laws have more, among
-  them the Código Civil Federal. The API gives them all, page by page. Not corrected.
+  them the Código Civil Federal. The API gives them all, page by page. Corrected on
+  2027-01-02: since #380 the page shows the later articles in folded blocks, and a link
+  opens any article.
 - **The annexes of the two budgets** (`pef_2026`, `pef_2027`), where the detailed amounts
   are, are at least partly missing from the corpus. Not measured.

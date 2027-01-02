@@ -159,6 +159,9 @@ describe('api — read endpoints', () => {
 
         await api.getLawArticles('cpeum');
         expect(fetchMock.mock.calls[0][0]).toMatch(/\/laws\/cpeum\/articles\/$/);
+
+        await api.getLawArticles('lft', 3);
+        expect(fetchMock.mock.calls[1][0]).toMatch(/\/laws\/lft\/articles\/\?page=3&page_size=500$/);
     });
 
     it('getLawStructure() returns the structure wrapper', async () => {
@@ -488,6 +491,14 @@ describe('api — error handling', () => {
     it('wraps a network error in APIError(500)', async () => {
         global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
         await expect(api.getLaw('x')).rejects.toMatchObject({ status: 500 });
+    });
+
+    it('429 tells the wait that the API sends in its header', async () => {
+        global.fetch = vi.fn().mockResolvedValue(
+            mockResponse({ detail: 'throttled' }, { status: 429, headers: { 'Retry-After': '42' } }),
+        ) as unknown as typeof fetch;
+
+        await expect(api.search('agua')).rejects.toMatchObject({ status: 429, retryAfter: 42 });
     });
 
     it('429 retry_after defaults to 300 when body unparseable', async () => {

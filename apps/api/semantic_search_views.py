@@ -13,6 +13,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .config import es_client
+from .law_dates import known_publication_date
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +94,7 @@ def semantic_search(request):
                     "article": source.get("article"),
                     "snippet": (source.get("text") or "")[:300],
                     "text": (source.get("text") or "")[:500],
-                    "date": source.get("publication_date"),
+                    "date": known_publication_date(source.get("publication_date")),
                     "score": hit.get("_score", 0),
                     "tier": source.get("tier"),
                     "law_type": source.get("law_type"),

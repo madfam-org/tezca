@@ -5,6 +5,8 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from .law_dates import known_publication_date
+
 logger = logging.getLogger(__name__)
 
 
@@ -40,6 +42,19 @@ def law_changed(sender, instance, created, **kwargs):
     )
 
 
+def version_payload(version) -> dict:
+    """What ``version.created`` says of a stored version of a law."""
+    law = version.law
+    return {
+        "law_id": law.official_id,
+        "law_name": law.name,
+        "category": law.category or "",
+        "publication_date": str(known_publication_date(version.publication_date) or ""),
+        "law_type": law.law_type or "",
+        "domains": _resolve_domains(law),
+    }
+
+
 @receiver(post_save, sender="api.LawVersion")
 def version_created(sender, instance, created, **kwargs):
     """Dispatch webhook when a new LawVersion is created."""
@@ -48,17 +63,7 @@ def version_created(sender, instance, created, **kwargs):
 
     from .webhooks import dispatch_webhook_event
 
-    dispatch_webhook_event(
-        "version.created",
-        {
-            "law_id": instance.law.official_id,
-            "law_name": instance.law.name,
-            "category": instance.law.category or "",
-            "publication_date": str(instance.publication_date),
-            "law_type": instance.law.law_type or "",
-            "domains": _resolve_domains(instance.law),
-        },
-    )
+    dispatch_webhook_event("version.created", version_payload(instance))
 
 
 @receiver(post_save, sender="api.FeatureInterest")

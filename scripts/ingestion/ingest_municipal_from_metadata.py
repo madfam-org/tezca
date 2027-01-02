@@ -31,7 +31,8 @@ django.setup()
 
 from django.utils.dateparse import parse_date
 
-from apps.api.models import Law, LawVersion
+from apps.api.law_dates import get_or_create_version
+from apps.api.models import Law
 
 DATA_DIR = PROJECT_ROOT / "data" / "municipal"
 
@@ -225,8 +226,6 @@ def ingest_batch(laws_meta, batch_label="", dry_run=False, skip_parse=False, wor
             # Create LawVersion
             pub_date_str = meta.get("publication_date", "")
             pub_date = parse_date(pub_date_str) if pub_date_str else None
-            if not pub_date:
-                pub_date = parse_date("2023-01-01")
 
             # Use AKN path from parse results if available
             xml_path = ""
@@ -242,9 +241,9 @@ def ingest_batch(laws_meta, batch_label="", dry_run=False, skip_parse=False, wor
                 if xml_path.startswith("data/"):
                     xml_path = xml_path[5:]
 
-            LawVersion.objects.get_or_create(
-                law=law,
-                publication_date=pub_date,
+            get_or_create_version(
+                law,
+                pub_date,
                 defaults={
                     "dof_url": source_url,
                     "xml_file_path": xml_path[:500],

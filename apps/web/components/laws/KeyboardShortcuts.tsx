@@ -37,7 +37,7 @@ const content = {
 };
 
 interface KeyboardShortcutsProps {
-    articles: Article[];
+    articles: Pick<Article, 'article_id'>[];
     activeArticle: string | null;
     onArticleChange: (articleId: string) => void;
     onFocusSearch: () => void;

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SearchFilters, type SearchFilterState } from '@/components/SearchFilters';
 import { LanguageProvider } from '@/components/providers/LanguageContext';
 import { api } from '@/lib/api';
+import { FILTER_TYPING_PAUSE_MS } from '@/lib/constants';
 
 // Mock the API
 vi.mock('@/lib/api', () => ({
@@ -78,17 +79,31 @@ describe('SearchFilters', () => {
             expect(screen.getByPlaceholderText(/Filtrar por cap.tulo/i)).toBeInTheDocument();
         });
 
-        it('calls onFiltersChange when title input changes', async () => {
-            await act(async () => {
-                renderWithLang(<SearchFilters filters={mockFilters} onFiltersChange={mockOnChange} resultCount={10} />);
-            });
+        it('searches the title once, when the typing stops', async () => {
+            vi.useFakeTimers();
+            renderWithLang(<SearchFilters filters={mockFilters} onFiltersChange={mockOnChange} resultCount={10} />);
 
             const titleInput = screen.getByPlaceholderText(/Filtrar por t.tulo/i);
-            fireEvent.change(titleInput, { target: { value: 'Titulo I' } });
+            for (const value of ['T', 'Ti', 'Titulo I']) {
+                fireEvent.change(titleInput, { target: { value } });
+                act(() => void vi.advanceTimersByTime(200));
+            }
+            expect(mockOnChange).not.toHaveBeenCalled();
 
-            expect(mockOnChange).toHaveBeenCalledWith(expect.objectContaining({
-                title: 'Titulo I'
-            }));
+            act(() => void vi.advanceTimersByTime(FILTER_TYPING_PAUSE_MS));
+            expect(mockOnChange).toHaveBeenCalledTimes(1);
+            expect(mockOnChange).toHaveBeenCalledWith(expect.objectContaining({ title: 'Titulo I' }));
+            vi.useRealTimers();
+        });
+
+        it('searches the chapter at once on Enter', () => {
+            renderWithLang(<SearchFilters filters={mockFilters} onFiltersChange={mockOnChange} resultCount={10} />);
+
+            const chapterInput = screen.getByPlaceholderText(/Filtrar por cap.tulo/i);
+            fireEvent.change(chapterInput, { target: { value: 'Capítulo II' } });
+            fireEvent.keyDown(chapterInput, { key: 'Enter' });
+
+            expect(mockOnChange).toHaveBeenCalledWith(expect.objectContaining({ chapter: 'Capítulo II' }));
         });
     });
 
@@ -105,7 +120,7 @@ describe('SearchFilters', () => {
             ],
             by_status: [
                 { key: 'vigente', count: 400 },
-                { key: 'abrogado', count: 15 },
+                { key: 'abrogada', count: 15 },
             ],
             by_law_type: [
                 { key: 'legislative', count: 250 },
@@ -113,15 +128,27 @@ describe('SearchFilters', () => {
             ],
         };
 
-        it('displays facet counts next to jurisdiction buttons', async () => {
+        it('offers repealed laws under the status that the index stores', async () => {
             await act(async () => {
                 renderWithLang(
                     <SearchFilters
-                        filters={mockFilters}
+                        filters={{ ...mockFilters, status: 'abrogada' }}
                         onFiltersChange={mockOnChange}
-                        resultCount={10}
+                        resultCount={15}
                         facets={facets}
                     />
+                );
+            });
+
+            expect(screen.getByText(/^Abrogada/)).toBeInTheDocument();
+        });
+
+        const everyLevel = { ...mockFilters, jurisdiction: ['federal', 'state', 'municipal'] };
+
+        it('displays facet counts next to jurisdiction buttons', async () => {
+            await act(async () => {
+                renderWithLang(
+                    <SearchFilters filters={everyLevel} onFiltersChange={mockOnChange} resultCount={10} facets={facets} />
                 );
             });
 
@@ -134,18 +161,47 @@ describe('SearchFilters', () => {
         it('applies opacity-50 class to jurisdiction button with zero count', async () => {
             await act(async () => {
                 renderWithLang(
-                    <SearchFilters
-                        filters={mockFilters}
-                        onFiltersChange={mockOnChange}
-                        resultCount={10}
-                        facets={facets}
-                    />
+                    <SearchFilters filters={everyLevel} onFiltersChange={mockOnChange} resultCount={10} facets={facets} />
                 );
             });
 
             // Municipal has count 0, its button should have opacity-50
             const municipalButton = screen.getByRole('button', { name: /Municipal/i });
-            expect(municipalButton.className).toContain('opacity-50');
+            expect(municipalButton.className).toMatch(/(^| )opacity-50/);
+        });
+
+        it('gives no count to a level that the search did not look at', async () => {
+            await act(async () => {
+                renderWithLang(
+                    <SearchFilters
+                        filters={mockFilters}
+                        onFiltersChange={mockOnChange}
+                        resultCount={10}
+                        facets={{ by_tier: [{ key: 'federal', count: 333 }] }}
+                    />
+                );
+            });
+
+            expect(screen.getByText('(333)')).toBeInTheDocument();
+            expect(screen.queryByText('(0)')).not.toBeInTheDocument();
+            const stateButton = screen.getByRole('button', { name: /Estatal/i });
+            expect(stateButton.className).not.toMatch(/(^| )opacity-50/);
+        });
+
+        it('gives no count to municipal laws in a search by state, which they do not record', async () => {
+            await act(async () => {
+                renderWithLang(
+                    <SearchFilters
+                        filters={{ ...everyLevel, state: 'Jalisco' }}
+                        onFiltersChange={mockOnChange}
+                        resultCount={10}
+                        facets={{ by_tier: [{ key: 'state', count: 2778 }] }}
+                    />
+                );
+            });
+
+            expect(screen.getByRole('button', { name: /Municipal/i })).toHaveTextContent(/Municipal$/);
+            expect(screen.getByRole('button', { name: /Federal/i })).toHaveTextContent('(0)');
         });
 
         it('does not show facet counts when facets prop is not provided', async () => {

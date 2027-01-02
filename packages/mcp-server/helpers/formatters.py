@@ -65,7 +65,7 @@ def format_law_detail(data: dict) -> str:
     if versions:
         lines.append(f"\nVersions ({len(versions)}):")
         for v in versions[:5]:
-            date = v.get("publication_date", "")
+            date = v.get("publication_date") or "date unknown"
             summary = v.get("change_summary", "")
             lines.append(f"  - {date}: {summary}" if summary else f"  - {date}")
         if len(versions) > 5:

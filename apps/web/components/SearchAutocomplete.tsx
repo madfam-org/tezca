@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Input } from '@tezca/ui';
 import { Badge } from '@tezca/ui';
@@ -18,6 +18,8 @@ interface Suggestion {
 
 interface SearchAutocompleteProps {
     onSearch: (query: string) => void;
+    /** Each change that the reader types, for a search button outside the box. */
+    onQueryChange?: (query: string) => void;
     placeholder?: string;
     className?: string;
     defaultValue?: string;
@@ -29,11 +31,19 @@ const TIER_LABELS: Record<Lang, Record<string, string>> = {
     nah: { federal: 'Federal', state: 'Altepetl', municipal: 'Calpulli' },
 };
 
-export function SearchAutocomplete({ onSearch, placeholder, className, defaultValue = '' }: SearchAutocompleteProps) {
+export function SearchAutocomplete({ onSearch, onQueryChange, placeholder, className, defaultValue = '' }: SearchAutocompleteProps) {
     const { lang } = useLang();
     const tierLabels = TIER_LABELS[lang];
     const router = useRouter();
     const [query, setQuery] = useState(defaultValue);
+    const [shownDefault, setShownDefault] = useState(defaultValue);
+    // Suggestions are for a reader who is typing: not for the words that a page
+    // opens with, nor over the results of a search already made.
+    const [typing, setTyping] = useState(false);
+    if (defaultValue !== shownDefault) {
+        setShownDefault(defaultValue);
+        if (!typing) setQuery(defaultValue);
+    }
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -41,26 +51,25 @@ export function SearchAutocomplete({ onSearch, placeholder, className, defaultVa
     const containerRef = useRef<HTMLDivElement>(null);
     const listboxId = 'search-autocomplete-listbox';
 
-    const fetchSuggestions = useCallback(async (q: string) => {
-        if (q.length < 2) {
-            setSuggestions([]);
-            setIsOpen(false);
-            return;
-        }
-        try {
-            const results = await api.suggest(q);
-            setSuggestions(results);
-            setIsOpen(results.length > 0);
-            setActiveIndex(-1);
-        } catch {
-            setSuggestions([]);
-            setIsOpen(false);
-        }
-    }, []);
-
     useEffect(() => {
-        void fetchSuggestions(debouncedQuery);
-    }, [debouncedQuery, fetchSuggestions]);
+        if (!typing || debouncedQuery !== query) return;
+        let current = true;
+        const show = (found: Suggestion[]) => {
+            if (!current) return;
+            setSuggestions(found);
+            setIsOpen(found.length > 0);
+            setActiveIndex(-1);
+        };
+        if (debouncedQuery.length < 2) show([]);
+        else api.suggest(debouncedQuery).then(show, () => show([]));
+        return () => { current = false; };
+    }, [debouncedQuery, query, typing]);
+
+    const search = () => {
+        setTyping(false);
+        setIsOpen(false);
+        onSearch(query);
+    };
 
     // Close on outside click
     useEffect(() => {
@@ -77,7 +86,7 @@ export function SearchAutocomplete({ onSearch, placeholder, className, defaultVa
         if (!isOpen) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                onSearch(query);
+                search();
             }
             return;
         }
@@ -97,8 +106,7 @@ export function SearchAutocomplete({ onSearch, placeholder, className, defaultVa
                     router.push(`/leyes/${suggestions[activeIndex].id}`);
                     setIsOpen(false);
                 } else {
-                    setIsOpen(false);
-                    onSearch(query);
+                    search();
                 }
                 break;
             case 'Escape':
@@ -118,7 +126,11 @@ export function SearchAutocomplete({ onSearch, placeholder, className, defaultVa
             <Input
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                    setTyping(true);
+                    setQuery(e.target.value);
+                    onQueryChange?.(e.target.value);
+                }}
                 onKeyDown={handleKeyDown}
                 onFocus={() => { if (suggestions.length > 0) setIsOpen(true); }}
                 placeholder={placeholder}

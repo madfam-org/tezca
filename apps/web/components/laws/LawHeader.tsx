@@ -2,7 +2,7 @@
 
 import type { Law, LawVersion } from './types';
 import { Badge } from '@tezca/ui';
-import { ExternalLink, Calendar, GitCompareArrows, AlertTriangle } from 'lucide-react';
+import { ExternalLink, Calendar, GitCompareArrows, AlertTriangle, Info } from 'lucide-react';
 import Link from 'next/link';
 import { useLang, LOCALE_MAP } from '@/components/providers/LanguageContext';
 import { BookmarkButton } from '@/components/BookmarkButton';
@@ -50,9 +50,11 @@ const content = {
 interface LawHeaderProps {
     law: Law;
     version: LawVersion;
+    /** The law has one version only: its note has no version history to be read in. */
+    onlyVersion?: boolean;
 }
 
-export function LawHeader({ law, version }: LawHeaderProps) {
+export function LawHeader({ law, version, onlyVersion = false }: LawHeaderProps) {
     const { lang } = useLang();
     const t = content[lang];
     const locale = LOCALE_MAP[lang];
@@ -61,12 +63,15 @@ export function LawHeader({ law, version }: LawHeaderProps) {
         month: 'long',
         day: 'numeric',
     });
+    // The date line already says what the note of a consolidated text says.
+    const note = onlyVersion && !isDatedByReform(version) ? version.change_summary : null;
 
     return (
         <header className="border-b bg-card">
             <div className="container mx-auto px-4 py-6 sm:py-8">
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-                    <div className="flex-1 space-y-4">
+                    {/* A long name takes more of the row than the buttons; a short one leaves it to them. */}
+                    <div className="flex-1 md:flex-auto space-y-4">
                         <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20">
                                 {law.category}
@@ -134,6 +139,13 @@ export function LawHeader({ law, version }: LawHeaderProps) {
                         )}
                     </div>
                 </div>
+
+                {note && (
+                    <p lang="es" className="mt-4 flex max-w-prose items-start gap-2 text-sm text-foreground">
+                        <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span>{note}</span>
+                    </p>
+                )}
 
                 <div className="mt-4 pt-4 border-t border-border/50">
                     <ShareButtons title={law.name} />
