@@ -336,7 +336,7 @@ export default async function CategoryDetailPage({
               <li>
                 <Link
                   href="/"
-                  className="text-primary-foreground/70 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
                 >
                   {t.home}
                 </Link>
@@ -347,7 +347,7 @@ export default async function CategoryDetailPage({
               <li>
                 <Link
                   href="/categorias"
-                  className="text-primary-foreground/70 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
                 >
                   {t.categories}
                 </Link>

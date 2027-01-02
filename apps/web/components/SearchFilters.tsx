@@ -326,7 +326,7 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                                     <span className="mr-1.5">{jurisdiction.icon}</span>
                                     {jurisdiction.name}
                                     {count !== null && (
-                                        <span className="ml-1.5 text-xs opacity-70">({count.toLocaleString()})</span>
+                                        <span className="ml-1.5 text-xs opacity-80">({count.toLocaleString()})</span>
                                     )}
                                 </Button>
                             );
