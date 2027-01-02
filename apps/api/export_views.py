@@ -24,6 +24,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .article_order import article_sort_key
+from .client_address import client_address
 from .config import INDEX_NAME, es_client
 from .export_throttles import check_export_quota, log_export
 from .law_dates import latest_publication_date
@@ -86,14 +87,6 @@ def _get_user_tier(request) -> tuple[str, str]:
     return ("anon", "")
 
 
-def _get_client_ip(request) -> str:
-    """Extract client IP, respecting X-Forwarded-For."""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "127.0.0.1")
-
-
 def _check_access(request, fmt: str):
     """
     Check tier access and quota for an export request.
@@ -103,7 +96,7 @@ def _check_access(request, fmt: str):
     Returns tuple of 4 elements: (tier, user_id, ip, error_response_or_None).
     """
     tier, user_id = _get_user_tier(request)
-    ip = _get_client_ip(request)
+    ip = client_address(request)
     required_tier = FORMAT_TIERS.get(fmt, "premium")
 
     # Tier check
@@ -640,7 +633,7 @@ def export_json(request, law_id):
 def export_quota(request, law_id):
     """Return quota information for the current user/IP."""
     tier, user_id = _get_user_tier(request)
-    ip = _get_client_ip(request)
+    ip = client_address(request)
 
     from .export_throttles import get_export_count
 

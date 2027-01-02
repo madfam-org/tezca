@@ -15,6 +15,8 @@ import requests as http_requests
 from celery import shared_task
 from django.utils import timezone
 
+from .utils.webhook_transport import post_public
+
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).parent.parent.parent
@@ -578,6 +580,7 @@ MAX_WEBHOOK_FAILURES = 10
 def deliver_webhook(self, subscription_id: int, event: str, payload: dict):
     """Deliver a single webhook with HMAC signature. Retries via Celery."""
     from .models import WebhookSubscription
+    from .webhooks import may_receive
 
     try:
         subscription = WebhookSubscription.objects.select_related("api_key").get(
@@ -587,7 +590,7 @@ def deliver_webhook(self, subscription_id: int, event: str, payload: dict):
         logger.warning("Webhook subscription %d no longer exists", subscription_id)
         return
 
-    if not subscription.is_active:
+    if not subscription.is_active or not may_receive(subscription.api_key):
         return
 
     # Defense-in-depth: re-validate URL at delivery time in case DNS changed
@@ -635,13 +638,13 @@ def deliver_webhook(self, subscription_id: int, event: str, payload: dict):
         return
 
     try:
-        resp = http_requests.post(
+        resp = post_public(
             validated_url,
             data=body,
             headers=headers,
             timeout=WEBHOOK_TIMEOUT,
         )
-        if resp.status_code < 400:
+        if resp.status_code < 300:
             WebhookSubscription.objects.filter(pk=subscription.pk).update(
                 last_triggered_at=timezone.now(),
                 failure_count=0,

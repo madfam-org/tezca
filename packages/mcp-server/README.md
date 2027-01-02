@@ -1,6 +1,6 @@
 # Tezca MCP Server — Mexican Law for AI Agents
 
-MCP (Model Context Protocol) server that gives AI agents direct access to **35,000+ Mexican laws** and **3.5M+ indexed articles** covering federal, state, and municipal legislation, plus SCJN judicial records.
+MCP (Model Context Protocol) server that gives AI agents direct access to **35,000+ Mexican laws** and **3.5M+ indexed articles** covering federal, state, and municipal legislation.
 
 Built on [FastMCP](https://github.com/modelcontextprotocol/python-sdk) with Streamable HTTP transport.
 
