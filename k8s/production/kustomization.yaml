@@ -32,12 +32,12 @@ images:
   name: docker.io/library/postgres
 - digest: sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
   name: docker.io/library/redis
-- digest: sha256:38fcd4a6656cdf39dff2a329cf88e20b1dce8b4d37e8f4c0df33794453a594a6
+- digest: sha256:87ee4ac4b68526ebde2b6dbcf40b168c97c6e422e4cfffe359f932297536f3c1
   name: ghcr.io/madfam-org/tezca/admin
   newName: ghcr.io/madfam-org/tezca-admin
-- digest: sha256:3d0b00056c07db9b75daebd2174b237b618ac2bd8e65b3d03bf38fcd3f42289c
+- digest: sha256:e8999002336caff082f285839a1e15943317c74617da8b1928ec69677669d8c3
   name: ghcr.io/madfam-org/tezca/api
   newName: ghcr.io/madfam-org/tezca-api
-- digest: sha256:beb797dde7110ad47760f951f688e454e1a7f24adbee21d6c47767961b557cb7
+- digest: sha256:302fec594eb52b9767a4d1f07694ffec9e200df1b23e57c14b25dd98fb921c17
   name: ghcr.io/madfam-org/tezca/web
   newName: ghcr.io/madfam-org/tezca-web

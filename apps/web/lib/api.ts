@@ -71,6 +71,7 @@ export interface ApiKeyData {
 }
 
 import { API_BASE_URL } from './config';
+import { ARTICLES_PER_PAGE } from './law-pages';
 
 class APIError extends Error {
     constructor(public status: number, message: string, public retryAfter?: number) {
@@ -253,10 +254,12 @@ export const api = {
         return fetcher<SearchResponse>(`/search/?${params}`, undefined, SearchResponseSchema);
     },
     /**
-     * Get full text (articles) of a law
+     * Get the text (articles) of a law, one page at a time. The first page is
+     * asked for with no parameters, as the server asks for it (`lib/law-text.ts`).
      */
-    getLawArticles: async (lawId: string): Promise<LawArticleResponse> => {
-        return fetcher<LawArticleResponse>(`/laws/${lawId}/articles/`, undefined, LawArticleResponseSchema);
+    getLawArticles: async (lawId: string, page = 1): Promise<LawArticleResponse> => {
+        const query = page > 1 ? `?page=${page}&page_size=${ARTICLES_PER_PAGE}` : '';
+        return fetcher<LawArticleResponse>(`/laws/${lawId}/articles/${query}`, undefined, LawArticleResponseSchema);
     },
 
     /**

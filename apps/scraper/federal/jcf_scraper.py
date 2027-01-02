@@ -55,6 +55,7 @@ from xml.sax.saxutils import escape
 import requests
 from bs4 import BeautifulSoup
 
+from apps.parsers import dof_acuerdo
 from apps.scraper.http import DEFAULT_TIMEOUT, DEFAULT_USER_AGENT
 
 logger = logging.getLogger(__name__)
@@ -241,12 +242,14 @@ JCF_DOCUMENTS: List[JcfDocument] = [
         document_type="acuerdo",
         status="vigente",
         vigencia_note=(
-            "En vigor. Modifica los trámites JCF STPS-03-025 (registro de "
-            "Joven) y STPS-03-026 (registro de Centro de Trabajo; fusiona "
-            "STPS-03-026-A/B/C). Transitorio Cuarto otorga a la STPS un "
-            "plazo no mayor a un año (hasta ~2027-05) para actualizar "
-            "plataformas, sistemas y normativa — reverificar el corpus JCF "
-            "dentro de esa ventana."
+            "En vigor desde el 28 de mayo de 2026. Modifica los trámites del "
+            "programa Jóvenes Construyendo el Futuro STPS-03-025 (registro de "
+            "jóvenes) y STPS-03-026 (registro de centros de trabajo). En "
+            "capacitación, elimina el trámite «Constitución de la comisión "
+            "mixta de capacitación, adiestramiento y productividad» y deja sin "
+            "efectos el numeral 4 del artículo tercero del acuerdo publicado el "
+            "4 de abril de 2025. Su transitorio cuarto da a la Secretaría hasta "
+            "un año, desde la publicación, para adecuar normas y sistemas."
         ),
         # This Acuerdo's title names the STPS, not the program.
         title_marker="acciones de simplificación",
@@ -641,8 +644,25 @@ class JcfFetcher:
 
         reglas = parse_reglas(html)
         if not reglas:
+            # An acuerdo is numbered by articles. The same XML as
+            # ``ingest_stps_acuerdos`` writes, so neither undoes the other.
+            acuerdo = dof_acuerdo.read_acuerdo(html)
+            if not dof_acuerdo.problems(acuerdo):
+                path = self.output_dir / document.text_filename
+                path.write_text(
+                    dof_acuerdo.build_akn(
+                        acuerdo,
+                        {
+                            "official_id": document.official_id,
+                            "publication_date": document.publication_date,
+                            "author": "#stps",
+                        },
+                    ),
+                    encoding="utf-8",
+                )
+                return path
             logger.warning(
-                "No ordinal Reglas parsed for %s — writing raw text instead",
+                "No ordinal Reglas or articles parsed for %s — writing raw text",
                 document.official_id,
             )
             raw_path = self.output_dir / f"{document.official_id}.txt"

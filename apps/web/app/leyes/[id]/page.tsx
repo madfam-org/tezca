@@ -175,6 +175,7 @@ export default async function LawDetailPage({
                 />
             )}
             <LawDetail
+                key={lawId}
                 lawId={lawId}
                 head={lookup.kind === 'found' ? headOf(lookup.law) : undefined}
                 served={read.kind === 'found' ? read.text : undefined}

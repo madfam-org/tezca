@@ -5,6 +5,8 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from .law_dates import known_publication_date
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,7 +49,9 @@ def version_payload(version) -> dict:
         "law_id": law.official_id,
         "law_name": law.name,
         "category": law.category or "",
-        "publication_date": str(version.publication_date),
+        "publication_date": str(
+            known_publication_date(version.publication_date) or ""
+        ),
         "law_type": law.law_type or "",
         "domains": _resolve_domains(law),
     }

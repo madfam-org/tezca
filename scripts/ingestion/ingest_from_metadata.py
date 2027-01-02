@@ -27,7 +27,8 @@ django.setup()
 
 from django.utils.dateparse import parse_date
 
-from apps.api.models import Law, LawVersion
+from apps.api.law_dates import get_or_create_version
+from apps.api.models import Law
 from apps.api.storage import get_storage_backend
 
 
@@ -103,8 +104,6 @@ def ingest_batch(laws_meta, law_type="", batch_label=""):
             # Create LawVersion with akn_file_path
             pub_date_str = meta.get("publication_date", "")
             pub_date = parse_date(pub_date_str) if pub_date_str else None
-            if not pub_date:
-                pub_date = parse_date("2023-01-01")
 
             akn_file = meta.get("akn_file_path", "")
             if akn_file:
@@ -114,9 +113,9 @@ def ingest_batch(laws_meta, law_type="", batch_label=""):
                 xml_key = _normalize_r2_key(text_file) if text_file else ""
                 no_akn += 1
 
-            LawVersion.objects.get_or_create(
-                law=law,
-                publication_date=pub_date,
+            get_or_create_version(
+                law,
+                pub_date,
                 defaults={
                     "dof_url": (meta.get("url", "") or "")[:500],
                     "xml_file_path": xml_key[:500],

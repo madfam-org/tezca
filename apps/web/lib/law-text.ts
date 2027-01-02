@@ -52,9 +52,12 @@ export interface ServedLawText {
   total: number;
   /**
    * True when `articles` is everything the page's own request for the
-   * articles would return, so the browser need not ask again.
+   * articles would return, so the browser need not ask again. A law of more
+   * than one page (`lib/law-pages.ts`) is served up to its first page.
    */
   complete: boolean;
+  /** Every article id of the law, in order, when the law takes more than one page. */
+  articleIds?: string[];
 }
 
 export type LawTextRead =
@@ -84,13 +87,18 @@ function charsOf(articles: ServedArticle[]): number {
   return chars;
 }
 
+function parseArticleIds(ids: unknown): string[] | undefined {
+  if (!Array.isArray(ids) || ids.length === 0) return undefined;
+  return ids.every((id) => typeof id === 'string' && id !== '') ? ids : undefined;
+}
+
 /**
  * Read an `/articles/` body into what the page serves. Null when the body is
  * not that shape. A row with no id or no text is skipped.
  */
 export function parseLawText(body: unknown): ServedLawText | null {
   if (!body || typeof body !== 'object') return null;
-  const { articles, total } = body as { articles?: unknown; total?: unknown };
+  const { articles, total, article_ids: ids } = body as { articles?: unknown; total?: unknown; article_ids?: unknown };
   if (!Array.isArray(articles)) return null;
 
   const served: ServedArticle[] = [];
@@ -121,12 +129,13 @@ export function parseLawText(body: unknown): ServedLawText | null {
   }
 
   const count = typeof total === 'number' && Number.isFinite(total) && total >= served.length ? total : served.length;
-  return { articles: served, total: count, complete };
+  const articleIds = parseArticleIds(ids);
+  return { articles: served, total: count, complete, ...(articleIds && { articleIds }) };
 }
 
 function remember(lawId: string, text: ServedLawText, now: number): void {
   forget(lawId);
-  const chars = charsOf(text.articles);
+  const chars = charsOf(text.articles) + (text.articleIds ?? []).reduce((sum, id) => sum + id.length, 0);
   if (chars > CACHE_CHARS_MAX) return;
   cache.set(lawId, { text, chars, at: now });
   heldChars += chars;
