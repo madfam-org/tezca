@@ -7,6 +7,8 @@ import { api, type AlertData } from '@/lib/api';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
+import { FailureNotice } from '@/components/FailureNotice';
+import { accountMessages } from '@/lib/account-messages';
 
 const content = {
     es: {
@@ -68,9 +70,11 @@ const content = {
 export default function AlertasPage() {
     const { lang } = useLang();
     const t = content[lang];
+    const messages = accountMessages(lang).alerts;
     const { isAuthenticated } = useAuth();
     const [alerts, setAlerts] = useState<AlertData[]>([]);
     const [loading, setLoading] = useState(true);
+    const [failure, setFailure] = useState<keyof typeof messages | null>(null);
     const [adding, setAdding] = useState(false);
     const [newAlertType, setNewAlertType] = useState('law_updated');
     const [newLawId, setNewLawId] = useState('');
@@ -86,7 +90,7 @@ export default function AlertasPage() {
                 const res = await api.getAlerts(token);
                 setAlerts(res.alerts);
             } catch {
-                // silent
+                setFailure('loadFailed');
             } finally {
                 setLoading(false);
             }
@@ -98,17 +102,19 @@ export default function AlertasPage() {
     const handleDelete = async (id: number) => {
         const token = getAuthToken();
         if (!token) return;
+        setFailure(null);
         try {
             await api.deleteAlert(token, id);
             setAlerts((prev) => prev.filter((a) => a.id !== id));
         } catch {
-            // silent
+            setFailure('deleteFailed');
         }
     };
 
     const handleCreate = async () => {
         const token = getAuthToken();
         if (!token) return;
+        setFailure(null);
         try {
             const alert = await api.createAlert(token, {
                 alert_type: newAlertType,
@@ -118,7 +124,7 @@ export default function AlertasPage() {
             setAdding(false);
             setNewLawId('');
         } catch {
-            // silent
+            setFailure('saveFailed');
         }
     };
 
@@ -141,6 +147,8 @@ export default function AlertasPage() {
                     </button>
                 )}
             </div>
+
+            <FailureNotice message={failure && messages[failure]} className="mb-4" />
 
             {adding && (
                 <Card className="p-4 mb-4 space-y-3">
@@ -185,7 +193,7 @@ export default function AlertasPage() {
 
             {loading ? (
                 <p className="text-sm text-muted-foreground text-center py-12">{t.loading}</p>
-            ) : alerts.length === 0 ? (
+            ) : alerts.length === 0 ? failure !== 'loadFailed' && (
                 <Card className="p-12 text-center text-muted-foreground">{t.empty}</Card>
             ) : (
                 <div className="space-y-2">

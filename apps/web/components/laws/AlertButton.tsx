@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
+import { FailureNotice } from '@/components/FailureNotice';
+import { accountMessages } from '@/lib/account-messages';
 import { COPY_FEEDBACK_DURATION_MS } from '@/lib/constants';
 
 const content = {
@@ -45,6 +47,7 @@ export function AlertButton({ lawId, className }: AlertButtonProps) {
     const [watching, setWatching] = useState(false);
     const [justSaved, setJustSaved] = useState(false);
     const [alertId, setAlertId] = useState<number | null>(null);
+    const [failure, setFailure] = useState<'saveFailed' | 'deleteFailed' | null>(null);
 
     // Load existing watch state on mount
     useEffect(() => {
@@ -68,6 +71,7 @@ export function AlertButton({ lawId, className }: AlertButtonProps) {
     const handleToggle = async () => {
         const token = getAuthToken();
         if (!token) return;
+        setFailure(null);
 
         if (watching && alertId) {
             try {
@@ -76,6 +80,7 @@ export function AlertButton({ lawId, className }: AlertButtonProps) {
                 setAlertId(null);
             } catch (err) {
                 console.error(err);
+                setFailure('deleteFailed');
             }
         } else {
             try {
@@ -89,6 +94,7 @@ export function AlertButton({ lawId, className }: AlertButtonProps) {
                 setTimeout(() => setJustSaved(false), COPY_FEEDBACK_DURATION_MS);
             } catch (err) {
                 console.error(err);
+                setFailure('saveFailed');
             }
         }
     };
@@ -111,32 +117,35 @@ export function AlertButton({ lawId, className }: AlertButtonProps) {
     }
 
     return (
-        <button
-            onClick={handleToggle}
-            className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md transition-colors',
-                watching
-                    ? 'bg-primary/10 text-primary hover:bg-destructive/10 hover:text-destructive'
-                    : 'bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                className,
-            )}
-        >
-            {justSaved ? (
-                <>
-                    <Check className="h-4 w-4" />
-                    {t.saved}
-                </>
-            ) : watching ? (
-                <>
-                    <BellOff className="h-4 w-4" />
-                    {t.unwatch}
-                </>
-            ) : (
-                <>
-                    <Bell className="h-4 w-4" />
-                    {t.watch}
-                </>
-            )}
-        </button>
+        <>
+            <button
+                onClick={handleToggle}
+                className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md transition-colors',
+                    watching
+                        ? 'bg-primary/10 text-primary hover:bg-destructive/10 hover:text-destructive'
+                        : 'bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary',
+                    className,
+                )}
+            >
+                {justSaved ? (
+                    <>
+                        <Check className="h-4 w-4" />
+                        {t.saved}
+                    </>
+                ) : watching ? (
+                    <>
+                        <BellOff className="h-4 w-4" />
+                        {t.unwatch}
+                    </>
+                ) : (
+                    <>
+                        <Bell className="h-4 w-4" />
+                        {t.watch}
+                    </>
+                )}
+            </button>
+            <FailureNotice message={failure && accountMessages(lang).alerts[failure]} className="text-xs" />
+        </>
     );
 }

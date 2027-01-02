@@ -7,6 +7,8 @@ import { api, type AnnotationData } from '@/lib/api';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
+import { FailureNotice } from '@/components/FailureNotice';
+import { accountMessages } from '@/lib/account-messages';
 import Link from 'next/link';
 
 const content = {
@@ -49,9 +51,11 @@ const COLOR_MAP: Record<string, string> = {
 export default function NotasPage() {
     const { lang } = useLang();
     const t = content[lang];
+    const messages = accountMessages(lang).notes;
     const { isAuthenticated } = useAuth();
     const [annotations, setAnnotations] = useState<AnnotationData[]>([]);
     const [loading, setLoading] = useState(true);
+    const [failure, setFailure] = useState<'loadFailed' | 'deleteFailed' | null>(null);
 
     useEffect(() => {
         async function fetch() {
@@ -64,7 +68,7 @@ export default function NotasPage() {
                 const res = await api.getAnnotations(token);
                 setAnnotations(res.annotations);
             } catch {
-                // silent
+                setFailure('loadFailed');
             } finally {
                 setLoading(false);
             }
@@ -75,12 +79,13 @@ export default function NotasPage() {
 
     const handleDelete = async (id: number) => {
         const token = getAuthToken();
-        if (!token) return;
+        if (!token || !window.confirm(messages.confirmDelete)) return;
+        setFailure(null);
         try {
             await api.deleteAnnotation(token, id);
             setAnnotations((prev) => prev.filter((a) => a.id !== id));
         } catch {
-            // silent
+            setFailure('deleteFailed');
         }
     };
 
@@ -100,9 +105,11 @@ export default function NotasPage() {
                 </div>
             </div>
 
+            <FailureNotice message={failure && messages[failure]} className="mb-4" />
+
             {loading ? (
                 <p className="text-sm text-muted-foreground text-center py-12">{t.loading}</p>
-            ) : annotations.length === 0 ? (
+            ) : annotations.length === 0 ? failure !== 'loadFailed' && (
                 <Card className="p-12 text-center text-muted-foreground">{t.empty}</Card>
             ) : (
                 <div className="space-y-6">

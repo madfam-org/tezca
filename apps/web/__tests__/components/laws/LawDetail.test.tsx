@@ -559,6 +559,25 @@ describe('LawDetail with the text the server read', () => {
         expect(screen.getByTestId('law-detail-skeleton')).toHaveAttribute('data-pending', 'false');
     });
 
+    it.each([
+        ['with the text the server read', { head, served }, true],
+        ['with nothing else to show', {}, false],
+    ])('tells a reader at the limit how long to wait, %s', async (_case, props, showsText) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(api.getLawDetail).mockRejectedValue(
+            Object.assign(new Error('rate_limited'), { status: 429, retryAfter: 90 }),
+        );
+        vi.mocked(api.getLawArticles).mockResolvedValue(makeArticlesApiResponse(0));
+
+        renderWithLang(<LawDetail lawId="cpeum" {...props} />);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Llegaste al límite de consultas. Podrás seguir en 2 min.',
+        );
+        expect(screen.queryByText(/No se encontró|rate_limited/)).not.toBeInTheDocument();
+        expect(Boolean(screen.queryByRole('article', { name: 'Artículo 1' }))).toBe(showsText);
+    });
+
     it('falls back to the placeholders when the server read no article', () => {
         vi.mocked(api.getLawDetail).mockReturnValue(new Promise(() => {}));
         vi.mocked(api.getLawArticles).mockReturnValue(new Promise(() => {}));
