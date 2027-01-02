@@ -4,8 +4,8 @@ import { FORM_NOTICES, PRIVACY_NOTICE, PRIVACY_NOTICE_DATE } from '@/lib/privacy
 
 /** The words the owner approved on 2027-01-02, by language: version 1.1. */
 const APPROVED = {
-  es: '7885cf0a24d698844c40aa3d2166d6f73a432c57ab4e18b79b40e90c370d9d44',
-  en: '2deea579ff43152b962abdaf6c9708ce675fdebea1ed5520a3e68d990cdbb45b',
+  es: '7d1ccb5fdbadf99ae231c30ea87e82cd1148b756e069411d0c98a3e72df469b7',
+  en: 'ca1dd65af36a3a651bacc1c7f9cc4762a8ed679397bf50089e39260d8e322578',
 };
 
 describe('the privacy notice', () => {

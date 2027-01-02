@@ -84,7 +84,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
       blocks: [
         { text: 'Nuestro proveedor de red mide las visitas con Cloudflare Web Analytics. Registra las páginas que usted abre, el sitio del que viene, su país, su navegador, su sistema, su tipo de dispositivo y los tiempos de carga. Según Cloudflare, no usa cookies ni el almacenamiento de su navegador.' },
         { text: 'Tezca todavía no tiene un botón para apagar esta medición. Puede evitarla con un bloqueador de contenido en su navegador; el sitio funciona igual.' },
-        { text: 'También contamos las visitas con Umami, un programa que operamos nosotros mismos. No usa cookies ni guarda nada en su navegador. Registra la página que usted abre, el sitio del que viene, su país, su navegador, su sistema, su tipo de dispositivo, el tamaño de pantalla y el idioma. No registra lo que usted busca ni guarda su dirección IP. Los registros de cada visita se borran a los 90 días. Para no ser contado, active «No rastrear» en su navegador.' },
+        { text: 'También contamos las visitas con Umami, un programa que operamos nosotros mismos. No usa cookies ni guarda nada en su navegador. Registra la página que usted abre, el sitio del que viene, su país, su navegador, su sistema, su tipo de dispositivo, el tamaño de pantalla y el idioma. No registra lo que usted busca ni guarda su dirección IP. Los registros de cada visita se borran a los 90 días, y sus copias de respaldo pueden guardarse alrededor de un mes más. Para no ser contado, active «No rastrear» en su navegador.' },
       ],
     },
     {
@@ -181,7 +181,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
       blocks: [
         { text: 'Our network provider measures visits with Cloudflare Web Analytics. It records the pages you open, the site you come from, your country, your browser, your system, your type of device and the loading times. According to Cloudflare, it uses neither cookies nor your browser\'s storage.' },
         { text: 'Tezca does not have a button to turn this measurement off yet. You can avoid it with a content blocker in your browser; the site works the same.' },
-        { text: 'We also count visits with Umami, a program that we run ourselves. It uses no cookies and stores nothing in your browser. It records the page you open, the site you come from, your country, your browser, your system, your type of device, the screen size and the language. It does not record what you search for, and it does not keep your IP address. The records of each visit are deleted after 90 days. To not be counted, turn on “Do Not Track” in your browser.' },
+        { text: 'We also count visits with Umami, a program that we run ourselves. It uses no cookies and stores nothing in your browser. It records the page you open, the site you come from, your country, your browser, your system, your type of device, the screen size and the language. It does not record what you search for, and it does not keep your IP address. The records of each visit are deleted after 90 days, and their backup copies may be kept for about one more month. To not be counted, turn on “Do Not Track” in your browser.' },
       ],
     },
     {
