@@ -510,6 +510,28 @@ legislative (agreements, resolutions, notices), but 149 are named «ley», «có
 as do 6 of Monterrey's; Mexico City's 26 work. In storage, only Morelos keeps original
 files (1,480 `.doc`).
 
+## Fresh sample of 2027-01-02 (state laws, read-only)
+
+The sample step 7 asks for, with #367 and #376 live and the state texts loaded. 1,500 state
+laws taken at random, without the 9,373 loaded that night: 1,386 could be compared with their
+stored file and **459 have the fault (33 %)**, as on the day before.
+
+55 of the faulty ones were downloaded again from Orden Jurídico. 42 of them split into
+articles, 4,165 in all. «After» is what today's indexer writes from the stored file:
+
+| | Today | After indexing again |
+| --- | ---: | ---: |
+| Article numbers that show another provision's text | 200 | 0 |
+| Articles missing | 91 | 16 |
+| Laws with every article right | 3 | 39 |
+| Laws that get worse | | 0 |
+
+16 of the 42 get extra documents named `1-dup1`, `2-dup1`…: transitorios or repeated headings
+of the stored file, which the number alone does not identify. They show a real text under a
+name that is not an article. The 16 missing articles are 14 of `16_nl_519` and one each of
+`21_nl_10411` and `31_nl_34493`: the stored file does not have them, and only a new parse of
+the original would.
+
 ## Going back
 
 Steps 3, 4 and 6 do not change the stored XML: indexing again from the previous image
