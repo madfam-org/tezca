@@ -147,6 +147,16 @@ class TestLawListFiltering:
             law=self.state_law, publication_date=date(2024, 6, 15)
         )
 
+    @pytest.mark.parametrize("asked", ["abrogada", "abrogado"])
+    def test_filter_by_status_finds_repealed_laws(self, asked):
+        repealed = _create_law(status="abrogada")
+        _create_law(status="vigente")
+
+        laws = self.client.get(self.url, {"status": asked}).json()["results"]
+
+        assert repealed.official_id in [law["id"] for law in laws]
+        assert {law["status"] for law in laws} == {"abrogada"}
+
     def test_list_all_laws(self):
         response = self.client.get(self.url)
         assert response.status_code == 200
@@ -319,7 +329,7 @@ class TestLawDetailEdgeCases:
     def test_law_detail_versions_sorted_desc(self, mock_es):
         """Versions are returned in descending publication_date order."""
         law = _create_law(official_id=f"ver_{_uid()}", name="Versioned Law")
-        LawVersion.objects.create(law=law, publication_date=date(2023, 1, 1))
+        LawVersion.objects.create(law=law, publication_date=date(2023, 2, 1))
         LawVersion.objects.create(law=law, publication_date=date(2025, 6, 1))
         LawVersion.objects.create(law=law, publication_date=date(2024, 3, 15))
 
@@ -522,6 +532,28 @@ class TestLawArticlesEdgeCases:
         ]
 
         assert pages == [ordered[:10], ordered[10:20], ordered[20:], []]
+
+    @patch("apps.api.law_views.es_client")
+    def test_a_long_law_says_where_each_article_is(self, mock_es):
+        """Articles 539 and 994 of the labour law are past the first page of 500."""
+        ordered = [str(n) for n in range(1, 1011)] + ["T-1"]
+        self._index(mock_es, ordered)
+        url = reverse("law-articles", args=[self.law.official_id])
+
+        first = self.client.get(url).json()
+        page = first["article_ids"].index("994") // first["page_size"] + 1
+        holder = self.client.get(url, {"page": page}).json()
+
+        assert first["article_ids"] == holder["article_ids"] == ordered
+        assert page == 2
+        assert "994" in [a["article_id"] for a in holder["articles"]]
+
+    @patch("apps.api.law_views.es_client")
+    def test_a_law_of_one_page_does_not_repeat_its_ids(self, mock_es):
+        self._index(mock_es, ["1", "2", "3"])
+        url = reverse("law-articles", args=[self.law.official_id])
+
+        assert "article_ids" not in self.client.get(url).json()
 
     @patch("apps.api.law_views.es_client")
     def test_es_connection_error_returns_degraded(self, mock_es):

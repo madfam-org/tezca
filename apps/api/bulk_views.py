@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 from .config import INDEX_NAME, es_client
 from .constants import DOMAIN_MAP
+from .law_dates import known_publication_date
 from .middleware.tier_permissions import RequireFeature
 from .transitorios import article_kind
 
@@ -206,7 +207,7 @@ def bulk_articles(request):
                     "article_id": src.get("article"),
                     "kind": article_kind(src),
                     "text": src.get("text"),
-                    "last_updated": src.get("publication_date"),
+                    "last_updated": known_publication_date(src.get("publication_date")),
                 }
             )
             last_sort = hit.get("sort")

@@ -131,10 +131,15 @@ def page_query(es, index, query, offset, page_size):
     The index sorts ids as text (1, 10, 100, 11…), so a page cut there holds the
     wrong articles. This puts all the ids in order first, then asks for the ones
     of the page.
+
+    Returns the narrowed query and all the ids in order: with them a reader can
+    tell which page holds an article without asking for every page.
     """
     res = es.search(
         index=index, query=query, source=["article"], size=MAX_ARTICLES_PER_LAW
     )
     ids = {hit["_source"].get("article") for hit in res["hits"]["hits"]}
-    page = sorted(ids, key=article_sort_key)[offset : offset + page_size]
-    return {"bool": {"must": [query], "filter": [{"terms": {"article": page}}]}}
+    ordered = sorted(ids, key=article_sort_key)
+    page = ordered[offset : offset + page_size]
+    narrowed = {"bool": {"must": [query], "filter": [{"terms": {"article": page}}]}}
+    return narrowed, ordered
