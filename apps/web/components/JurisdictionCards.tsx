@@ -5,41 +5,36 @@ import Link from 'next/link';
 import { Card, CardContent } from '@tezca/ui';
 import { Building2, Scale, Home } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { DashboardStats, CoverageItem } from '@tezca/lib';
+import type { DashboardStats } from '@tezca/lib';
 import { useLang, LOCALE_MAP, type Lang } from '@/components/providers/LanguageContext';
 
 const content = {
     es: {
-        heading: 'Cobertura por Jurisdicción',
+        heading: 'Leyes por nivel de gobierno',
         subtitle: 'Explora leyes federales, estatales y municipales',
         loadError: 'No se pudieron cargar las estadísticas.',
-        laws: 'leyes',
-        coverage: 'Cobertura',
+        withText: (registered: string) => `con texto, de ${registered} registradas`,
+        onRecord: 'registradas',
         municipalitiesCovered: 'municipios cubiertos',
         ofMunicipalities: (total: string) => `de ${total} municipios en el país`,
-        ofUniverse: (universe: string) => `de ${universe}`,
         includesNonLeg: (count: string) => `Incluye ${count} leyes de otros poderes`,
     },
     en: {
-        heading: 'Coverage by Jurisdiction',
+        heading: 'Laws by level of government',
         subtitle: 'Explore federal, state, and municipal laws',
         loadError: 'Could not load statistics.',
-        laws: 'laws',
-        coverage: 'Coverage',
+        withText: (registered: string) => `with text, of ${registered} on record`,
+        onRecord: 'on record',
         municipalitiesCovered: 'municipalities covered',
         ofMunicipalities: (total: string) => `of ${total} municipalities in the country`,
-        ofUniverse: (universe: string) => `of ${universe}`,
         includesNonLeg: (count: string) => `Includes ${count} non-legislative laws`,
     },
     nah: {
         heading: 'Tlanextīliztli Altepetl',
         subtitle: 'Xictlaixmati federal, altepetl, ihuan calpulli tenahuatilli',
         loadError: 'Ahmo huelītic in tlanextīliztli.',
-        laws: 'tenahuatilli',
-        coverage: 'Tlanextīliztli',
         municipalitiesCovered: 'calpulli tlanextīlli',
         ofMunicipalities: (total: string) => `ipan ${total} calpulli in tlālticpac`,
-        ofUniverse: (universe: string) => `ipan ${universe}`,
         includesNonLeg: (count: string) => `Quināmiqui ${count} ahmo tenahuatīlli`,
     },
 };
@@ -56,8 +51,6 @@ const jurisdictionConfig = [
         nameKey: 'federal',
         Icon: Scale,
         countKey: 'federal_count' as const,
-        coverageKey: 'federal_coverage' as const,
-        coverageField: 'federal' as const,
         colorClass: 'primary',
         gradient: 'from-primary-500 to-primary-600',
         href: '/leyes?jurisdiction=federal',
@@ -67,8 +60,6 @@ const jurisdictionConfig = [
         nameKey: 'state',
         Icon: Building2,
         countKey: 'state_count' as const,
-        coverageKey: 'state_coverage' as const,
-        coverageField: 'state' as const,
         colorClass: 'secondary',
         gradient: 'from-secondary-500 to-secondary-600',
         href: '/leyes?jurisdiction=state',
@@ -78,71 +69,18 @@ const jurisdictionConfig = [
         nameKey: 'municipal',
         Icon: Home,
         countKey: 'municipal_count' as const,
-        coverageKey: 'municipal_coverage' as const,
-        coverageField: 'municipal' as const,
         colorClass: 'accent',
         gradient: 'from-accent-500 to-accent-600',
         href: '/leyes?jurisdiction=municipal',
     },
 ];
 
-function CoverageDisplay({
-    coverageItem,
-    legacyCoverage,
-    jurisdictionId,
-    gradient,
-    lang,
-}: {
-    coverageItem?: CoverageItem;
-    legacyCoverage: number;
-    jurisdictionId: string;
-    gradient: string;
-    lang: Lang;
-}) {
-    const t = content[lang];
-    const locale = LOCALE_MAP[lang];
-
-    // Municipal has no known universe — show descriptive text instead of percentage bar
-    if (jurisdictionId === 'municipal' && coverageItem) {
-        return (
-            <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                    {coverageItem.cities_covered} {t.municipalitiesCovered}
-                </p>
-                <p className="text-xs text-muted-foreground/70">
-                    {t.ofMunicipalities(coverageItem.total_municipalities?.toLocaleString(locale) ?? '0')}
-                </p>
-            </div>
-        );
-    }
-
-    // For federal/state: show "X de Y (Z%)" with progress bar
-    const percentage = coverageItem?.percentage ?? legacyCoverage;
-    const universe = coverageItem?.universe;
-
-    return (
-        <div className="space-y-2">
-            <div className="flex justify-between text-sm font-medium">
-                <span className="text-muted-foreground">
-                    {universe
-                        ? t.ofUniverse(universe.toLocaleString(locale))
-                        : t.coverage}
-                </span>
-                <span className="text-foreground">{percentage}%</span>
-            </div>
-            <div className="h-3 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                <div
-                    className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-500`}
-                    style={{ width: `${percentage}%` }}
-                />
-            </div>
-        </div>
-    );
-}
-
 export function JurisdictionCards() {
     const { lang } = useLang();
     const t = content[lang];
+    // No speaker has checked these words in Náhuatl, so that page shows the Spanish.
+    const counted = lang === 'en' ? content.en : content.es;
+    const countLang = lang === 'nah' ? 'es' : undefined;
     const names = jurisdictionNames[lang];
     const locale = LOCALE_MAP[lang];
     const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -178,9 +116,9 @@ export function JurisdictionCards() {
             ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {jurisdictionConfig.map((jurisdiction) => {
-                    const count = stats ? stats[jurisdiction.countKey] : 0;
-                    const legacyCoverage = stats ? stats[jurisdiction.coverageKey] : 0;
-                    const coverageItem = stats?.coverage?.[jurisdiction.coverageField];
+                    const registered = stats ? stats[jurisdiction.countKey] : 0;
+                    const withText = stats?.with_text?.[jurisdiction.id];
+                    const municipal = jurisdiction.id === 'municipal' ? stats?.coverage?.municipal : undefined;
 
                     return (
                         <Link
@@ -207,9 +145,13 @@ export function JurisdictionCards() {
                                     <div className="space-y-4">
                                         <div className="flex items-baseline gap-3">
                                             <span className="font-display text-4xl font-bold text-foreground">
-                                                {count.toLocaleString(locale)}
+                                                {(withText ?? registered).toLocaleString(locale)}
                                             </span>
-                                            <span className="text-base text-muted-foreground">{t.laws}</span>
+                                            <span lang={countLang} className="text-base text-muted-foreground">
+                                                {withText === undefined
+                                                    ? counted.onRecord
+                                                    : counted.withText(registered.toLocaleString(locale))}
+                                            </span>
                                         </div>
 
                                         {/* Non-legislative sub-line for state */}
@@ -219,14 +161,16 @@ export function JurisdictionCards() {
                                             </p>
                                         )}
 
-                                        {/* Coverage display */}
-                                        <CoverageDisplay
-                                            coverageItem={coverageItem}
-                                            legacyCoverage={legacyCoverage}
-                                            jurisdictionId={jurisdiction.id}
-                                            gradient={jurisdiction.gradient}
-                                            lang={lang}
-                                        />
+                                        {municipal && (
+                                            <div className="space-y-2">
+                                                <p className="text-sm text-muted-foreground">
+                                                    {municipal.cities_covered} {t.municipalitiesCovered}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground/70">
+                                                    {t.ofMunicipalities(municipal.total_municipalities?.toLocaleString(locale) ?? '0')}
+                                                </p>
+                                            </div>
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>

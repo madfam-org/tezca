@@ -101,11 +101,12 @@ export function CoverageViewTabs({ views, lang }: CoverageViewTabsProps) {
                   {formatNumber(activeView.captured)} / {formatNumber(activeView.universe)}
                 </p>
               </div>
-              <span className="text-2xl font-bold text-foreground">
-                {activeView.pct !== null ? `${activeView.pct}%` : 'N/D'}
-              </span>
+              {/* None where Tezca holds more than the official list names. */}
+              {activeView.pct !== null && (
+                <span className="text-2xl font-bold text-foreground">{activeView.pct}%</span>
+              )}
             </div>
-            <ProgressBar pct={activeView.pct} />
+            {activeView.pct !== null && <ProgressBar pct={activeView.pct} />}
           </CardContent>
         </Card>
       )}

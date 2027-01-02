@@ -23,6 +23,11 @@ vi.mock('@/components/LanguageToggle', () => ({
     LanguageToggle: () => <div data-testid="language-toggle" />,
 }));
 
+// The size of the library, as the API tells it
+vi.mock('@/lib/shared-read', () => ({
+    readShared: async () => ({ total_laws: 30574, total_articles: 1258101 }),
+}));
+
 // Import after mocks
 import ConvocatoriaPage from '@/app/convocatoria/page';
 

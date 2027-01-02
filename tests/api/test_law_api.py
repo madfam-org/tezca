@@ -6,6 +6,7 @@ from datetime import date
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -584,6 +585,36 @@ class TestLawApi:
         finally:
             lv.REGISTRY_PATH = original_path
             lv._registry_cache["data"] = None
+
+    @patch("apps.api.law_views.es_client")
+    def test_stats_counts_the_laws_that_have_text(self, mock_es):
+        """By distinct law in the article index, a level with none says zero."""
+        cache.clear()
+        mock_es.ping.return_value = True
+        mock_es.count.return_value = {"count": 900}
+        mock_es.search.return_value = {
+            "aggregations": {
+                "levels": {
+                    "buckets": [
+                        {"key": "state", "doc_count": 800, "laws": {"value": 31}},
+                        {"key": "federal", "doc_count": 100, "laws": {"value": 7}},
+                    ]
+                }
+            }
+        }
+        data = self.client.get(reverse("law-stats")).json()
+        assert data["with_text"] == {"federal": 7, "state": 31, "municipal": 0}
+        levels = mock_es.search.call_args.kwargs["aggs"]["levels"]
+        assert levels["terms"]["field"] == "tier"
+        assert levels["aggs"]["laws"]["cardinality"]["field"] == "law_id"
+
+    @patch("apps.api.law_views.es_client")
+    def test_stats_says_nothing_of_text_when_the_index_is_down(self, mock_es):
+        cache.clear()
+        mock_es.ping.return_value = False
+        data = self.client.get(reverse("law-stats")).json()
+        assert data["with_text"] is None
+        assert data["degraded"] is True
 
     def test_stats_coverage_cache_ttl(self):
         """Test that registry cache respects TTL and returns cached data within window."""

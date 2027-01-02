@@ -1,6 +1,9 @@
 /** The three languages of the site, and the one cookie that tells the server which one a reader chose. */
 export type Lang = 'es' | 'en' | 'nah';
 
+/** How each language writes numbers and dates. Nahuatl uses the Mexican way. */
+export const LOCALE_MAP: Record<Lang, string> = { es: 'es-MX', en: 'en-US', nah: 'es-MX' };
+
 /** Same name as the key in `localStorage`, where the browser has always kept the choice. */
 export const LANG_COOKIE = 'preferred-lang';
 

@@ -43,7 +43,7 @@ import { useLang } from '@/components/providers/LanguageContext';
 describe('Hero', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockGetSharedStats.mockResolvedValue({ total_laws: 35000 });
+        mockGetSharedStats.mockResolvedValue({ total_laws: 35000, last_update: '2026-11-27' });
         (useLang as ReturnType<typeof vi.fn>).mockReturnValue({ lang: 'es', setLang: vi.fn() });
     });
 
@@ -72,11 +72,30 @@ describe('Hero', () => {
     });
 
     // ---------------------------------------------------------------
-    // 4. Shows tagline
+    // 4. Says the day of the latest publication, not «updated daily»
     // ---------------------------------------------------------------
-    it('shows the tagline', () => {
+    it('says the day of the latest publication on record', async () => {
         render(<Hero />);
-        expect(screen.getByText(/Búsqueda inteligente en tiempo real/)).toBeInTheDocument();
+        expect(await screen.findByText('Última publicación registrada: 27 de noviembre de 2026')).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(/diariamente|tiempo real/);
+    });
+
+    it('says it in English, and in Spanish on the Náhuatl page', async () => {
+        (useLang as ReturnType<typeof vi.fn>).mockReturnValue({ lang: 'en', setLang: vi.fn() });
+        const { unmount } = render(<Hero />);
+        expect(await screen.findByText('Latest publication on record: November 27, 2026')).toBeInTheDocument();
+        unmount();
+
+        (useLang as ReturnType<typeof vi.fn>).mockReturnValue({ lang: 'nah', setLang: vi.fn() });
+        render(<Hero />);
+        expect(await screen.findByText(/^Última publicación registrada/)).toHaveAttribute('lang', 'es');
+    });
+
+    it('says no day when there is none', async () => {
+        mockGetSharedStats.mockResolvedValue({ total_laws: 35000, last_update: null });
+        render(<Hero />);
+        expect(await screen.findByPlaceholderText(/35,000/)).toBeInTheDocument();
+        expect(screen.queryByText(/publicación registrada/)).not.toBeInTheDocument();
     });
 
     // ---------------------------------------------------------------

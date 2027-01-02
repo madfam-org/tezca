@@ -96,6 +96,8 @@ class LawStatsSchema(serializers.Serializer):
     legislative_count = serializers.IntegerField()
     non_legislative_count = serializers.IntegerField()
     total_articles = serializers.IntegerField()
+    # Laws of each level with at least one article; null when the index is down.
+    with_text = serializers.DictField(child=serializers.IntegerField(), allow_null=True)
     federal_coverage = serializers.FloatField()
     state_coverage = serializers.FloatField()
     municipal_coverage = serializers.FloatField()

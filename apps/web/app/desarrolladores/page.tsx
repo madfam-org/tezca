@@ -5,6 +5,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
 import { DevApiCta } from '@/components/DevApiCta';
+import { librarySizePhrase, readLibrarySize } from '@/lib/library-size';
 import { pageLang } from '@/lib/page-lang';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -24,12 +25,12 @@ const content = {
     },
     overview: {
       title: 'Descripción General',
-      body: 'La API REST de Tezca ofrece acceso programático a más de 35,000 leyes y 3.5 millones de artículos del universo legal mexicano. Cubre legislación federal, estatal y municipal, incluyendo leyes, códigos, reglamentos, NOMs y tratados.',
+      body: 'La API REST de Tezca ofrece acceso programático a {size} del universo legal mexicano. Cubre legislación federal, estatal y municipal, incluyendo leyes, códigos, reglamentos y NOMs.',
       features: [
         { label: 'Búsqueda de texto completo', desc: 'Elasticsearch con análisis legal en español, sinónimos jurídicos y normalización de acentos.' },
         { label: 'Filtrado por jurisdicción', desc: 'Federal, estatal (32 estados) y municipal. Filtra por categoría, estatus, tipo y rango de fechas.' },
         { label: 'Exportación multiformato', desc: 'PDF, TXT, LaTeX, DOCX, EPUB y JSON para cualquier ley del corpus.' },
-        { label: 'Cobertura nacional', desc: 'Datos del DOF, OJN, gacetas estatales, portales municipales, NOMs, tratados y SCJN.' },
+        { label: 'Cobertura nacional', desc: 'Datos del DOF, OJN, gacetas estatales, portales municipales y NOMs.' },
       ],
     },
     auth: {
@@ -149,12 +150,12 @@ data.results.slice(0, 5).forEach(r =>
     },
     overview: {
       title: 'Overview',
-      body: 'The Tezca REST API provides programmatic access to over 35,000 laws and 3.5 million articles of the Mexican legal universe. It covers federal, state, and municipal legislation including laws, codes, regulations, NOMs, and treaties.',
+      body: 'The Tezca REST API provides programmatic access to {size} of the Mexican legal universe. It covers federal, state, and municipal legislation including laws, codes, regulations, and NOMs.',
       features: [
         { label: 'Full-text search', desc: 'Elasticsearch with Spanish legal analysis, legal synonyms, and accent normalization.' },
         { label: 'Jurisdiction filtering', desc: 'Federal, state (32 states), and municipal. Filter by category, status, type, and date range.' },
         { label: 'Multi-format export', desc: 'PDF, TXT, LaTeX, DOCX, EPUB, and JSON for any law in the corpus.' },
-        { label: 'National coverage', desc: 'Data from DOF, OJN, state gazettes, municipal portals, NOMs, treaties, and SCJN.' },
+        { label: 'National coverage', desc: 'Data from DOF, OJN, state gazettes, municipal portals, and NOMs.' },
       ],
     },
     auth: {
@@ -274,12 +275,12 @@ data.results.slice(0, 5).forEach(r =>
     },
     overview: {
       title: 'Tlanēxtīliztli',
-      body: 'In Tezca REST API quipiya tēpōzmachiyōtl ic huelīz motēmoa ontlāmantli 35,000 tenahuatilli ihuan 3.5 millones tlanahuatilli in mēxihcatl tenahuatiliz tlamachiliztli. Quipiya federal, altepetl, ihuan calpulli tenahuatilli.',
+      body: 'In Tezca REST API quipiya tēpōzmachiyōtl ic huelīz motēmoa ontlāmantli {size} in mēxihcatl tenahuatiliz tlamachiliztli. Quipiya federal, altepetl, ihuan calpulli tenahuatilli.',
       features: [
         { label: 'Tlahcuilōlli tēmōliztli', desc: 'Elasticsearch ica español tenahuatilli, sinónimos ihuan normalización.' },
         { label: 'Altepetl tēmōliztli', desc: 'Federal, altepetl (32) ihuan calpulli. Motēmoa ic categoría, estatus, tipo.' },
         { label: 'Mīlah tlamantli exportación', desc: 'PDF, TXT, LaTeX, DOCX, EPUB ihuan JSON.' },
-        { label: 'Mochi tlālticpac cobertura', desc: 'DOF, OJN, gacetas, portales municipales, NOMs, tratados ihuan SCJN.' },
+        { label: 'Mochi tlālticpac cobertura', desc: 'DOF, OJN, gacetas, portales municipales ihuan NOMs.' },
       ],
     },
     auth: {
@@ -400,6 +401,7 @@ export default async function DesarrolladoresPage({
 }) {
   const lang = await pageLang(searchParams);
   const t = content[lang];
+  const size = librarySizePhrase(await readLibrarySize(), lang);
 
   return (
     <div className="min-h-screen bg-background">
@@ -448,7 +450,7 @@ export default async function DesarrolladoresPage({
             </h2>
           </div>
           <p className="text-base sm:text-lg leading-relaxed text-muted-foreground">
-            {t.overview.body}
+            {t.overview.body.replace('{size}', size)}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {t.overview.features.map((feat) => (

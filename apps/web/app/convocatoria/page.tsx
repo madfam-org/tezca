@@ -4,6 +4,7 @@ import { Card, CardContent } from '@tezca/ui';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
+import { librarySizePhrase, readLibrarySize } from '@/lib/library-size';
 import { pageLang } from '@/lib/page-lang';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -55,7 +56,7 @@ const content = {
         icon: 'graduation',
         title: 'Universidades y Centros de Investigación',
         what: 'Buscamos colaboraciones de investigación para validación de datos, análisis de cobertura, y desarrollo de herramientas de procesamiento de lenguaje natural aplicadas al derecho mexicano.',
-        why: 'Tezca ofrece un dataset único para investigación jurídica computacional: 35,000+ leyes estructuradas, 3.5 millones de artículos indexados, y metadatos de referencia cruzada. Colaborar con universidades mejora la calidad de los datos y genera conocimiento académico.',
+        why: 'Tezca ofrece un dataset único para investigación jurídica computacional: {size}, y metadatos de referencia cruzada. Colaborar con universidades mejora la calidad de los datos y genera conocimiento académico.',
         format: 'Interesados en: proyectos de tesis, investigaciones conjuntas, validación de parsing de texto legal, análisis de cobertura por jurisdicción, y desarrollo de modelos de NLP jurídico.',
         contact: 'admin@madfam.io — Asunto: Colaboración Académica-Tezca',
       },
@@ -127,7 +128,7 @@ const content = {
         icon: 'graduation',
         title: 'Universities and Research Centers',
         what: 'We seek research collaborations for data validation, coverage analysis, and development of natural language processing tools applied to Mexican law.',
-        why: 'Tezca offers a unique dataset for computational legal research: 35,000+ structured laws, 3.5 million indexed articles, and cross-reference metadata. Collaborating with universities improves data quality and generates academic knowledge.',
+        why: 'Tezca offers a unique dataset for computational legal research: {size}, and cross-reference metadata. Collaborating with universities improves data quality and generates academic knowledge.',
         format: 'Interested in: thesis projects, joint research, legal text parsing validation, coverage analysis by jurisdiction, and development of legal NLP models.',
         contact: 'admin@madfam.io — Subject: Academic-Tezca Collaboration',
       },
@@ -199,7 +200,7 @@ const content = {
         icon: 'graduation',
         title: 'Tlamachtiloyan',
         what: 'Tictēmoa tlapalēhuiliztli ic tlamachiliztli ihuan NLP tenahuatilli.',
-        why: 'Tezca quipiya 35,000+ tenahuatilli ihuan 3.5 millones tlanahuatilli.',
+        why: 'Tezca quipiya {size}.',
         format: 'Tesis, investigación, validación.',
         contact: 'admin@madfam.io',
       },
@@ -248,6 +249,7 @@ export default async function ConvocatoriaPage({
 }) {
   const lang = await pageLang(searchParams);
   const t = content[lang];
+  const size = librarySizePhrase(await readLibrarySize(), lang);
 
   return (
     <div className="min-h-screen bg-background">
@@ -311,7 +313,7 @@ export default async function ConvocatoriaPage({
                       </h2>
                       <div className="space-y-2 text-sm text-muted-foreground leading-relaxed">
                         <p><span className="font-semibold text-foreground">{lang === 'en' ? 'What we need:' : lang === 'nah' ? 'Tlein monequi:' : 'Qué necesitamos:'}</span> {section.what}</p>
-                        <p><span className="font-semibold text-foreground">{lang === 'en' ? 'Why it matters:' : lang === 'nah' ? 'Tlēica:' : 'Por qué importa:'}</span> {section.why}</p>
+                        <p><span className="font-semibold text-foreground">{lang === 'en' ? 'Why it matters:' : lang === 'nah' ? 'Tlēica:' : 'Por qué importa:'}</span> {section.why.replace('{size}', size)}</p>
                         <p><span className="font-semibold text-foreground">{lang === 'en' ? 'Format:' : lang === 'nah' ? 'Tlamantli:' : 'Formato:'}</span> {section.format}</p>
                       </div>
                       <p className="text-xs text-muted-foreground">

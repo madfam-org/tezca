@@ -5,7 +5,7 @@ import { OG_CARD } from '@/lib/og-card';
 export const metadata: Metadata = {
     alternates: { canonical: '/busqueda' },
     title: 'Buscar Leyes — Tezca',
-    description: 'Busca entre 11,900+ leyes mexicanas federales, estatales y municipales. Resultados con texto resaltado y filtros por jurisdicción, categoría y estado.',
+    description: 'Busca entre leyes mexicanas federales, estatales y municipales. Resultados con texto resaltado y filtros por jurisdicción, categoría y estado.',
     openGraph: {
         title: 'Buscador de Legislación Mexicana — Tezca',
         description: 'Búsqueda avanzada en el marco jurídico mexicano digitalizado.',
@@ -25,7 +25,7 @@ export default function SearchLayout({ children }: { children: React.ReactNode }
                 '@type': 'BreadcrumbList',
                 itemListElement: [
                     { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${siteUrl}/` },
-                    { '@type': 'ListItem', position: 2, name: 'Busqueda', item: `${siteUrl}/busqueda` },
+                    { '@type': 'ListItem', position: 2, name: 'Búsqueda', item: `${siteUrl}/busqueda` },
                 ],
             }} />
             {children}

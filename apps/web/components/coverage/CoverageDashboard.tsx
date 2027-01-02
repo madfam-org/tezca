@@ -218,18 +218,20 @@ export function CoverageDashboard({ lang }: { lang: Lang }) {
                   </div>
                 </div>
 
-                {/* Percentage */}
+                {/* Percentage: none where Tezca holds more than the official list names */}
                 <div className="text-right shrink-0 w-16">
                   <span className="text-lg font-bold text-foreground">
-                    {tier.pct !== null ? `${tier.pct}%` : t.na}
+                    {tier.pct !== null ? `${tier.pct}%` : tier.universe === null && t.na}
                   </span>
                 </div>
               </div>
 
               {/* Progress bar */}
-              <div className="mt-3">
-                <ProgressBar pct={tier.pct} color={tier.color} />
-              </div>
+              {(tier.pct !== null || tier.universe === null) && (
+                <div className="mt-3">
+                  <ProgressBar pct={tier.pct} color={tier.color} />
+                </div>
+              )}
 
               {/* Note */}
               {tier.note && (

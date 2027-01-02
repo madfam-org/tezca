@@ -23,6 +23,7 @@ from .article_order import (
 )
 from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP, law_status_filter
+from .coverage_views import laws_with_text, share_held
 from .key_subjects import law_filter, laws_in
 from .law_dates import known_publication_date, laws_by_publication_date
 from .models import Law, LawVersion
@@ -778,12 +779,14 @@ def law_stats(request):
 
     # Article count from Elasticsearch
     total_articles = 0
+    with_text = None
     es_degraded = False
     try:
         es = es_client
         if es.ping():
             count_res = es.count(index=INDEX_NAME)
             total_articles = count_res.get("count", 0)
+            with_text = laws_with_text(es)
         else:
             es_degraded = True
     except (ESConnectionError, ConnectionTimeout):
@@ -814,27 +817,27 @@ def law_stats(request):
                 "label": "Leyes Legislativas Vigentes",
                 "count": leyes_vigentes_count,
                 "universe": leyes_vigentes_universe,
-                "percentage": _safe_pct(leyes_vigentes_count, leyes_vigentes_universe),
+                "percentage": share_held(leyes_vigentes_count, leyes_vigentes_universe),
                 "description": "Leyes federales + estatales del Poder Legislativo",
             },
             "federal": {
                 "count": federal_count,
                 "universe": fed_universe,
-                "percentage": _safe_pct(federal_count, fed_universe),
+                "percentage": share_held(federal_count, fed_universe),
                 "source": fed_src.get("source_name"),
                 "last_verified": fed_src.get("last_verified"),
             },
             "state": {
                 "count": state_count,
                 "universe": state_universe,
-                "percentage": _safe_pct(state_count, state_universe),
+                "percentage": share_held(state_count, state_universe),
                 "source": state_src.get("source_name"),
                 "permanent_gaps": state_src.get("permanent_gaps"),
             },
             "state_all_powers": {
                 "count": state_count + non_legislative_count,
                 "universe": state_all_universe,
-                "percentage": _safe_pct(
+                "percentage": share_held(
                     state_count + non_legislative_count, state_all_universe
                 ),
                 "non_legislative_count": non_legislative_count,
@@ -889,6 +892,7 @@ def law_stats(request):
         "legislative_count": legislative_count,
         "non_legislative_count": non_legislative_count,
         "total_articles": total_articles,
+        "with_text": with_text,
         "federal_coverage": federal_coverage,
         "state_coverage": state_coverage,
         "municipal_coverage": municipal_coverage,

@@ -5,6 +5,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { CoverageDashboard } from '@/components/coverage/CoverageDashboard';
 import { JsonLd } from '@/components/JsonLd';
+import { librarySizePhrase, readLibrarySize } from '@/lib/library-size';
 import { pageLang } from '@/lib/page-lang';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -22,7 +23,7 @@ const content = {
       title: 'Cobertura de Datos',
       subtitle: 'El estado del universo jurídico mexicano en Tezca',
     },
-    intro: 'Tezca aspira a capturar la totalidad del marco jurídico mexicano: leyes federales, estatales, municipales, normas oficiales, tratados internacionales, regulaciones y jurisprudencia. Esta página muestra nuestro progreso en tiempo real.',
+    intro: 'Tezca aspira a capturar la totalidad del marco jurídico mexicano: leyes federales, estatales, municipales, normas oficiales, tratados internacionales, regulaciones y jurisprudencia. Los conteos se leen cada vez que abres esta página.',
     methodology: {
       title: 'Metodología',
       body: 'Los conteos del "universo conocido" provienen de fuentes oficiales: la Cámara de Diputados para leyes federales, el Orden Jurídico Nacional (OJN) para legislación estatal, CONAMER para regulaciones, y la SCJN para jurisprudencia. Los conteos de "capturados" reflejan documentos descargados, parseados e indexados en nuestra base de datos. Las barras verdes indican cobertura mayor al 90%, amarillas entre 50-90%, y rojas menor al 50%. Las cuatro perspectivas de cobertura permiten evaluar el progreso desde distintos ángulos: leyes vigentes, marco jurídico completo, normatividad primaria, y marco jurídico total. La tabla por estado muestra el desglose de los 32 estados.',
@@ -54,7 +55,7 @@ const content = {
       title: 'Data Coverage',
       subtitle: 'The state of Mexico\'s legal universe in Tezca',
     },
-    intro: 'Tezca aims to capture the entirety of Mexico\'s legal framework: federal, state, and municipal laws, official standards, international treaties, regulations, and case law. This page shows our real-time progress.',
+    intro: 'Tezca aims to capture the entirety of Mexico\'s legal framework: federal, state, and municipal laws, official standards, international treaties, regulations, and case law. The counts are read each time you open this page.',
     methodology: {
       title: 'Methodology',
       body: 'The "known universe" counts come from official sources: the Chamber of Deputies for federal laws, the National Legal Order (OJN) for state legislation, CONAMER for regulations, and the SCJN for case law. The "captured" counts reflect documents downloaded, parsed, and indexed in our database. Green bars indicate coverage above 90%, yellow between 50-90%, and red below 50%. The four coverage perspectives let you evaluate progress from different angles: active laws, complete legal framework, primary legislation, and total legal framework. The state table shows a breakdown across all 32 states.',
@@ -121,6 +122,7 @@ export default async function CoberturaPage({
 }) {
   const lang = await pageLang(searchParams);
   const t = content[lang];
+  const size = librarySizePhrase(await readLibrarySize(), 'es');
 
   return (
     <div className="min-h-screen bg-background">
@@ -136,7 +138,7 @@ export default async function CoberturaPage({
         '@context': 'https://schema.org',
         '@type': 'Dataset',
         name: 'Tezca — Legislación Mexicana',
-        description: 'Más de 30,000 leyes y 3.5 millones de artículos del marco jurídico mexicano.',
+        description: `${size[0].toUpperCase()}${size.slice(1)} del marco jurídico mexicano.`,
         url: `${siteUrl}/cobertura`,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         creator: { '@type': 'Organization', name: 'Tezca', url: siteUrl },

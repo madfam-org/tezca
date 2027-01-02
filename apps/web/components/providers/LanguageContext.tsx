@@ -5,11 +5,7 @@ import { asLang, type Lang } from '@/lib/lang';
 
 export type { Lang };
 
-export const LOCALE_MAP: Record<Lang, string> = {
-  es: 'es-MX',
-  en: 'en-US',
-  nah: 'es-MX', // Nahuatl uses MX locale for number/date formatting
-};
+export { LOCALE_MAP } from '@/lib/lang';
 
 interface LanguageContextType {
   lang: Lang;

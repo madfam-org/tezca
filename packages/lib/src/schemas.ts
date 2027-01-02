@@ -132,6 +132,7 @@ export const DashboardStatsSchema = z.object({
     legislative_count: z.number(),
     non_legislative_count: z.number(),
     total_articles: z.number(),
+    with_text: z.object({ federal: z.number(), state: z.number(), municipal: z.number() }).nullish(),
     federal_coverage: z.number(),
     state_coverage: z.number(),
     municipal_coverage: z.number(),
