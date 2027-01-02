@@ -9,7 +9,7 @@ import { z } from "zod";
 // ── Law domain ──────────────────────────────────────────────────────────
 
 export const LawVersionSchema = z.object({
-    publication_date: z.string(),
+    publication_date: z.string().nullable(),
     valid_from: z.string().nullable(),
     valid_to: z.string().nullable().optional(),
     dof_url: z.string().nullable(),
@@ -70,9 +70,10 @@ export const SearchResultSchema = z.object({
     article: z.string(),
     snippet: z.string(),
     score: z.number(),
-    date: z.string().optional(),
+    date: z.string().nullish(),
     tier: z.string().optional().nullable(),
     law_type: z.string().optional().nullable(),
+    status: z.string().optional().nullable(),
     municipality: z.string().optional(),
 });
 

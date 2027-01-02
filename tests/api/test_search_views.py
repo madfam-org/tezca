@@ -41,10 +41,12 @@ def _extract_es_kwargs(mock_search):
 
 
 def _unwrap_bool_query(body):
-    """Unwrap bool query from a function_score wrapper if present."""
+    """Unwrap the bool query from its function_score and boosting wrappers."""
     query = body["query"]
     if "function_score" in query:
-        return query["function_score"]["query"]["bool"]
+        query = query["function_score"]["query"]
+    if "boosting" in query:
+        query = query["boosting"]["positive"]
     return query["bool"]
 
 

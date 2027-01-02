@@ -64,3 +64,12 @@ KNOWN_STATES = {
     "yucatan": "Yucatán",
     "zacatecas": "Zacatecas",
 }
+
+# A law's status is stored in the feminine («abrogada»). Until 2027-01-01 the API's
+# documentation and the site's filter said «abrogado», which matched nothing.
+_LAW_STATUS_ALIASES = {"abrogado": "abrogada", "derogado": "derogada"}
+
+
+def law_status_filter(value):
+    """The stored status that a ``status`` parameter asks for."""
+    return _LAW_STATUS_ALIASES.get(value, value)
