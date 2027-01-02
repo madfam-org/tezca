@@ -328,3 +328,31 @@ spec:
       ports:
         - protocol: TCP
           port: 9464
+---
+# tezca-web tells Umami which pages were opened (apps/web/app/api/visits). Only
+# the site's web pods, and only Umami's port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-umami-egress
+  namespace: tezca
+  labels:
+    app.kubernetes.io/part-of: tezca
+    app.kubernetes.io/component: networkpolicy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tezca-web
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: telemetry-umami
+      ports:
+        - protocol: TCP
+          port: 3000

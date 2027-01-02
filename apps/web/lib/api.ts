@@ -51,6 +51,13 @@ export interface NotificationData {
     created_at: string;
 }
 
+/** A favourite law kept in the account. Without a name when the law is no longer here. */
+export interface AccountBookmark {
+    id: string;
+    name: string | null;
+    bookmarkedAt: string | null;
+}
+
 export interface AlertData {
     id: number;
     law_id: string;
@@ -389,11 +396,20 @@ export const api = {
         }>('/user/preferences/', { headers: { Authorization: `Bearer ${token}` } });
     },
 
-    syncBookmark: async (token: string, action: 'add' | 'remove', lawId: string) => {
-        return fetcher<{ bookmarks: string[] }>('/user/bookmarks/', {
+    getBookmarks: async (token: string) => {
+        return fetcher<{ laws: AccountBookmark[] }>('/user/bookmarks/', {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+    },
+
+    changeBookmarks: async (
+        token: string,
+        change: { action: 'add' | 'remove'; law_id: string } | { action: 'join'; laws: { id: string; bookmarkedAt: string }[] },
+    ) => {
+        return fetcher<{ laws: AccountBookmark[] }>('/user/bookmarks/', {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ action, law_id: lawId }),
+            body: JSON.stringify(change),
         });
     },
 

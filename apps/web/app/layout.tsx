@@ -67,6 +67,7 @@ import { ReadingProgressBar } from "@/components/ReadingProgressBar";
 import { BackToTop } from "@/components/BackToTop";
 import { PmfWidgetMount } from "@/components/pmf/PmfWidgetMount";
 import { EcosystemBannerClient } from "@/components/EcosystemBannerClient";
+import { VisitCounter } from "@/components/VisitCounter";
 import { Toaster } from "sonner";
 
 export default function RootLayout({
@@ -109,6 +110,7 @@ export default function RootLayout({
                     <BackToTop />
                     <Toaster theme="system" position="top-right" richColors />
                     <PmfWidgetMount />
+                    <VisitCounter />
                     <EcosystemBannerClient />
                   </ComparisonProvider>
                 </BookmarksProvider>

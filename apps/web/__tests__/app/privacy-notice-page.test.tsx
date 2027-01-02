@@ -19,7 +19,7 @@ describe('/privacidad', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aviso de privacidad');
     expect(document.body.textContent).not.toMatch(/no recopila/i);
     expect(screen.getByText('Si descarga una ley:')).toBeInTheDocument();
-    expect(screen.getByText(/Versión tezca-aviso\/1\.0\. Vigente desde el \d+ de \w+ de 20\d\d\./)).toBeInTheDocument();
+    expect(screen.getByText(/Versión tezca-aviso\/1\.1\. Vigente desde el \d+ de \w+ de 20\d\d\./)).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(8);
   });
 
