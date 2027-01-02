@@ -44,12 +44,6 @@ vi.mock('@/lib/feature-labels', () => ({
     },
 }));
 
-// Mock PostHog
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
-}));
-
 // Mock @tezca/ui
 vi.mock('@tezca/ui', () => ({
     Card: ({ children, className }: any) => (
@@ -269,25 +263,6 @@ describe('InterestGate', () => {
         });
     });
 
-    describe('PostHog tracking', () => {
-        it('tracks shown event on mount', () => {
-            render(<InterestGate variant="inline" featureKey="latex_export" />);
-            expect(mockTrackEvent).toHaveBeenCalledWith('interest_gate.shown', {
-                variant: 'inline',
-                feature_key: 'latex_export',
-            });
-        });
-
-        it('tracks dismissed event', () => {
-            render(<InterestGate variant="toast" featureKey="latex_export" />);
-            fireEvent.click(screen.getByLabelText('Cerrar'));
-            expect(mockTrackEvent).toHaveBeenCalledWith('interest_gate.dismissed', {
-                variant: 'toast',
-                feature_key: 'latex_export',
-            });
-        });
-    });
-
     describe('i18n', () => {
         it('renders English content', () => {
             mockUseLang.mockReturnValue(langState('en'));
@@ -393,29 +368,6 @@ describe('InterestGate', () => {
 
             await waitFor(() => {
                 expect(screen.getByText('Cuéntanos más')).toBeDefined();
-            });
-        });
-
-        it('tracks tell_more_clicked event', async () => {
-            (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-                status: 201,
-            });
-
-            render(<InterestGate variant="card" featureKey="latex_export" />);
-
-            fireEvent.change(screen.getByPlaceholderText('tu@correo.com'), {
-                target: { value: 'test@example.com' },
-            });
-            fireEvent.submit(screen.getByPlaceholderText('tu@correo.com').closest('form')!);
-
-            await waitFor(() => {
-                expect(screen.getByText('Cuéntanos más')).toBeDefined();
-            });
-
-            mockTrackEvent.mockClear();
-            fireEvent.click(screen.getByText('Cuéntanos más'));
-            expect(mockTrackEvent).toHaveBeenCalledWith('interest_gate.tell_more_clicked', {
-                feature_key: 'latex_export',
             });
         });
 

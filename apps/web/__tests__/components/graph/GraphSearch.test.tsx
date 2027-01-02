@@ -7,11 +7,6 @@ vi.mock('@/components/providers/LanguageContext', () => ({
     useLang: () => mockUseLang(),
 }));
 
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
-}));
-
 import { GraphSearch } from '@/components/graph/GraphSearch';
 
 const NODES = [
@@ -46,17 +41,13 @@ describe('GraphSearch', () => {
         expect(screen.getByText('Constitución Política')).toBeInTheDocument();
     });
 
-    it('calls onFocus + tracks event on suggestion click', () => {
+    it('calls onFocus on suggestion click', () => {
         const onFocus = vi.fn();
         render(<GraphSearch nodes={NODES} onFocus={onFocus} onClear={() => {}} />);
         const input = screen.getByPlaceholderText('Buscar ley...');
         fireEvent.change(input, { target: { value: 'Cons' } });
         fireEvent.click(screen.getByText('Constitución Política'));
         expect(onFocus).toHaveBeenCalledWith('cpeum');
-        expect(mockTrackEvent).toHaveBeenCalledWith(
-            'graph.node_searched',
-            expect.objectContaining({ node_id: 'cpeum' }),
-        );
     });
 
     it('shows clear button when query is non-empty + invokes onClear', () => {

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useSyncExternalStore } from 'react';
-import { trackEvent } from '@/lib/analytics/posthog';
 
 export type Lang = 'es' | 'en' | 'nah';
 
@@ -48,7 +47,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const lang = override ?? storedLang;
 
   const setLang = useCallback((newLang: Lang) => {
-    trackEvent('language.switched', { from: lang, to: newLang });
     setOverride(newLang);
     try {
       if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
@@ -57,7 +55,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // localStorage unavailable
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'nah' ? 'nci' : lang;

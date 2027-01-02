@@ -5,7 +5,6 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from . import posthog_analytics
 from .apikeys import generate_api_key
 from .models import APIKey
 from .preference_views import _get_user_id
@@ -107,12 +106,6 @@ def _create_key(request, user_id):
         **tiers,
     )
 
-    posthog_analytics.track(
-        posthog_analytics.get_distinct_id(request),
-        "api_key.self_serve_created",
-        {"prefix": prefix, "tier": user_tier},
-    )
-
     return Response(
         _serialize_key(key, include_full_key=True, full_key=full_key),
         status=status.HTTP_201_CREATED,
@@ -165,9 +158,4 @@ def user_apikey_revoke(request, prefix):
     key.is_active = False
     key.save(update_fields=["is_active"])
 
-    posthog_analytics.track(
-        posthog_analytics.get_distinct_id(request),
-        "api_key.self_serve_revoked",
-        {"prefix": prefix},
-    )
     return Response(status=status.HTTP_204_NO_CONTENT)

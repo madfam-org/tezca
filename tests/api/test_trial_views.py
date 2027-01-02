@@ -42,10 +42,8 @@ def _make_api_key(**overrides):
 class TestTrialStart:
     """Tests for POST /api/v1/trial/start/."""
 
-    @patch("apps.api.trial_views.track")
-    @patch("apps.api.trial_views.get_distinct_id", return_value="dist_123")
     @patch("apps.api.trial_views.APIKey.objects")
-    def test_happy_path_essentials(self, mock_qs, _mock_did, _mock_track):
+    def test_happy_path_essentials(self, mock_qs):
         key = _make_api_key()
         mock_qs.filter.return_value.first.return_value = key
         request = _authed_request(
@@ -57,10 +55,8 @@ class TestTrialStart:
         assert response.data["days_remaining"] == 3
         key.save.assert_called_once()
 
-    @patch("apps.api.trial_views.track")
-    @patch("apps.api.trial_views.get_distinct_id", return_value="dist_123")
     @patch("apps.api.trial_views.APIKey.objects")
-    def test_happy_path_academic(self, mock_qs, _mock_did, _mock_track):
+    def test_happy_path_academic(self, mock_qs):
         key = _make_api_key()
         mock_qs.filter.return_value.first.return_value = key
         request = _authed_request("post", "/api/v1/trial/start/", {"plan": "academic"})
@@ -68,10 +64,8 @@ class TestTrialStart:
         assert response.status_code == 201
         assert response.data["trial_tier"] == "academic"
 
-    @patch("apps.api.trial_views.track")
-    @patch("apps.api.trial_views.get_distinct_id", return_value="dist_123")
     @patch("apps.api.trial_views.APIKey.objects")
-    def test_happy_path_institutional(self, mock_qs, _mock_did, _mock_track):
+    def test_happy_path_institutional(self, mock_qs):
         key = _make_api_key()
         mock_qs.filter.return_value.first.return_value = key
         request = _authed_request(
@@ -127,10 +121,8 @@ class TestTrialStart:
         assert response.status_code == 403
         assert "not eligible" in response.data["error"]
 
-    @patch("apps.api.trial_views.track")
-    @patch("apps.api.trial_views.get_distinct_id", return_value="dist_123")
     @patch("apps.api.trial_views.APIKey.objects")
-    def test_trial_ends_at_is_3_days(self, mock_qs, _mock_did, _mock_track):
+    def test_trial_ends_at_is_3_days(self, mock_qs):
         key = _make_api_key()
         mock_qs.filter.return_value.first.return_value = key
         before = timezone.now()
@@ -144,10 +136,8 @@ class TestTrialStart:
         assert key.trial_ends_at >= before + timedelta(days=3)
         assert key.trial_ends_at <= after + timedelta(days=3)
 
-    @patch("apps.api.trial_views.track")
-    @patch("apps.api.trial_views.get_distinct_id", return_value="dist_123")
     @patch("apps.api.trial_views.APIKey.objects")
-    def test_trial_cc_provided_false_initially(self, mock_qs, _mock_did, _mock_track):
+    def test_trial_cc_provided_false_initially(self, mock_qs):
         key = _make_api_key()
         mock_qs.filter.return_value.first.return_value = key
         request = _authed_request(

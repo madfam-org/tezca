@@ -7,7 +7,6 @@ import { Button } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { FormNotice } from '@/components/privacy/FormNotice';
 import { useAuth } from '@/components/providers/AuthContext';
-import { trackEvent } from '@/lib/analytics/posthog';
 import { JanuaProvider } from '@/lib/janua';
 import { safeReturnPath } from '@/lib/return-path';
 import { forgetSignUpTokens, ssoUrl } from '@/lib/session';
@@ -55,11 +54,6 @@ function LoginForm() {
         }
     }, [isAuthenticated, router, redirectTo]);
 
-    useEffect(() => {
-        trackEvent('auth.login_page_viewed', { mode });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- track once on mount
-    }, []);
-
     if (isAuthenticated) return null;
 
     const title = mode === 'signin' ? t.signIn : t.signUp;
@@ -67,7 +61,6 @@ function LoginForm() {
     // The form makes the account. Its own session is not one Tezca's API
     // accepts, so the person then signs in like everyone else.
     const afterSignUp = () => {
-        trackEvent('funnel.account_created', {});
         forgetSignUpTokens();
         window.location.assign(signInHref);
     };
@@ -107,7 +100,6 @@ function LoginForm() {
                         <button
                             onClick={() => {
                                 const newMode = mode === 'signin' ? 'signup' : 'signin';
-                                trackEvent('auth.mode_switched', { from: mode, to: newMode });
                                 setMode(newMode);
                             }}
                             className="text-sm text-muted-foreground hover:text-foreground transition-colors"

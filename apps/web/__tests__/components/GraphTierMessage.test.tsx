@@ -17,11 +17,6 @@ vi.mock('@/lib/config', () => ({
     MONETIZATION_ENABLED: false,
 }));
 
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
-}));
-
 vi.mock('@/components/InterestGate', () => ({
     InterestGate: ({ featureKey, variant }: any) => (
         <div data-testid="interest-gate" data-feature={featureKey} data-variant={variant} />
@@ -62,18 +57,4 @@ describe('GraphTierMessage', () => {
         expect(container.innerHTML).toBe('');
     });
 
-    it('tracks graph_tier_message.shown for non-institutional users', () => {
-        mockUseAuth.mockReturnValue(mockAuth({ tier: 'academic', isAuthenticated: true }));
-        render(<GraphTierMessage />);
-        expect(mockTrackEvent).toHaveBeenCalledWith('graph_tier_message.shown', {
-            tier: 'academic',
-            feature_key: 'graph_api',
-        });
-    });
-
-    it('does NOT track for institutional users', () => {
-        mockUseAuth.mockReturnValue(mockAuth({ tier: 'institutional', isAuthenticated: true }));
-        render(<GraphTierMessage />);
-        expect(mockTrackEvent).not.toHaveBeenCalled();
-    });
 });

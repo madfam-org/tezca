@@ -1,15 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { Sparkles, ArrowRight, Search, Download, Code, Users } from 'lucide-react';
 import { Button, Card, CardContent } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { hasPaidAccess } from '@/lib/billing';
 import { MONETIZATION_ENABLED } from '@/lib/config';
-import { trackEvent } from '@/lib/analytics/posthog';
 
 const content = {
     es: {
@@ -53,15 +50,7 @@ const PRE_MONETIZATION_PILL_ICONS = [Search, Sparkles, Users];
 export function ConversionBanner() {
     const { lang } = useLang();
     const { tier } = useAuth();
-    const pathname = usePathname();
     const isPreMonetization = !MONETIZATION_ENABLED;
-
-    useEffect(() => {
-        if (!hasPaidAccess(tier)) {
-            trackEvent('conversion_banner.viewed', { page: pathname, mode: isPreMonetization ? 'community' : 'pricing' });
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- track once on mount
-    }, []);
 
     // Don't show for paid users
     if (hasPaidAccess(tier)) return null;
@@ -91,7 +80,6 @@ export function ConversionBanner() {
                     </div>
                     <Link
                         href={ctaHref}
-                        onClick={() => trackEvent('conversion_banner.cta_clicked', { mode: isPreMonetization ? 'community' : 'pricing', href: ctaHref })}
                     >
                         <Button className="gap-2 group">
                             {t.cta}

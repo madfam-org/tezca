@@ -55,19 +55,6 @@ files = [
 ]
 
 [[package]]
-name = "backoff"
-version = "2.2.1"
-description = "Function decoration for backoff and retry"
-optional = true
-python-versions = ">=3.7,<4.0"
-groups = ["main"]
-markers = "extra == \"analytics\" or extra == \"production\""
-files = [
-    {file = "backoff-2.2.1-py3-none-any.whl", hash = "sha256:63579f9a0628e06278f7e47b7d7d5b6ce20dc65c5e96a6f3ca99a6adca0396e8"},
-    {file = "backoff-2.2.1.tar.gz", hash = "sha256:03f829f5bb1923180821643f8753b0502c3b682293992485b0eef2807afa5cba"},
-]
-
-[[package]]
 name = "beautifulsoup4"
 version = "4.15.0"
 description = "Screen-scraping library"
@@ -1115,19 +1102,6 @@ files = [
     {file = "cymem-2.0.11-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:dec13c1a84612815365939f59e128a0031cae5f6b5a86e4b8fd7c4efa3fad262"},
     {file = "cymem-2.0.11-cp39-cp39-win_amd64.whl", hash = "sha256:332ea5bc1c13c9a186532a06846881288eb846425898b70f047a0820714097bf"},
     {file = "cymem-2.0.11.tar.gz", hash = "sha256:efe49a349d4a518be6b6c6b255d4a80f740a341544bde1a807707c058b88d0bd"},
-]
-
-[[package]]
-name = "distro"
-version = "1.9.0"
-description = "Distro - an OS platform information API"
-optional = true
-python-versions = ">=3.6"
-groups = ["main"]
-markers = "extra == \"analytics\" or extra == \"production\""
-files = [
-    {file = "distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2"},
-    {file = "distro-1.9.0.tar.gz", hash = "sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed"},
 ]
 
 [[package]]
@@ -2266,33 +2240,6 @@ files = [
 [package.extras]
 dev = ["pre-commit", "tox"]
 testing = ["coverage", "pytest", "pytest-benchmark"]
-
-[[package]]
-name = "posthog"
-version = "7.75.8"
-description = "Integrate PostHog into any python application."
-optional = true
-python-versions = ">=3.10"
-groups = ["main"]
-markers = "extra == \"analytics\" or extra == \"production\""
-files = [
-    {file = "posthog-7.75.8-py3-none-any.whl", hash = "sha256:1afb8180ec41b527c278dfe88a04a0123953ab10136386f6839607d8337aca10"},
-    {file = "posthog-7.75.8.tar.gz", hash = "sha256:869b46972f2037b851e21cd2438651484469bcd44e66bb5dc87980aa7067a283"},
-]
-
-[package.dependencies]
-backoff = ">=1.10.0"
-distro = ">=1.5.0"
-requests = ">=2.7,<3.0"
-typing-extensions = ">=4.2.0"
-
-[package.extras]
-async = ["httpx (>=0.27.0,<1.0)"]
-dev = ["django-stubs", "griffe", "lxml", "mypy", "mypy-baseline", "packaging", "pre-commit", "pydantic (>=2.12.0)", "ruff", "setuptools", "tomli", "tomli_w", "twine", "types-requests", "types-setuptools", "wheel"]
-langchain = ["langchain (>=1.3.9)"]
-otel = ["opentelemetry-exporter-otlp-proto-http (>=1.20.0)", "opentelemetry-sdk (>=1.20.0)"]
-test = ["anthropic (>=0.72)", "celery (>=5.3,<6)", "claude-agent-sdk", "coverage", "django (>=5.2.15,<6.0)", "djangorestframework (>=3.15,<4)", "fastapi (>=0.115,<1)", "fastmcp (>=2.0)", "flask (>=2.2)", "freezegun (==1.5.1)", "gevent (>=25.4.1) ; implementation_name == \"cpython\"", "google-genai", "jsonschema (>=4.0)", "langchain (>=1.3.9)", "langchain-anthropic (>=1.0)", "langchain-community (>=0.4)", "langchain-core (>=1.0)", "langchain-openai (>=1.1.14)", "langgraph (>=1.0)", "langgraph-checkpoint (>=4.1.1)", "mcp (>=1.28.1,<2)", "openai-agents (>=0.18)", "opentelemetry-exporter-otlp-proto-http (>=1.20.0)", "opentelemetry-instrumentation-celery (>=0.41b0)", "opentelemetry-sdk (>=1.20.0)", "parameterized (>=0.8.1)", "pydantic (>=2.12.0)", "pytest", "pytest-asyncio", "pytest-bdd (>=8.1.0)", "pytest-timeout", "python-dateutil (>=2.9.0.post0)", "tiktoken (>=0.12.0)", "tzdata", "zstandard (>=0.23.0)"]
-zstd = ["zstandard (>=0.23.0)"]
 
 [[package]]
 name = "preshed"
@@ -4084,11 +4031,10 @@ files = [
 test = ["pytest"]
 
 [extras]
-analytics = ["posthog"]
 export = ["ebooklib", "jinja2", "python-docx", "weasyprint"]
 ocr = ["pdf2image", "pytesseract"]
 pdf = ["weasyprint"]
-production = ["boto3", "ebooklib", "jinja2", "openpyxl", "pdf2image", "posthog", "pytesseract", "python-docx", "sentry-sdk", "weasyprint"]
+production = ["boto3", "ebooklib", "jinja2", "openpyxl", "pdf2image", "pytesseract", "python-docx", "sentry-sdk", "weasyprint"]
 r2 = ["boto3"]
 scraping = ["openpyxl"]
 sentry = ["sentry-sdk"]
@@ -4096,4 +4042,4 @@ sentry = ["sentry-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.5,<4.0"
-content-hash = "f772a97e3cbfea0cdac542f9bb977b6b5f663ffe9ba9a24a65e8202faeded495"
+content-hash = "4da91b8c80f7d4c9f5895565029048741e3002379767afd85a6c439950eaafd1"

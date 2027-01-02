@@ -6,7 +6,6 @@ import { Button, Card, CardContent } from '@tezca/ui';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { hasPaidAccess } from '@/lib/billing';
-import { trackEvent } from '@/lib/analytics/posthog';
 
 const content = {
     es: {
@@ -48,7 +47,6 @@ export function DevApiCta() {
                     </div>
                     <Link
                         href={ctaHref}
-                        onClick={() => trackEvent('dev_docs.cta_clicked', { tier })}
                     >
                         <Button className="gap-2 group shrink-0">
                             {t.cta}

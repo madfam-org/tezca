@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockAuth } from '../helpers/auth-mock';
 import { makeLangMock, langState } from '../helpers/lang-mock';
@@ -16,11 +16,6 @@ vi.mock('@/components/providers/AuthContext', () => ({
 vi.mock('@/lib/billing', () => ({
     hasPaidAccess: (tier: string) =>
         ['essentials', 'academic', 'institutional', 'madfam'].includes(tier),
-}));
-
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
 }));
 
 vi.mock('next/link', () => ({
@@ -84,13 +79,6 @@ describe('DevApiCta', () => {
         render(<DevApiCta />);
         const link = screen.getByText('Ver planes').closest('a');
         expect(link?.getAttribute('href')).toBe('/precios');
-    });
-
-    it('tracks dev_docs.cta_clicked on click', () => {
-        mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
-        render(<DevApiCta />);
-        fireEvent.click(screen.getByText('Ver planes'));
-        expect(mockTrackEvent).toHaveBeenCalledWith('dev_docs.cta_clicked', { tier: 'anon' });
     });
 
     it('renders English content', () => {

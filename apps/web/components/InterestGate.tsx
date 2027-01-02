@@ -8,7 +8,6 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { API_BASE_URL } from '@/lib/config';
 import { getAuthToken } from '@/lib/auth-token';
 import { getFeatureLabel } from '@/lib/feature-labels';
-import { trackEvent } from '@/lib/analytics/posthog';
 import { FormNotice } from '@/components/privacy/FormNotice';
 
 type InterestGateVariant = 'inline' | 'overlay' | 'card' | 'toast';
@@ -139,7 +138,7 @@ export function InterestGate({
     className = '',
 }: InterestGateProps) {
     const { lang } = useLang();
-    const { email: userEmail, isAuthenticated } = useAuth();
+    const { email: userEmail } = useAuth();
     const t = content[lang];
 
     const [email, setEmail] = useState(userEmail ?? '');
@@ -153,11 +152,6 @@ export function InterestGate({
 
     const label = featureLabel ?? getFeatureLabel(featureKey, lang);
 
-    useEffect(() => {
-        trackEvent('interest_gate.shown', { variant, feature_key: featureKey });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- track once on mount
-    }, []);
-
     // Sync email from auth
     useEffect(() => {
         if (userEmail && !email) setEmail(userEmail);
@@ -167,7 +161,6 @@ export function InterestGate({
 
     const handleDismiss = () => {
         setDismissed(true);
-        trackEvent('interest_gate.dismissed', { variant, feature_key: featureKey });
         onDismiss?.();
     };
 
@@ -176,12 +169,6 @@ export function InterestGate({
         if (!email || state === 'submitting') return;
 
         setState('submitting');
-        trackEvent('interest_gate.submitted', {
-            variant,
-            feature_key: featureKey,
-            source_page: sourcePage,
-            use_case: useCase,
-        });
 
         const res = await postInterest({
             email,
@@ -198,9 +185,6 @@ export function InterestGate({
 
         if (res.status === 201) {
             setState('success');
-            if (featureKey === 'early_access') {
-                trackEvent('funnel.premium_interest', { source_page: sourcePage });
-            }
             onSubmitted?.();
         } else if (res.status === 200) {
             setState('already_registered');
@@ -252,7 +236,6 @@ export function InterestGate({
     ) : null;
 
     const handleTellMore = () => {
-        trackEvent('interest_gate.tell_more_clicked', { feature_key: featureKey });
         if (onTellMore) {
             onTellMore();
             return;
@@ -274,10 +257,6 @@ export function InterestGate({
 
         if (res && res.status <= 201) {
             setTellMoreState('success');
-            trackEvent('interest_gate.wishlist_submitted', {
-                feature_key: featureKey,
-                wishlist_length: tellMoreText.trim().length,
-            });
         } else {
             setTellMoreState('idle');
         }
