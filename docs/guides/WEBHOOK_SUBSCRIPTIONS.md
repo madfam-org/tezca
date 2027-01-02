@@ -9,6 +9,10 @@ There are two ways, and they differ in who reads the signing secret.
 
 Each message is a `POST` with `X-Tezca-Event` and `X-Tezca-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body.
 It is tried four times within seconds, and ten messages in a row that fail turn the subscription off.
+Only an answer between 200 and 299 counts as received, and a redirect is not followed.
+
+A subscription made with an API key lasts as long as that key and a plan that includes webhooks. Revoking the key ends
+its messages. A key limited to some subjects receives the laws of those subjects.
 
 ## With a secret that nobody reads
 

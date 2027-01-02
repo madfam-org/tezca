@@ -93,6 +93,10 @@ RATE_LIMITS = {
     "internal": (200, 50_000),
 }
 
+# What the website's own pages may ask for one reader (per minute, per hour). It is
+# counted apart from the limits above, and a plan that allows more keeps its own.
+SITE_RATE_LIMIT = (30, 500)
+
 # Search page_size limits by tier
 SEARCH_PAGE_SIZE_LIMITS = {
     "anon": 25,

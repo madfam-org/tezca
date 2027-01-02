@@ -311,7 +311,7 @@ Tezca is a generic multi-tenant platform. The codebase must NEVER contain:
 - Organization-specific webhook filters or API key handling
 
 All integrations happen through standard, client-agnostic mechanisms:
-- **API Keys** (`tzk_*`) — provisioned via `provision_api_key` command, scoped by tier/domains/scopes
+- **API Keys** (`tzk_*`) — provisioned via `provision_api_key` command, scoped by tier/domains/scopes. `apps/api/key_subjects.py` holds what `allowed_domains` means. A route with `law_id` in its address is checked by the default permission, and lists `KeySubjects` if it has permissions of its own. A route that returns many laws or their text narrows its query with `article_filter` or `law_filter`
 - **Webhooks** — any subscriber can register via `/api/v1/webhooks/`, receives HMAC-signed events. Supports `domain_filter` (by category) and `law_id_filter` (by specific law official_id). SSRF-protected: URLs validated against private/reserved IPs at creation and delivery time. Payloads include `law_type` and `domains` for consumer-side routing. To subscribe one of our own services without anybody reading the secret, see [`docs/guides/WEBHOOK_SUBSCRIPTIONS.md`](docs/guides/WEBHOOK_SUBSCRIPTIONS.md)
 - **REST API** — standard endpoints, rate-limited by tier
 - **Django signals** — `post_save` on `Law`/`LawVersion` triggers generic `dispatch_webhook_event()`
@@ -331,11 +331,15 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
 
+What the website's own pages ask is counted apart (`SITE_RATE_LIMIT`, 30 a minute and 500 an hour for each reader; a plan that allows more keeps its own): a request with no API key whose `Origin` is in `CORS_ALLOWED_ORIGINS`. The table is for everything else.
+
+A key is counted by itself, a signed-in person by their account, and everybody else by address. Every limit by address (this one, downloads, `law-index`, the public forms) takes it from `client_address()` in `apps/api/client_address.py`: the header named in `CLIENT_ADDRESS_HEADER` (default `CF-Connecting-IP`; set it empty where no edge sets one), else the last public address of `X-Forwarded-For`. An IPv6 connection counts as its /64 network. Never read those headers anywhere else.
+
 `GET /api/v1/law-index/` (every law id, one response) and `GET /api/v1/law-heads/` (every law's name, tier, category, state, status and source, one response) replace this throttle with their own, shared: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
 
 The web server is one anonymous client for every visitor and crawler at once, so a server-side read of `/laws/<id>/` per rendered page is throttled within seconds. A page that must render for every law reads an inventory instead: `/law-index/` for the sitemap, `/law-heads/` for the law page's head (`apps/web/lib/law-heads.ts`).
 
-A law's text is too large for an inventory. The law page reads `/laws/<id>/articles/` on the visitor's behalf: the web server passes the visitor's address in `X-Forwarded-For`, which is what this throttle counts by, so the read spends the visitor's own allowance, as the same request from their browser did, and raises nobody's limit. What it reads is kept in memory, so a law already read costs no request (`apps/web/lib/law-text.ts`). A server-side read that passes no visitor address is counted against the web server itself and is refused within seconds.
+A law's text is too large for an inventory. The law page reads `/laws/<id>/articles/` on the visitor's behalf: the web server passes the visitor's address in `X-Forwarded-For`, which is what this throttle counts by, and the site's `Origin`, so the read spends the visitor's allowance for the site, as the same request from their browser did, and raises nobody's limit. What it reads is kept in memory, so a law already read costs no request (`apps/web/lib/law-text.ts`). A server-side read that passes no visitor address is counted against the web server itself and is refused within seconds.
 
 ### Tier-Based Access Control
 
@@ -421,7 +425,7 @@ A law's text is too large for an inventory. The law page reads `/laws/<id>/artic
 ### Route Conventions
 
 - **API endpoints are English:** `/api/v1/laws/`, `/api/v1/search/`, `/api/v1/categories/`, `/api/v1/coverage/`, `/api/v1/contributions/`, `/api/v1/judicial/`, `/api/v1/trial/`, `/api/v1/billing/`, `/api/v1/chat/preguntar/`, `/api/v1/user/apikeys/`
-- **Web routes are Spanish:** `/leyes/`, `/busqueda/`, `/comparar/`, `/categorias/`, `/estados/`, `/cobertura/`, `/contribuir/`, `/convocatoria/`, `/jurisprudencia/`, `/desarrolladores/`, `/grafo/`, `/preguntar/` (chat UI, follow-up PR), `/precios/`, `/bienvenida/`, `/login/`, `/cuenta/apikeys/`, `/cuenta/billing/`
+- **Web routes are Spanish:** `/leyes/`, `/busqueda/`, `/comparar/`, `/categorias/`, `/estados/`, `/cobertura/`, `/contribuir/`, `/convocatoria/`, `/desarrolladores/`, `/grafo/`, `/preguntar/` (chat UI, follow-up PR), `/precios/`, `/bienvenida/`, `/login/`, `/cuenta/apikeys/`, `/cuenta/billing/`
 - 301 redirects exist from old English web routes (`/laws/` -> `/leyes/`)
 
 ### Domain Taxonomy

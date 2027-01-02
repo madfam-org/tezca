@@ -59,10 +59,9 @@ from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework.decorators import api_view, throttle_classes
-from rest_framework.throttling import SimpleRateThrottle
 
 from .models import Law
-from .tier_throttles import _get_client_ip
+from .tier_throttles import AddressRateThrottle
 
 LAW_INDEX_CACHE_KEY = "law-index:v1"
 LAW_INDEX_CACHE_SECONDS = 60 * 60
@@ -87,17 +86,11 @@ LAW_HEAD_FIELDS = (
 _TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 
-class LawIndexThrottle(SimpleRateThrottle):
+class LawIndexThrottle(AddressRateThrottle):
     """``LAW_INDEX_RATE`` per client IP, authenticated or not."""
 
     scope = "law_index"
     rate = LAW_INDEX_RATE
-
-    def get_cache_key(self, request, view):
-        return self.cache_format % {
-            "scope": self.scope,
-            "ident": _get_client_ip(request),
-        }
 
 
 def _stamp(value) -> str | None:

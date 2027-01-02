@@ -12,6 +12,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from apps.api.key_subjects import KeySubjects
 from apps.api.middleware.tier_permissions import RequireFeature
 from apps.api.models import CrossReference, Law
 from apps.api.schema import LawGraphResponseSchema
@@ -298,7 +299,7 @@ def _build_overview(tier=None, category=None, min_weight=3, max_nodes=300):
     responses={200: LawGraphResponseSchema},
 )
 @api_view(["GET"])
-@permission_classes([RequireFeature.of("graph_api")])
+@permission_classes([RequireFeature.of("graph_api"), KeySubjects])
 def law_graph(request, law_id):
     """Per-law ego graph for Sigma.js visualization."""
     depth = min(int(request.query_params.get("depth", 1)), 3)

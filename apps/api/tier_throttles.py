@@ -8,19 +8,28 @@ import logging
 import math
 import time
 
+from django.conf import settings
 from django.core.cache import cache
-from rest_framework.throttling import BaseThrottle
+from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
+from .client_address import client_address
 from .tier_permissions import RATE_LIMITS as TIER_RATE_LIMITS
+from .tier_permissions import SITE_RATE_LIMIT
 
 logger = logging.getLogger(__name__)
 
 
-def _get_client_ip(request) -> str:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "127.0.0.1")
+class AddressRateThrottle(SimpleRateThrottle):
+    """A rate for each address, whoever the caller is.
+
+    A subclass sets its `scope` and its `rate`.
+    """
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": client_address(request),
+        }
 
 
 class TieredRateThrottle(BaseThrottle):
@@ -29,6 +38,9 @@ class TieredRateThrottle(BaseThrottle):
 
     Identifies requests by API key prefix (authenticated) or IP (anonymous).
     Checks both per-minute and per-hour limits based on user tier.
+
+    What the website's own pages ask is counted apart (`SITE_RATE_LIMIT`), so
+    reading Tezca does not use up what a person's programs may ask.
     """
 
     def allow_request(self, request, view):
@@ -60,14 +72,21 @@ class TieredRateThrottle(BaseThrottle):
             return getattr(user, "tier", "essentials")
         return "anon"
 
+    def _is_site_page(self, request) -> bool:
+        """Whether a page of the website asks, and no API key is used."""
+        if getattr(getattr(request, "user", None), "api_key_prefix", ""):
+            return False
+        return request.META.get("HTTP_ORIGIN", "") in settings.CORS_ALLOWED_ORIGINS
+
     def _get_identity(self, request) -> str:
         user = getattr(request, "user", None)
+        site = "site:" if self._is_site_page(request) else ""
         if user and getattr(user, "is_authenticated", False):
             prefix = getattr(user, "api_key_prefix", "")
             if prefix:
                 return f"key:{prefix}"
-            return f"user:{getattr(user, 'id', '')}"
-        return f"ip:{_get_client_ip(request)}"
+            return f"{site}user:{getattr(user, 'id', '')}"
+        return f"{site}ip:{client_address(request)}"
 
     MAX_RATE_LIMIT_PER_HOUR = 100_000
 
@@ -82,7 +101,13 @@ class TieredRateThrottle(BaseThrottle):
                     default_minute,
                     min(custom_hourly, self.MAX_RATE_LIMIT_PER_HOUR),
                 )
-        return TIER_RATE_LIMITS.get(tier, TIER_RATE_LIMITS["anon"])
+        limits = TIER_RATE_LIMITS.get(tier, TIER_RATE_LIMITS["anon"])
+        if self._is_site_page(request):
+            return (
+                max(limits[0], SITE_RATE_LIMIT[0]),
+                max(limits[1], SITE_RATE_LIMIT[1]),
+            )
+        return limits
 
     def _check_and_increment(self, key: str, limit: int, window: int) -> bool:
         """Atomically increment the counter and check against the limit."""

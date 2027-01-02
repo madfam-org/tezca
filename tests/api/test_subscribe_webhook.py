@@ -172,14 +172,14 @@ class TestResend:
         return out.getvalue()
 
     def test_it_sends_nothing_unless_told_to(self):
-        with patch("apps.api.tasks.http_requests.post") as post:
+        with patch("apps.api.tasks.post_public") as post:
             out = self.resend()
         post.assert_not_called()
         assert '"publication_date": "2026-05-14"' in out
         assert "Dry run: nothing was sent." in out
 
     def test_it_sends_the_latest_version_signed(self):
-        with patch("apps.api.tasks.http_requests.post") as post:
+        with patch("apps.api.tasks.post_public") as post:
             post.return_value = MagicMock(status_code=200)
             out = self.resend("--send")
         assert "Delivered." in out
@@ -192,7 +192,7 @@ class TestResend:
         assert SECRET not in out
 
     def test_it_says_when_the_receiver_refuses(self):
-        with patch("apps.api.tasks.http_requests.post") as post:
+        with patch("apps.api.tasks.post_public") as post:
             post.return_value = MagicMock(status_code=401)
             with pytest.raises(CommandError, match="Not delivered: HTTP 401"):
                 self.resend("--send")

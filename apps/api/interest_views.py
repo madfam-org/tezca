@@ -5,15 +5,16 @@ import logging
 from rest_framework import status
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 
 from .egress_views import _resolve_principal
 from .models import FeatureInterest
+from .tier_throttles import AddressRateThrottle
 
 logger = logging.getLogger(__name__)
 
 
-class InterestThrottle(AnonRateThrottle):
+class InterestThrottle(AddressRateThrottle):
+    scope = "interest"
     rate = "10/hour"
 
 
