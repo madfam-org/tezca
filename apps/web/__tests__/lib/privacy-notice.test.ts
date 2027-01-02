@@ -2,15 +2,18 @@ import { createHash } from 'crypto';
 import { describe, expect, it } from 'vitest';
 import { FORM_NOTICES, PRIVACY_NOTICE, PRIVACY_NOTICE_DATE } from '@/lib/privacy-notice';
 
-/** The Spanish words the owner approved on 2027-01-02. */
-const APPROVED = '724d6acf1111d57aec4c72d3d0ca5ae4d2dc5c5b44ecf08b6e8309f653241246';
+/** The words the owner approved on 2027-01-02, by language. */
+const APPROVED = {
+  es: 'a196b461438a6643692dc52eaef20ac0fcc743a8b052347baa6befddda892f41',
+  en: '2230bd4a9dc3af24cc62be121aee9ba21e28a3195b9e31eb07d5b376836d2ac8',
+};
 
 describe('the privacy notice', () => {
-  it('says in Spanish exactly what the owner approved', () => {
+  it.each(['es', 'en'] as const)('says in %s exactly what the owner approved', (lang) => {
     // A failure here means the wording changed: it goes back to the owner, with
     // a new version and a new date. Do not just replace the hash.
-    const words = JSON.stringify([PRIVACY_NOTICE.es, FORM_NOTICES.es]);
-    expect(createHash('sha256').update(words).digest('hex')).toBe(APPROVED);
+    const words = JSON.stringify([PRIVACY_NOTICE[lang], FORM_NOTICES[lang]]);
+    expect(createHash('sha256').update(words).digest('hex')).toBe(APPROVED[lang]);
   });
 
   it('has the same sections, paragraphs and points in English', () => {

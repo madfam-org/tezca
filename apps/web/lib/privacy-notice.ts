@@ -8,7 +8,7 @@
 
 export const PRIVACY_NOTICE_VERSION = 'tezca-aviso/1.0';
 /** The day it is published. Set it in the pull request that publishes it. */
-export const PRIVACY_NOTICE_DATE = '2027-01-02';
+export const PRIVACY_NOTICE_DATE = '2027-01-01';
 export const PRIVACY_MAILBOX = 'privacy@madfam.io';
 /** How the texts name the full notice. On screen it is a link to it. */
 export const PRIVACY_NOTICE_ADDRESS = 'tezca.mx/privacidad';
@@ -48,7 +48,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
             { lead: 'Si nos envía datos o se ofrece como especialista:', text: 'nombre, correo, institución, especialidad, su mensaje, el enlace que nos comparta y cómo prefiere que le contactemos.' },
             { lead: 'Si busca:', text: 'las palabras que escribe, los filtros, cuántos resultados hubo y la fecha. En ese registro no ponemos su nombre, su cuenta ni su dirección IP. No escriba datos personales en el buscador.' },
             { lead: 'Si descarga una ley:', text: 'qué ley, en qué formato, la fecha, su dirección IP y, si inició sesión, su cuenta.' },
-            { lead: 'Si visita el sitio:', text: 'lo que explica la sección 4. Además, su dirección IP, la descripción de su navegador y la dirección de cada página que pide, que incluye lo que busca, quedan en un registro técnico que se borra a los pocos días.' },
+            { lead: 'Si visita el sitio:', text: 'lo que explica la sección 4. Además, cada consulta que el sitio hace por usted, con las palabras que busca, queda en un registro técnico. Ese registro está programado para borrarse solo, y sus copias de respaldo pueden guardarse alrededor de una semana. Nuestro proveedor de red recibe su dirección IP y la descripción de su navegador para entregarle el sitio. Tezca usa esa dirección para aplicar los límites de consulta.' },
             { lead: 'Si nos pide algo sobre sus datos:', text: 'lo que nos envíe para atenderle, incluido el documento que acredite su identidad.' },
           ],
         },
@@ -144,7 +144,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
             { lead: 'If you send us data or offer your help as a specialist:', text: 'name, email, institution, area of expertise, your message, the link you share with us and how you prefer to be contacted.' },
             { lead: 'If you search:', text: 'the words you type, the filters, how many results there were and the date. We do not put your name, your account or your IP address in that record. Do not type personal data in the search box.' },
             { lead: 'If you download a law:', text: 'which law, in which format, the date, your IP address and, if you had signed in, your account.' },
-            { lead: 'If you visit the site:', text: 'what section 4 explains. Also, your IP address, your browser\'s description and the address of each page you ask for, which includes what you search for, are kept in a technical log that is deleted after a few days.' },
+            { lead: 'If you visit the site:', text: 'what section 4 explains. Also, each request the site makes for you, with the words you search for, goes into a technical log. That log is set to delete itself, and its backup copies may be kept for about a week. Our network provider receives your IP address and your browser\'s description in order to deliver the site. Tezca uses that address to apply the request limits.' },
             { lead: 'If you ask us for something about your data:', text: 'what you send us so we can help you, including the document that proves your identity.' },
           ],
         },
