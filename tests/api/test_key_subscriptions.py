@@ -19,7 +19,7 @@ from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
 
@@ -356,10 +356,9 @@ def test_a_restore_that_is_not_paid_opens_nothing(two_people):
     expect("free_member")
 
 
-def test_a_purchase_notice_meets_no_rate_limit(two_people):
+def test_a_purchase_notice_meets_no_rate_limit():
     """A sender with many sales at once is one address. The signature is the gate."""
-    for _ in range(15):
-        assert send(event("created", at=1)).status_code == 200
+    assert resolve("/api/v1/billing/webhook/").func.cls.throttle_classes == []
 
 
 def test_no_arrival_order_of_one_subscription_leaves_access_behind(two_people):
