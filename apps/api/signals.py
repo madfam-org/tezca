@@ -49,9 +49,7 @@ def version_payload(version) -> dict:
         "law_id": law.official_id,
         "law_name": law.name,
         "category": law.category or "",
-        "publication_date": str(
-            known_publication_date(version.publication_date) or ""
-        ),
+        "publication_date": str(known_publication_date(version.publication_date) or ""),
         "law_type": law.law_type or "",
         "domains": _resolve_domains(law),
     }
