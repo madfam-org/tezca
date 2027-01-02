@@ -38,6 +38,16 @@ no date until they are.
 
 ## Steps
 
+**State on 2027-01-02, 05:10 UTC:** all five steps are done, on the owner's word, after the
+repair of the state laws in [`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md).
+The dry run before the load gave 10,870 with their date, 503 marked as repealed and 79
+without one. The first 250 (249 dated, 15 repealed, 1 without a date) were read on the site
+before the rest: `11_38950` shows 1960-01-24 and «abrogada». The rest gave 10,621 dated and
+488 repealed. The dry run after the load finds 10,870 already dated and the 79 without a
+date. `--limit` takes the first laws in sorted order of their ids, not the first lines of the
+manifest: read one of those when checking. The two manifests are still in `ops-staging/`;
+deleting them waits for the owner's word.
+
 No other load or indexing job may be running (`enclii jobs list --project tezca`). `tezca_job`
 is defined in [`state-laws-without-text.md`](./state-laws-without-text.md), and so is the way
 to upload a file to `ops-staging/`.

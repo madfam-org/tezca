@@ -6,7 +6,7 @@ Elasticsearch or storage. Run them only on the owner's explicit word. None of th
 side effect of a merge.
 
 **Steps 1 to 6, 9 and 10 were run on 2027-01-01**, see [«Run of 2027-01-01»](#run-of-2027-01-01-on-the-owners-word).
-Steps 7 (`lielec`) and 8 (the two retired ids) were not: the owner has not asked for them.
+Steps 7 (`lielec`) and 8 (the two retired ids) were run later the same day, each on the owner's word.
 
 ## What is wrong
 
@@ -327,12 +327,14 @@ On the image of `bdddf13`, 19:08 to 19:25 UTC. Nothing was quarantined.
 
 | Step | Result |
 | --- | --- |
-| 2 | 17 PDFs staged (not `lielec`), checksums and printed titles confirmed |
+| 2 | 17 PDFs staged, checksums and printed titles confirmed; `lielec` staged before step 7 |
 | 3 | 8 texts and the registry kept in `ops-staging/registry-2027-before/` |
 | 4 | `1` after each of the four ids |
 | 5, 6 | 17 laws `completed` and indexed: grade A, `215` grade B. 5b `[1, 1]`; 5c `ladua 1 1`, `lfd 1 1` |
 | 9 | The copy in storage has the checksum of `data/law_registry.json` on `main` |
-| 10a | The versions of the table, except the two ids of step 8, which still have their rows |
+| 7 | `lielec`, about 22:55 UTC: grade A, 169 articles in order and 71 transitory ones, «abrogada». The served text matches the PDF |
+| 8 | `152` and `lfrcf_200521`, about 22:45 UTC. Nothing pointed to them. Both addresses answer 404 and left the sitemap. Their rows and documents are in `ops-staging/retired-before/` |
+| 10a | The versions of the table. The two ids of step 8 still had their rows then |
 | 10b | 0 of 17 laws with a fault |
 
 Besides step 10b, `check_source_parity` compared every article of the 17 laws with its
@@ -404,8 +406,6 @@ of `tests/scraper/test_registry_pdf_titles.py` fail in both cases.
   are right.
 - **`LIF_2026.pdf`, `PEF_2026.pdf` and `LFC.pdf`** are still in the index of laws in force.
   When the Chamber moves them to `abro/`, as it does, these three addresses die.
-- **Step 8 can take `152` now.** Until the second load, two transitory articles of the
-  Ley Monetaria were only in `152`; `lmeum` has them since.
 - **The articles of a law were paged in text order** (1, 10, 100, 11…). Corrected the same
   day: since #375 `/laws/<id>/articles/` and the exports follow the order of the law.
 - **The website shows only the first 500 articles of a law.** 143 laws have more, among

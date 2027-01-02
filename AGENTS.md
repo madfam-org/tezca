@@ -673,6 +673,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/scraper/judicial/scjn_playwright.py` | SJF browser scraper (Playwright, 4 extraction strategies + detail page enrichment) |
 | `scripts/scraping/ojn_multipath_recovery.py` | OJN 3-path waterfall recovery for failed downloads (partial result persistence) |
 | `scripts/scraping/fetch_state_source_text.py` | Text of state laws from the OJN site by law id, off-cluster, two connections; first step of `docs/runbooks/state-laws-without-text.md` |
+| `scripts/scraping/build_state_text_archive.py` | Zip of those texts for `load_law_texts`, with people's RFC, CURP, voter key and NSS replaced by notes (owner's ruling, 2027-01-01). Never zip the texts by hand |
 | `scripts/scraping/wayback_bulk_recovery.py` | CDX API bulk mining for dead legal domains |
 | `scripts/scraping/dof_historical_scan.py` | DOF 2000-2026 scan for gap-filling + NOM detection + checkpointing + cross-reference |
 | `scripts/scraping/probe_datos_gob.py` | datos.gob.mx CKAN API probe, resource download, and legal relevance assessment |

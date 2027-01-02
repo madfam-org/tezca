@@ -7,9 +7,10 @@ them only on the owner's explicit word. None of them is a side effect of a merge
 The laws, one per row, are in
 [`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
 before any step. **All of them were repaired on 2027-01-01**, in two runs (see «Run of
-2027-01-01» below). The state and municipal laws were **measured** that day and are not
-repaired: 6,323 state and 181 municipal laws have the fault (see «Measurement of
-2027-01-01»).
+2027-01-01» below). **5,694 state laws were repaired on 2027-01-02**, 5,689 and then 5 more (see «Scan of
+2027-01-02»); 642 more have the fault and were left alone, because their real numbers are
+right, and 39 are held. The municipal laws are **not repaired yet**: 181 have the fault (see
+«Measurement of 2027-01-01»); their repair is not decided.
 
 ## What is wrong
 
@@ -270,8 +271,9 @@ starting the second; never paste them together.
    the decree («PRIMERO.- Que en diversas fechas…») as if they were articles. That indexer
    files them as articles 1, 2, 3 and renames the real ones `1-dup1`, `2-dup1`, `3-dup1`,
    so laws that are right today would become wrong. With PR #367 merged and live, compare a
-   fresh sample with the original documents, then index. The repair itself is a separate
-   decision for the owner.
+   fresh sample with the original documents, then index. Both were done for the state laws:
+   continue with «Scan of 2027-01-02». The municipal laws are a separate decision for the
+   owner.
 
    To measure again, split the tier in parts that run at the same time and call the
    functions of `check_article_siblings` per law: the command with `--all` prints every law,
@@ -510,6 +512,109 @@ legislative (agreements, resolutions, notices), but 149 are named «ley», «có
 as do 6 of Monterrey's; Mexico City's 26 work. In storage, only Morelos keeps original
 files (1,480 `.doc`).
 
+## Fresh sample of 2027-01-02 (state laws, read-only)
+
+The sample step 7 asks for, with #367 and #376 live and the state texts loaded. 1,500 state
+laws taken at random, without the 9,373 loaded that night: 1,386 could be compared with their
+stored file and **459 have the fault (33 %)**, as on the day before.
+
+55 of the faulty ones were downloaded again from Orden Jurídico. 42 of them split into
+articles, 4,165 in all. «After» is what today's indexer writes from the stored file:
+
+| | Today | After indexing again |
+| --- | ---: | ---: |
+| Article numbers that show another provision's text | 200 | 0 |
+| Articles missing | 91 | 16 |
+| Laws with every article right | 3 | 39 |
+| Laws that get worse | | 0 |
+
+16 of the 42 get extra documents named `1-dup1`, `2-dup1`…: transitorios or repeated headings
+of the stored file, which the number alone does not identify. They show a real text under a
+name that is not an article. The 16 missing articles are 14 of `16_nl_519` and one each of
+`21_nl_10411` and `31_nl_34493`: the stored file does not have them, and only a new parse of
+the original would.
+
+## Scan of 2027-01-02 (all the state laws) and the repair that follows
+
+The scan read the 29,802 state laws, with the indexer of #367, #376 and #383, in six jobs of
+about nine minutes. It wrote no law and no search document.
+
+| | Laws |
+| --- | ---: |
+| Right | 12,557 |
+| Whole text, or no file | 9,317 |
+| Nothing to compare | 1,549 |
+| Not indexed | 4 |
+| **With the fault** | **6,375** |
+| – to repair | 5,689 |
+| – left alone: every real number is right, only `-dup` documents would change | 642 |
+| – held: the new documents would lose text | 42 |
+| – held: the new documents would show a person's ID number | 2 |
+
+In storage, under `ops-staging/state-siblings-before/` (**keep it**, it is the way back):
+`list-0.json` to `list-5.json`, one entry per law with its group in `k`, and
+`part-0.jsonl.gz` to `part-5.jsonl.gz`, the 534,351 search documents that the 5,733 laws to
+repair or held had that day, with their `_id`.
+
+The rules that made the groups:
+
+- A law is indexed again only if the number of a real article (not a `-dup` one) shows
+  another text or is missing.
+- Text is lost when a run of eight words of today's documents is in none of the new ones.
+  The first pass accepted up to 5 %, because it also counts ordinals and split words as lost
+  (4,895 laws). The 836 above that were read again without counting those, and up to 1 % was
+  accepted: 794 passed, with 173 runs missing of 849,449.
+- ID numbers are found with the patterns of `scripts/scraping/build_state_text_archive.py`.
+
+**Why 42 are held.** Their last transitorio has the index, the signatures and, in some, the
+reform decrees of later years stuck to it. `trim_decree_tail` cuts a transitorio at the closing
+of the decree, which is right for the federal files and too much here. Correct that rule
+first, then index them.
+
+**The 2 with ID numbers** are `17_97054` (56) and `22_53063` (1). Today nobody sees them. Hide
+them in the stored file first, as was done with the seven laws of Morelos.
+
+### The repair (approved by the owner on 2027-01-02, run the same day)
+
+No other load or indexing job may be running, and no deploy of the API may start meanwhile.
+
+1. **Write** 50 laws of the group «repair»: for each one
+   `index_laws.Command().index_law(law, es, prune_stale=True)`, with
+   `LOCAL_LEGAL_DATA_OPS=yes`. Stop after five failures.
+2. Check the 50: the documents served are the same as `extract_articles_from_xml` gives for
+   the stored file, no ID number is served, and three of them look right on the site.
+3. **Write** the rest, in four jobs with different laws. Check all of them in the same way.
+4. Scan again: the group «repair» must be empty. Compare about 50 laws with originals
+   downloaded that day.
+
+To go back, delete the documents of the law (`term` on `law_id`) and index those of the copy
+with their `_id`.
+
+### What the repair did (2027-01-02, 04:32 to 05:00 UTC)
+
+Run on the owner's «All three» and «Run all three», by the session that took the work over.
+No deploy of the API began between the first write and the last.
+
+| Step | Jobs | Result |
+|---|---|---|
+| First 50 | `tezca-sib-50`, then `tezca-sib-v50` | 50 written in 19 s, no failure; 50 «same as the file», identifiers 0; three opened on the site |
+| The rest | `tezca-sib-a0` to `a3` | 1,410, 1,410, 1,410 and 1,409 written, no failure, about 500 s each |
+| Check of all | `tezca-sib-v0` to `v3` | 5,689 of 5,689 «same as the file»; identifiers 0; old runs not found 22,817 of 8,393,780 (0.27 %) |
+| Scan again, `KEEP=0` | `tezca-sib-rescan-0` to `5` | 29,802 laws: right 18,246 (12,557 before, plus the 5,689); left alone 642; whole text or no file 9,317; nothing to compare 1,549; not indexed 4; held 37 and 2; **repair 5** |
+
+**The 5 that the new scan listed as «repair»** were expected to be 0. They are read as five of
+the held laws, whose count went from 42 to 37, that the rules now class as safe to repair; why
+the rules changed their mind was not looked into. They were not in the first lists and the
+owner's first approval did not cover them. On his word of the same day («Repair them too») a
+scan with `KEEP=1` named them and saved its list and its copy in a new folder,
+`ops-staging/state-siblings-before-2/`, and the same tools repaired and checked them:
+`17_665`, `19_6137`, `19_6266`, `21_nl_11327` and `8_78158`. 5 written, 5 «same as the file»,
+identifiers 0, old runs not found 280 of 6,553 (4.3 %, against 0.27 % for the 5,689). Keep
+that folder too. 37 laws stay held for their text and 2 for ID numbers.
+
+**Not done:** the comparison of about 50 repaired laws with fresh originals, and the count of
+API errors with `tools/traffic.py`.
+
 ## Going back
 
 Steps 3, 4 and 6 do not change the stored XML: indexing again from the previous image
@@ -552,5 +657,7 @@ part of this branch.
   [`registry-refresh-2027-01.md`](./registry-refresh-2027-01.md).
 - **Nothing notices a newer official PDF.** Comparing `content-length` of the Chamber's
   files with the copies in `raw/pdfs/` found the 14 laws above, and LFDA, in a minute.
+- **`trim_decree_tail` cuts too much in some state laws.** 42 are held for it: see «Scan of
+  2027-01-02».
 - **Articles of a later decree still attached** to the last article of some old laws
   (`109`-17, `35`-21, `211`-207, `lperc`-131, `lritf`-145): not this fault.
