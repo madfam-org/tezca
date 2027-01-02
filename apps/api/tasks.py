@@ -833,6 +833,24 @@ def expire_trials():
 
 
 # ---------------------------------------------------------------------------
+# Alerts about the laws a person follows
+# ---------------------------------------------------------------------------
+
+
+@shared_task(name="apps.api.tasks.notify_followers")
+def notify_followers():
+    """Write the messages of the day, or only count them: LAW_ALERTS_ENABLED."""
+    from .alerts import notify_changes
+
+    # To the hour, so that two runs neither overlap nor leave seconds out.
+    result = notify_changes(
+        until=timezone.now().replace(minute=0, second=0, microsecond=0)
+    )
+    logger.info("Alerts: %s", result)
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Request log retention
 # ---------------------------------------------------------------------------
 

@@ -37,6 +37,7 @@ def notification_list(request):
                 {
                     "id": n.id,
                     "title": n.title,
+                    "title_en": n.title_en,
                     "body": n.body,
                     "link": n.link,
                     "is_read": n.is_read,

@@ -9,6 +9,7 @@ import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
 import { FailureNotice } from '@/components/FailureNotice';
 import { accountMessages } from '@/lib/account-messages';
+import { getCategories } from '@/components/SearchFilters';
 
 const content = {
     es: {
@@ -25,7 +26,7 @@ const content = {
         type: 'Tipo',
         addAlert: 'Agregar alerta',
         newAlertType: 'Tipo de alerta',
-        lawId: 'ID de ley (opcional)',
+        lawId: 'ID de ley',
         save: 'Guardar',
         cancel: 'Cancelar',
     },
@@ -43,7 +44,7 @@ const content = {
         type: 'Type',
         addAlert: 'Add alert',
         newAlertType: 'Alert type',
-        lawId: 'Law ID (optional)',
+        lawId: 'Law ID',
         save: 'Save',
         cancel: 'Cancel',
     },
@@ -78,6 +79,21 @@ export default function AlertasPage() {
     const [adding, setAdding] = useState(false);
     const [newAlertType, setNewAlertType] = useState('law_updated');
     const [newLawId, setNewLawId] = useState('');
+    const [newCategory, setNewCategory] = useState('');
+    const [newState, setNewState] = useState('');
+    const [states, setStates] = useState<string[]>([]);
+
+    // A new law is followed by its subject or its state; a law we have, by its id.
+    const isNewLaw = newAlertType === 'new_law';
+    const canSave = isNewLaw ? Boolean(newCategory || newState) : Boolean(newLawId.trim());
+    const subjects = getCategories(lang).filter((c) => c.value !== 'all');
+    const subjectName = (id: string) => subjects.find((c) => c.value === id)?.label ?? id;
+
+    useEffect(() => {
+        if (adding && isNewLaw) {
+            api.getStates().then((data) => setStates(data.states)).catch(console.error);
+        }
+    }, [adding, isNewLaw]);
 
     useEffect(() => {
         async function fetch() {
@@ -118,11 +134,15 @@ export default function AlertasPage() {
         try {
             const alert = await api.createAlert(token, {
                 alert_type: newAlertType,
-                ...(newLawId && { law_id: newLawId }),
+                ...(isNewLaw
+                    ? { category: newCategory, state: newState }
+                    : { law_id: newLawId.trim() }),
             });
             setAlerts((prev) => [...prev, alert]);
             setAdding(false);
             setNewLawId('');
+            setNewCategory('');
+            setNewState('');
         } catch {
             setFailure('saveFailed');
         }
@@ -153,8 +173,9 @@ export default function AlertasPage() {
             {adding && (
                 <Card className="p-4 mb-4 space-y-3">
                     <div>
-                        <label className="text-xs font-medium text-muted-foreground">{t.newAlertType}</label>
+                        <label htmlFor="alert-type" className="text-xs font-medium text-muted-foreground">{t.newAlertType}</label>
                         <select
+                            id="alert-type"
                             value={newAlertType}
                             onChange={(e) => setNewAlertType(e.target.value)}
                             className="w-full mt-1 text-sm border rounded-md p-2 bg-transparent"
@@ -164,20 +185,51 @@ export default function AlertasPage() {
                             <option value="new_law">{t.alertTypes.new_law}</option>
                         </select>
                     </div>
-                    <div>
-                        <label className="text-xs font-medium text-muted-foreground">{t.lawId}</label>
-                        <input
-                            type="text"
-                            value={newLawId}
-                            onChange={(e) => setNewLawId(e.target.value)}
-                            className="w-full mt-1 text-sm border rounded-md p-2 bg-transparent"
-                            placeholder="e.g. cpeum"
-                        />
-                    </div>
+                    {isNewLaw ? (
+                        <>
+                            <div>
+                                <label htmlFor="alert-category" className="text-xs font-medium text-muted-foreground">{t.category}</label>
+                                <select
+                                    id="alert-category"
+                                    value={newCategory}
+                                    onChange={(e) => setNewCategory(e.target.value)}
+                                    className="w-full mt-1 text-sm border rounded-md p-2 bg-transparent"
+                                >
+                                    <option value="">—</option>
+                                    {subjects.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="alert-state" className="text-xs font-medium text-muted-foreground">{t.state}</label>
+                                <select
+                                    id="alert-state"
+                                    value={newState}
+                                    onChange={(e) => setNewState(e.target.value)}
+                                    className="w-full mt-1 text-sm border rounded-md p-2 bg-transparent"
+                                >
+                                    <option value="">—</option>
+                                    {states.map((s) => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                        </>
+                    ) : (
+                        <div>
+                            <label htmlFor="alert-law" className="text-xs font-medium text-muted-foreground">{t.lawId}</label>
+                            <input
+                                id="alert-law"
+                                type="text"
+                                value={newLawId}
+                                onChange={(e) => setNewLawId(e.target.value)}
+                                className="w-full mt-1 text-sm border rounded-md p-2 bg-transparent"
+                                placeholder="cpeum"
+                            />
+                        </div>
+                    )}
                     <div className="flex gap-2">
                         <button
                             onClick={handleCreate}
-                            className="text-sm px-3 py-1.5 bg-primary text-primary-foreground rounded-md"
+                            disabled={!canSave}
+                            className="text-sm px-3 py-1.5 bg-primary text-primary-foreground rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {t.save}
                         </button>
@@ -211,7 +263,7 @@ export default function AlertasPage() {
                                     )}
                                     {alert.category && (
                                         <span className="text-xs text-muted-foreground">
-                                            {t.category}: {alert.category}
+                                            {t.category}: {subjectName(alert.category)}
                                         </span>
                                     )}
                                     {alert.state && (

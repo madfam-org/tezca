@@ -282,6 +282,7 @@ def _collect(janua_user_id, api_key_prefix):
         lambda n: {
             "id": n.id,
             "title": n.title,
+            "title_en": n.title_en,
             "body": n.body,
             "link": n.link,
             "is_read": n.is_read,

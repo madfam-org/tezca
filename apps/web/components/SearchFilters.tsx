@@ -150,7 +150,7 @@ function getJurisdictions(lang: Lang) {
     ];
 }
 
-function getCategories(lang: Lang) {
+export function getCategories(lang: Lang) {
     const labels: Record<Lang, Record<string, string>> = {
         es: { all: 'Todas las categor\u00edas', criminal: 'Penal', commercial: 'Mercantil', fiscal: 'Fiscal', labor: 'Laboral', administrative: 'Administrativo', constitutional: 'Constitucional' },
         en: { all: 'All categories', criminal: 'Criminal', commercial: 'Commercial', fiscal: 'Tax', labor: 'Labor', administrative: 'Administrative', constitutional: 'Constitutional' },

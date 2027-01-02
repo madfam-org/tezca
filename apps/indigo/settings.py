@@ -333,6 +333,15 @@ REQUEST_LOG_PURGE_ENABLED = os.environ.get(
     "yes",
 )
 
+# ── Alerts ───────────────────────────────────────────────────────────────
+# Lets apps.api.alerts write the messages about the laws a person follows.
+# Default OFF: turning it on is the owner's word.
+LAW_ALERTS_ENABLED = os.environ.get("LAW_ALERTS_ENABLED", "false").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
 # ── CRM Sync (Phynd-CRM) ────────────────────────────────────────────
 CRM_WEBHOOK_URL = os.environ.get("CRM_WEBHOOK_URL", "")
 CRM_WEBHOOK_SECRET = os.environ.get("CRM_WEBHOOK_SECRET", "")
@@ -540,6 +549,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "dataops.run_parser_pipeline",
         "schedule": crontab(hour=5, minute=0, day_of_week="saturday"),
         "kwargs": {"new_only": True},
+    },
+    # Late in the day, so that «today» is the day people read it.
+    "notify-followers-daily": {
+        "task": "apps.api.tasks.notify_followers",
+        "schedule": crontab(hour=21, minute=0),
     },
     "expire-trials-hourly": {
         "task": "apps.api.tasks.expire_trials",

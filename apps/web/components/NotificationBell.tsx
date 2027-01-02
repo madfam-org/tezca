@@ -131,8 +131,8 @@ export function NotificationBell() {
                                     )}
                                     onClick={() => setOpen(false)}
                                 >
-                                    <p className={cn('text-sm', !n.is_read && 'font-medium')}>{n.title}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>
+                                    <p className={cn('text-sm', !n.is_read && 'font-medium')}>{(lang === 'en' && n.title_en) || n.title}</p>
+                                    {n.body && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
                                     <p className="text-xs text-muted-foreground mt-1">
                                         {new Date(n.created_at).toLocaleDateString()}
                                     </p>
