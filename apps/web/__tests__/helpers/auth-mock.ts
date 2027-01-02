@@ -19,13 +19,13 @@ export type UserTier = 'anon' | 'free_member' | 'community' | 'essentials' | 'ac
 
 export interface AuthState {
     isAuthenticated: boolean;
+    isChecking: boolean;
     tier: UserTier;
     effectiveTier: UserTier;
     trialTier: UserTier | null;
     trialEndsAt: Date | null;
     trialCcProvided: boolean;
     isOnTrial: boolean;
-    loginUrl: string;
     userId: string | null;
     email: string | null;
     name: string | null;
@@ -34,13 +34,13 @@ export interface AuthState {
 
 export const defaultAuthState: AuthState = {
     isAuthenticated: false,
+    isChecking: false,
     tier: 'anon',
     effectiveTier: 'anon',
     trialTier: null,
     trialEndsAt: null,
     trialCcProvided: false,
     isOnTrial: false,
-    loginUrl: '/api/auth/signin',
     userId: null,
     email: null,
     name: null,

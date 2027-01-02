@@ -44,11 +44,13 @@ _INTERVAL_SUFFIX = re.compile(r"_(monthly|yearly|annual)$")
 CREATED = "subscription.created"
 UPDATED = "subscription.updated"
 CANCELLED = "subscription.cancelled"
-HANDLED_EVENTS = {CREATED, UPDATED, CANCELLED}
+# A plan that ended and is active again under the same reference.
+RESTORED = "subscription.restored"
+HANDLED_EVENTS = {CREATED, UPDATED, CANCELLED, RESTORED}
 
 # `data.status` values that may open or change a plan: the sender's plain
 # echo of the event type, or a statement that the subscription is active.
-PAID_STATUSES = ("created", "updated", "active")
+PAID_STATUSES = ("created", "updated", "restored", "active")
 
 # Refusal codes. None of them changes anything, and all are answered 422 so
 # the sender keeps the event as undelivered.
@@ -295,7 +297,7 @@ def apply_subscription_event(envelope: dict) -> Outcome:
     earlier = list(holder.subscriptions.all())
     before = _paid_tier(earlier)
     is_new = False
-    if event == UPDATED:
+    if event in (UPDATED, RESTORED):
         subscription = KeySubscription.objects.filter(reference=reference).first()
         if subscription is None:
             raise EventRefused(
@@ -319,23 +321,31 @@ def apply_subscription_event(envelope: dict) -> Outcome:
             SUBJECT_MISMATCH, "The subscription is recorded for another person"
         )
 
-    if subscription.ended_at is not None:
+    restored_at = subscription.restored_at
+    if event == CANCELLED and restored_at and event_at <= restored_at:
+        # The end that the restore undid, repeated or arriving after it.
+        return Outcome(person, ignored="restored_since")
+    if event == RESTORED and event_at > subscription.last_event_at:
+        # Kept even when the end it undoes has not arrived yet.
+        subscription.restored_at = event_at
+    elif subscription.ended_at is not None:
         if event != CANCELLED and event_at <= subscription.ended_at:
             _hear_late(subscription, tier)
         elif event == CREATED:
-            # A restore of the plan, or a repeat written later: nothing in the
-            # event says which. Refused, so the sender keeps it.
+            # A restore has its own event, so this may be a repeat written
+            # later. Refused, so the sender keeps it.
             raise EventRefused(
                 REFERENCE_ENDED, "The subscription ended before this event"
             )
         return Outcome(person, ignored="subscription_ended")
     if event == CREATED and not is_new:
         return Outcome(person, ignored="already_applied")
-    if event == UPDATED and event_at <= subscription.last_event_at:
+    if event in (UPDATED, RESTORED) and event_at <= subscription.last_event_at:
         _hear_late(subscription, tier)
         return Outcome(person, ignored="not_newer")
 
-    if event == UPDATED:
+    if event in (UPDATED, RESTORED):
+        subscription.ended_at = None
         subscription.plan = data["plan_id"]
         subscription.tier = tier
         subscription.highest_tier = max(subscription.highest_tier, tier, key=_rank)

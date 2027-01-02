@@ -58,3 +58,7 @@ env:
     value: "https://auth.madfam.io"
   - name: JANUA_AUDIENCE
     value: "tezca-api"
+  - name: TEZCA_DEPLOYMENT
+    value: "managed"
+  - name: DHANAM_WEBHOOK_SECRET
+    secretRef: tezca-secrets/DHANAM_WEBHOOK_SECRET

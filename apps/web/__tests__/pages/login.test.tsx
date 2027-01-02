@@ -11,11 +11,12 @@ vi.mock('next/navigation', () => ({
     useSearchParams: () => mockSearchParams,
 }));
 
-// Mock @janua/nextjs — the login page now imports SignIn/SignUp from here.
+// The sign-up form needs the real SDK; signing in does not use it.
 vi.mock('@janua/nextjs', () => ({
-    useJanua: () => ({ client: {} }),
-    SignIn: (props: any) => <div data-testid="sign-in" />,
-    SignUp: (props: any) => <div data-testid="sign-up" />,
+    JanuaProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    SignUp: ({ onSuccess }: { onSuccess: () => void }) => (
+        <button data-testid="sign-up" onClick={onSuccess}>form</button>
+    ),
 }));
 
 // Mock LanguageContext
@@ -46,17 +47,34 @@ describe('LoginPage', () => {
         mockUseAuth.mockReturnValue(defaultAuthState);
     });
 
-    it('renders sign-in form by default', () => {
+    it('signs in on Janua, with the way back', () => {
+        mockSearchParams = new URLSearchParams({ redirect: '/cuenta/billing' });
         render(<LoginPage />);
-        expect(screen.getByText('Iniciar sesi\u00f3n')).toBeDefined();
-        expect(screen.getByTestId('sign-in')).toBeDefined();
+        expect(screen.getByRole('heading')).toHaveTextContent('Iniciar sesión');
+        expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute(
+            'href',
+            '/api/auth/sso?redirect=%2Fcuenta%2Fbilling&lang=es',
+        );
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('toggles to sign-up mode', () => {
+    it('says when a sign-in failed', () => {
+        mockSearchParams = new URLSearchParams({ error: '1' });
         render(<LoginPage />);
-        fireEvent.click(screen.getByText('\u00bfNo tienes cuenta? Reg\u00edstrate'));
-        expect(screen.getByText('Crear cuenta')).toBeDefined();
-        expect(screen.getByTestId('sign-up')).toBeDefined();
+        expect(screen.getByRole('alert')).toHaveTextContent('No se pudo iniciar sesión');
+    });
+
+    it('sends a person who made an account to sign in, and keeps none of the form\'s tokens', () => {
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        localStorage.setItem('janua_access_token', 'synthetic');
+        render(<LoginPage />);
+        fireEvent.click(screen.getByText('¿No tienes cuenta? Regístrate'));
+        expect(screen.getByRole('heading')).toHaveTextContent('Crear cuenta');
+        fireEvent.click(screen.getByTestId('sign-up'));
+        expect(assign).toHaveBeenCalledWith('/api/auth/sso?redirect=%2Fcuenta&lang=es');
+        expect(localStorage.getItem('janua_access_token')).toBeNull();
+        vi.unstubAllGlobals();
     });
 
     it('redirects when already authenticated', () => {
@@ -79,13 +97,13 @@ describe('LoginPage', () => {
     it('renders English content', () => {
         mockUseLang.mockReturnValue(langState('en'));
         render(<LoginPage />);
-        expect(screen.getByText('Sign in')).toBeDefined();
+        expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toContain('lang=en');
     });
 
     it('renders Nahuatl content', () => {
         mockUseLang.mockReturnValue(langState('nah'));
         render(<LoginPage />);
-        expect(screen.getByText('Xicalaqui')).toBeDefined();
+        expect(screen.getByRole('link', { name: 'Xicalaqui' })).toBeDefined();
     });
 
     it('tracks login page viewed event', () => {

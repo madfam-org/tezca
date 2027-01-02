@@ -127,7 +127,7 @@ interface ExportDropdownProps {
 
 export function ExportDropdown({ lawId }: ExportDropdownProps) {
     const { lang } = useLang();
-    const { isAuthenticated, effectiveTier: tier, loginUrl } = useAuth();
+    const { isAuthenticated, effectiveTier: tier } = useAuth();
     const t = content[lang];
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState<ExportFormat | null>(null);
@@ -274,6 +274,10 @@ export function ExportDropdown({ lawId }: ExportDropdownProps) {
                             );
                         })}
                     </div>
+
+                    {message && (
+                        <p role="alert" className="border-t px-3 py-2 text-sm text-destructive">{message}</p>
+                    )}
 
                     {/* Tier gate / interest gate for locked formats / rate limits */}
                     {showGate && (

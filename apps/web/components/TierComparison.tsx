@@ -127,7 +127,7 @@ interface TierComparisonProps {
 
 export function TierComparison({ className = '', compact = false, showPricing = false }: TierComparisonProps) {
     const { lang } = useLang();
-    const { tier, userId, isAuthenticated } = useAuth();
+    const { tier, isAuthenticated } = useAuth();
     const { prices } = useTezcaPrices();
     const t = content[lang];
 
@@ -136,7 +136,7 @@ export function TierComparison({ className = '', compact = false, showPricing = 
     const getCheckoutHref = (targetTier: typeof tiers[number]) => {
         if (!isAuthenticated) return '/login';
         if (targetTier === 'free_member') return '/cuenta';
-        return getCheckoutUrl(targetTier, userId ?? undefined, typeof window !== 'undefined' ? window.location.href : undefined);
+        return getCheckoutUrl(targetTier);
     };
 
     // Map free_member to community for current-plan detection (community is the auth tier for free users)

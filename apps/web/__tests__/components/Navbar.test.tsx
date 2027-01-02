@@ -25,25 +25,9 @@ vi.mock('@/components/providers/AuthContext', () => ({
     useAuth: vi.fn(() => defaultAuthState),
 }));
 
-// Track Janua signed-in state for tests
-let januaSignedIn = false;
-
-// Mock @janua/nextjs
-vi.mock('@janua/nextjs', () => ({
-    SignedIn: ({ children }: { children: React.ReactNode }) => januaSignedIn ? <>{children}</> : null,
-    SignedOut: ({ children }: { children: React.ReactNode }) => januaSignedIn ? null : <>{children}</>,
-    UserButton: () => <div data-testid="user-button" />,
-}));
-
 // Mock CommandSearch
 vi.mock('@/components/CommandSearch', () => ({
     CommandSearchTrigger: () => <button data-testid="command-search-trigger" aria-label="Buscar leyes y artículos...">Search</button>,
-}));
-
-// Mock AuthModal
-vi.mock('@/components/AuthModal', () => ({
-    AuthModal: ({ open }: { open: boolean; onClose: () => void }) =>
-        open ? <div data-testid="auth-modal">Auth Modal</div> : null,
 }));
 
 import { Navbar } from '@/components/Navbar';
@@ -52,7 +36,7 @@ import { useAuth } from '@/components/providers/AuthContext';
 describe('Navbar', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        januaSignedIn = false;
+        vi.mocked(useAuth).mockReturnValue(defaultAuthState);
     });
 
     it('renders brand name', () => {
@@ -99,14 +83,12 @@ describe('Navbar', () => {
         expect(screen.getByLabelText('Iniciar sesión')).toBeInTheDocument();
     });
 
-    it('opens auth modal when sign-in button clicked', () => {
+    it('the sign-in link brings the person back to the page they were on', () => {
         render(<Navbar />);
-        fireEvent.click(screen.getByLabelText('Iniciar sesión'));
-        expect(screen.getByTestId('auth-modal')).toBeInTheDocument();
+        expect(screen.getByLabelText('Iniciar sesión')).toHaveAttribute('href', '/login?redirect=%2Fbusqueda');
     });
 
-    it('shows UserButton when authenticated', () => {
-        januaSignedIn = true;
+    it('shows the way to the account when signed in, on a phone too', () => {
         vi.mocked(useAuth).mockReturnValue(mockAuth({
             isAuthenticated: true,
             tier: 'essentials',
@@ -115,9 +97,9 @@ describe('Navbar', () => {
             name: 'Test User',
         }));
         render(<Navbar />);
-        // Sign-in button should not be present
         expect(screen.queryByLabelText('Iniciar sesión')).not.toBeInTheDocument();
-        // UserButton should be rendered
-        expect(screen.getByTestId('user-button')).toBeInTheDocument();
+        const account = screen.getByLabelText('Mi cuenta');
+        expect(account).toHaveAttribute('href', '/cuenta');
+        expect(account.className.split(' ')).not.toContain('hidden');
     });
 });

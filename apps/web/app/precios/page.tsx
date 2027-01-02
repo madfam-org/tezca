@@ -241,11 +241,7 @@ export default function PreciosPage() {
         if (tierKey === 'free_member') {
             return isAuthenticated ? '/cuenta' : '/login';
         }
-        return getCheckoutUrl(
-            tierKey,
-            undefined,
-            typeof window !== 'undefined' ? window.location.href : undefined,
-        );
+        return getCheckoutUrl(tierKey);
     };
 
     const getCtaLabel = (tierKey: TierKey) => {

@@ -9,11 +9,8 @@ vi.mock('next/navigation', () => ({
     usePathname: () => '/cuenta/billing',
 }));
 
-// Mock @janua/nextjs (Protect should be a passthrough in tests)
-vi.mock('@janua/nextjs', () => ({
-    useJanua: () => ({ client: {} }),
-    Protect: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+const mockRenewSession = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/lib/session', () => ({ renewSession: mockRenewSession }));
 
 // Mock @tezca/ui
 vi.mock('@tezca/ui', () => ({
@@ -147,5 +144,19 @@ describe('/cuenta/billing', () => {
             expect(screen.queryByText(/historial de facturas|sin facturas/i)).not.toBeInTheDocument();
             expect(global.fetch).not.toHaveBeenCalled();
         });
+    });
+
+    it('reads the plan again during the first minute, so a purchase shows by itself', () => {
+        vi.useFakeTimers();
+        mockRenewSession.mockClear();
+        mockMonetization.mockReturnValue(true);
+        mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true, tier: 'free_member' }));
+        const { unmount } = render(<BillingPage />);
+        vi.advanceTimersByTime(60_000);
+        expect(mockRenewSession).toHaveBeenCalledTimes(5);
+        vi.advanceTimersByTime(600_000);
+        expect(mockRenewSession).toHaveBeenCalledTimes(5);
+        unmount();
+        vi.useRealTimers();
     });
 });

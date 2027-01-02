@@ -2,16 +2,15 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-// Import SignIn/SignUp from @janua/nextjs (not @janua/ui): the nextjs wrapper is
-// resolved at a version that carries the OIDC "Sign in with Janua" flow
-// (enableJanuaSSO), and it sources the Janua client from the app-wide
-// JanuaProvider, so no januaClient prop is needed.
-import { SignIn, SignUp } from '@janua/nextjs';
+import { SignUp } from '@janua/nextjs';
+import { Button } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { FormNotice } from '@/components/privacy/FormNotice';
 import { useAuth } from '@/components/providers/AuthContext';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { JanuaProvider } from '@/lib/janua';
 import { safeReturnPath } from '@/lib/return-path';
+import { forgetSignUpTokens, ssoUrl } from '@/lib/session';
 
 /** The library's own defaults, /terms and /privacy, are not pages of this site. */
 const LEGAL_PAGES = { termsUrl: '/terminos', privacyUrl: '/privacidad' };
@@ -48,6 +47,7 @@ function LoginForm() {
     const [mode, setMode] = useState<AuthMode>('signin');
 
     const redirectTo = safeReturnPath(searchParams.get('redirect'));
+    const signInHref = ssoUrl(redirectTo, lang);
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -64,11 +64,12 @@ function LoginForm() {
 
     const title = mode === 'signin' ? t.signIn : t.signUp;
 
-    const afterAuth = () => {
-        if (mode === 'signup') {
-            trackEvent('funnel.account_created', {});
-        }
-        window.location.assign(redirectTo);
+    // The form makes the account. Its own session is not one Tezca's API
+    // accepts, so the person then signs in like everyone else.
+    const afterSignUp = () => {
+        trackEvent('funnel.account_created', {});
+        forgetSignUpTokens();
+        window.location.assign(signInHref);
     };
 
     return (
@@ -76,36 +77,29 @@ function LoginForm() {
             <div className="w-full max-w-md space-y-6">
                 <div className="text-center">
                     <h1 className="text-2xl font-bold">{title}</h1>
+                    {mode === 'signin' && searchParams.has('error') && (
+                        <p role="alert" lang="es" className="mt-2 text-sm text-destructive">
+                            No se pudo iniciar sesión
+                        </p>
+                    )}
                 </div>
 
                 <div className="rounded-lg border border-border bg-background p-6 shadow-sm">
                     {mode === 'signin' ? (
-                        <SignIn
-                            onSuccess={afterAuth}
-                            redirectTo={redirectTo}
-                            // Primary path: "Sign in with Janua" runs the OIDC/PKCE
-                            // provider flow, minting a token with aud=tezca-api that
-                            // the API accepts.
-                            // OIDC "Sign in with Janua". The client id is read from
-                            // the build-time NEXT_PUBLIC_JANUA_CLIENT_ID (=tezca-web).
-                            // NOTE: the client-id→authorize wiring is fully functional
-                            // only in @janua/nextjs >= 0.2.0 (#447); this app's lockfile
-                            // pins 0.1.6, so activating the button needs an SDK bump
-                            // (regenerate package-lock.json with registry access).
-                            enableJanuaSSO
-                            // The four social providers are not configured in Janua
-                            // (live provider list is empty), so hide their dead buttons.
-                            socialProviders={{ google: false, github: false, microsoft: false, apple: false }}
-                            showRememberMe={false}
-                            {...LEGAL_PAGES}
-                        />
+                        // Not a <Link>: the address answers with a redirect to
+                        // Janua, which must not be fetched ahead of the press.
+                        <Button asChild className="w-full">
+                            <a href={signInHref}>{t.signIn}</a>
+                        </Button>
                     ) : (
-                        <SignUp
-                            onSuccess={afterAuth}
-                            redirectTo={redirectTo}
-                            socialProviders={{ google: false, github: false, microsoft: false, apple: false }}
-                            {...LEGAL_PAGES}
-                        />
+                        <JanuaProvider>
+                            <SignUp
+                                onSuccess={afterSignUp}
+                                redirectTo={signInHref}
+                                socialProviders={{ google: false, github: false, microsoft: false, apple: false }}
+                                {...LEGAL_PAGES}
+                            />
+                        </JanuaProvider>
                     )}
                     {mode === 'signup' && <FormNotice kind="account" className="mt-4" />}
 

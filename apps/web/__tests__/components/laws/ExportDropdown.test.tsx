@@ -122,6 +122,15 @@ describe('ExportDropdown', () => {
         });
     });
 
+    it('says when a download failed', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+        render(<ExportDropdown lawId="amparo" />);
+        fireEvent.click(screen.getByText('Descargar'));
+        fireEvent.click(screen.getByText('Descargar TXT'));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Error al descargar');
+    });
+
     it('allows PDF download for free-tier users', async () => {
         vi.mocked(useAuth).mockReturnValue(mockAuth({
             isAuthenticated: true,

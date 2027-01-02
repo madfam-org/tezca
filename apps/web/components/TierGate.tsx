@@ -137,7 +137,7 @@ export function TierGate({
     className = '',
 }: TierGateProps) {
     const { lang } = useLang();
-    const { effectiveTier: tier, userId, isAuthenticated } = useAuth();
+    const { effectiveTier: tier, isAuthenticated } = useAuth();
     const t = content[lang];
 
     const [countdown, setCountdown] = useState(retryAfterSeconds ?? 0);
@@ -172,7 +172,7 @@ export function TierGate({
 
     const targetTier = !isAuthenticated ? 'community' : requiredTier;
     const checkoutUrl = isAuthenticated
-        ? getCheckoutUrl(requiredTier === 'community' || requiredTier === 'free_member' ? 'essentials' : requiredTier, userId ?? undefined, typeof window !== 'undefined' ? window.location.href : undefined)
+        ? getCheckoutUrl(requiredTier === 'community' || requiredTier === 'free_member' ? 'essentials' : requiredTier)
         : '/login';
     const ctaLabel = t.cta[targetTier as keyof typeof t.cta] ?? t.cta.academic;
     const title = t.unlockTitle[targetTier as keyof typeof t.unlockTitle] ?? t.unlockTitle.academic;

@@ -22,20 +22,21 @@ export const MANAGE_PLAN_URL = 'https://app.dhan.am/billing';
 
 export type TezaTier = 'anon' | 'free_member' | 'community' | 'essentials' | 'academic' | 'institutional' | 'madfam' | null;
 
+/** Dhanam sends the buyer back here, paid or not. The page reads the plan again. */
+const RETURN_URL = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx'}/cuenta/billing`;
+
 /**
- * Build a checkout URL for upgrading to a Tezca tier via Dhanam.
+ * Build a checkout URL for upgrading to a Tezca tier via Dhanam. Like the page
+ * above, checkout knows the buyer from their own sign-in, so no user id.
  */
 export function getCheckoutUrl(
   plan: 'essentials' | 'academic' | 'institutional' | 'madfam' = 'academic',
-  userId?: string,
-  returnUrl?: string,
 ): string {
   const params = new URLSearchParams({
     plan: `tezca_${plan}`,
     product: 'tezca',
+    return_url: RETURN_URL,
   });
-  if (userId) params.set('user_id', userId);
-  if (returnUrl) params.set('return_url', returnUrl);
   return `${DHANAM_CHECKOUT_URL}?${params.toString()}`;
 }
 
@@ -44,39 +45,4 @@ export function getCheckoutUrl(
  */
 export function hasPaidAccess(tier: TezaTier): boolean {
   return tier === 'essentials' || tier === 'academic' || tier === 'institutional' || tier === 'madfam';
-}
-
-/**
- * Build a trial checkout URL (no credit card required for initial days).
- */
-export function getTrialCheckoutUrl(
-  plan: 'essentials' | 'academic' | 'institutional',
-  userId?: string,
-  returnUrl?: string,
-): string {
-  const params = new URLSearchParams({
-    plan: `tezca_${plan}`,
-    product: 'tezca',
-    mode: 'trial_cc',
-  });
-  if (userId) params.set('user_id', userId);
-  if (returnUrl) params.set('return_url', returnUrl);
-  return `${DHANAM_CHECKOUT_URL}?${params.toString()}`;
-}
-
-/**
- * Build a promo checkout URL (discounted first months).
- */
-export function getPromoCheckoutUrl(
-  plan: 'essentials' | 'academic' | 'institutional',
-  userId?: string,
-  returnUrl?: string,
-): string {
-  const params = new URLSearchParams({
-    plan: `tezca_${plan}_promo`,
-    product: 'tezca',
-  });
-  if (userId) params.set('user_id', userId);
-  if (returnUrl) params.set('return_url', returnUrl);
-  return `${DHANAM_CHECKOUT_URL}?${params.toString()}`;
 }

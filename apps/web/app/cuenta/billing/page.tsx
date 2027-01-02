@@ -1,12 +1,14 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { CreditCard, ExternalLink, Settings } from 'lucide-react';
 import { Button } from '@tezca/ui';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { MONETIZATION_ENABLED } from '@/lib/config';
-import { getCheckoutUrl, hasPaidAccess, MANAGE_PLAN_URL } from '@/lib/billing';
+import { hasPaidAccess, MANAGE_PLAN_URL } from '@/lib/billing';
+import { renewSession } from '@/lib/session';
 import { InterestGate } from '@/components/InterestGate';
 import { TierComparison } from '@/components/TierComparison';
 
@@ -88,8 +90,20 @@ export default function BillingPage() {
 
 // ── Active billing surface ──────────────────────────────────────────────
 
+/** Dhanam sends the buyer back before the plan has always reached Janua. */
+const READ_PLAN_AFTER_MS = [0, 5_000, 15_000, 30_000, 60_000];
+
+/** Keep reading the person's plan for the first minute on the page. */
+function useFreshPlan() {
+    useEffect(() => {
+        const timers = READ_PLAN_AFTER_MS.map((ms) => setTimeout(() => void renewSession(), ms));
+        return () => timers.forEach(clearTimeout);
+    }, []);
+}
+
 function ActiveBilling({ t }: { t: typeof content.es }) {
     const { tier } = useAuth();
+    useFreshPlan();
     const isPaid = hasPaidAccess(tier);
 
     return (
@@ -165,8 +179,3 @@ function InactiveBilling({ t }: { t: typeof content.es }) {
         </div>
     );
 }
-
-// Suppress the unused-import lint warning for getCheckoutUrl during the
-// scaffold phase — it'll be wired into the upgrade button once Dhanam's
-// catalog has Tezca tier price IDs (Wave A operator action).
-void getCheckoutUrl;

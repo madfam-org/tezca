@@ -378,7 +378,7 @@ A law's text is too large for an inventory. The law page reads `/laws/<id>/artic
 - Checkout URL: `settings.DHANAM_CHECKOUT_URL` (env `DHANAM_CHECKOUT_URL`, default `https://app.dhan.am/checkout`)
 - Webhook: `POST /api/v1/billing/webhook/` — HMAC-SHA256 signed by Dhanam. A paid plan raises the keys of the one person the event proves, and its end returns them to their own tier. What an event must carry: [`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md)
 - One writer: only `apps/api/subscriptions.py` lets a subscription change `APIKey.tier`. The billing stream and the older `{event, plan, user_id}` body do not
-- Rolling back: leave migrations `api.0040` to `api.0042` in place. An earlier build ignores what they add, and they hold which plans ended
+- Rolling back: leave migrations `api.0040` to `api.0043` in place. An earlier build ignores what they add, and they hold which plans ended
 - Secret: `DHANAM_WEBHOOK_SECRET` env var
 - Plan mappings: `tezca_community`, `tezca_essentials`, `tezca_academic`, `tezca_institutional`, `tezca_madfam` → corresponding tiers (legacy `tezca_pro`→`academic`)
 - Downgrade fallback: `free_member` (free tier for authenticated users)
@@ -586,7 +586,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/billing_views.py` | Dhanam billing webhook receiver: signature, response codes |
 | `apps/api/subscriptions.py` | What a paid plan does to a person's keys: proof, order, exits, the tier of a new key |
 | `apps/api/trial_views.py` | Trial start/status endpoints, duration constants from settings |
-| `apps/web/lib/billing.ts` | Checkout URL builders (`getCheckoutUrl`, `getTrialCheckoutUrl`, `hasPaidAccess`) |
+| `apps/web/lib/billing.ts` | Checkout URL builders (`getCheckoutUrl`, `hasPaidAccess`) |
 | `apps/web/lib/pricing.ts` | Pricing constants (PRICING, PROMO) for frontend tier cards |
 | `apps/api/utils/url_validation.py` | Webhook SSRF protection — validates URLs against private/reserved IPs |
 | `apps/api/storage.py` | StorageBackend (local + R2) |
@@ -723,9 +723,9 @@ type Lang = 'es' | 'en' | 'nah';
 
 13. **`@types/react` lockfile dedup:** The monorepo can end up with multiple `@types/react` versions (e.g. 19.2.10 in workspaces, 19.2.14 at root), causing Radix component type errors (`Key` type mismatch). Fix by removing nested `node_modules/@types/react` entries from `package-lock.json` and running `npm install`.
 
-14. **Signed-in pages:** `app/cuenta/layout.tsx` guards everything under `/cuenta` with `RequireSignIn` (`apps/web/components/RequireSignIn.tsx`); pages add no guard of their own. Do not use `Protect` from `@janua/nextjs`: in 0.1.6 `Protect` redirects before the provider knows who the person is. Read any return address through `safeReturnPath` (`apps/web/lib/return-path.ts`).
+14. **Signed-in pages:** `app/cuenta/layout.tsx` guards everything under `/cuenta` with `RequireSignIn` (`apps/web/components/RequireSignIn.tsx`); pages add no guard of their own. Who is signed in comes from `useAuth()` and `apps/web/lib/session.ts`, never from `@janua/nextjs`: its password form gives a token for another audience, which Tezca's API refuses. Signing in goes through `/api/auth/sso` (`docs/AUTH.md`, «Web App»). Read any return address through `safeReturnPath` (`apps/web/lib/return-path.ts`).
 
-14a. **Never render `@janua/nextjs`'s `JanuaProvider` directly.** Use the app wrapper (`apps/web/lib/janua.tsx`, `apps/admin/lib/auth.tsx`). It builds the server-side client with `autoRefreshTokens: false`, because `@janua/typescript-sdk` 0.1.x leaks a never-cleared 60 s interval per `JanuaClient` and the provider builds one per server render (tezca-web OOM-restarted every 20–46 h until 2026-11). The decision must stay in the `'use client'` module: the root layout is a server component, where `typeof window` is always `undefined`. Remove the guard after bumping to `@janua/typescript-sdk` 0.1.5 (the characterisation test in `__tests__/lib/janua-config.test.ts` fails then). Details: `docs/deployment/PRODUCTION_DEPLOYMENT.md` Gotcha 14.
+14a. **Never render `@janua/nextjs`'s `JanuaProvider` directly.** Use the app wrapper (`apps/web/lib/janua.tsx`, `apps/admin/lib/auth.tsx`). In the web app only the sign-up form needs it, so it goes around that form and not around every page. It builds the server-side client with `autoRefreshTokens: false`, because `@janua/typescript-sdk` 0.1.x leaks a never-cleared 60 s interval per `JanuaClient` and the provider builds one per server render (tezca-web OOM-restarted every 20–46 h until 2026-11). The decision must stay in the `'use client'` module: the root layout is a server component, where `typeof window` is always `undefined`. Remove the guard after bumping to `@janua/typescript-sdk` 0.1.5 (the characterisation test in `__tests__/lib/janua-config.test.ts` fails then). Details: `docs/deployment/PRODUCTION_DEPLOYMENT.md` Gotcha 14.
 
 15. **`_protected()` sets class attrs directly:** DRF's `authentication_classes`/`permission_classes` decorators from `rest_framework.decorators` set attributes on the function, not on the `WrappedAPIView` class, so they have no effect when applied after `@api_view`. `_protected()` in `urls.py` works around this by setting `view_func.cls.authentication_classes` and `view_func.cls.permission_classes` directly.
 
@@ -793,15 +793,19 @@ repository:
 - **Conversion and sales.** Tier names and prices come from Dhanam's catalogue
   (`apps/web/lib/dhanam-catalog.ts`); essentials, academic and institutional
   are for sale, `pro` and `pro_plus` are not («Monetization» above). Self-serve
-  payment is not enabled: the upgrade link opens the booking page. No trial is
-  offered at checkout, and `getTrialCheckoutUrl` in `apps/web/lib/billing.ts`
-  has no caller ([ROADMAP → What's Complete](ROADMAP.md#whats-complete-beyond-roadmap-documentation)).
+  payment is not enabled: the upgrade link opens the booking page (still so on
+  2027-01-02: Dhanam answers `not_sellable` for Tezca's plans). No trial is
+  offered at checkout ([ROADMAP → What's Complete](ROADMAP.md#whats-complete-beyond-roadmap-documentation)).
 - **Fulfillment.** A purchase does not reach Tezca today. Dhanam's production
   configuration registers no purchase webhook for Tezca, so
   `POST /api/v1/billing/webhook/` («Billing» above) receives nothing, and no
   service publishes to the `madfam:billing-events` stream that
   `apps/api/billing_stream_consumer.py` reads («Billing UI» above). Signed-in
-  users are gated on the `tezca_tier` token claim.
+  users are gated on the `tezca_tier` token claim. *Update 2027-01-02:* Tezca's
+  side is ready. Left: open Tezca in Dhanam's checkout, name Tezca's webhook
+  there, and put the shared secret in `tezca-secrets`
+  ([`docs/guides/BILLING_EVENTS.md`](docs/guides/BILLING_EVENTS.md) →
+  «Turning it on»).
 - **Customer success.** `tezca.mx` has no mail (MX) record, so no `@tezca.mx`
   address receives mail. Use support@madfam.io for support; `/cuenta/billing`
   (`apps/web/app/cuenta/billing/page.tsx`) shows support@madfam.io. The

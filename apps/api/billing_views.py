@@ -17,6 +17,7 @@ from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.response import Response
 
@@ -27,6 +28,7 @@ from .subscriptions import (
     EventRefused,
     apply_subscription_event,
     concerns_tezca,
+    is_tezca_plan,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,6 +133,7 @@ def _handle_product_event(envelope: dict) -> Response:
 @api_view(["POST"])
 @authentication_classes([])  # Server-to-server, no auth
 @permission_classes([])  # No DRF permissions
+@throttle_classes([])  # The signature is the gate; a purchase must not meet a limit
 def billing_webhook(request):
     """
     Receive billing events from Dhanam and update API key tiers.
@@ -180,6 +183,10 @@ def billing_webhook(request):
         )
 
     if event in TRIAL_EVENTS:
+        if not is_tezca_plan(data.get("plan")):
+            # A trial of another product, or of none that it names.
+            logger.info("Billing webhook ignored event: %s of another product", event)
+            return Response({"status": "ignored", "event": event})
         # trial.cc_provided: extend trial to full duration from start
         from datetime import timedelta
 

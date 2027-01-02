@@ -19,7 +19,7 @@ from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
 
@@ -278,7 +278,7 @@ def test_a_repeat_after_the_exit_changes_nothing(two_people):
 
 
 def test_a_purchase_of_an_ended_reference_is_kept_for_the_sender(two_people):
-    """Newer than the end, it may be a restore or a repeat: nothing says which."""
+    """Newer than the end, it may be a repeat: a restore has its own event."""
     send(event("created", at=1))
     send(event("cancelled", at=2))
 
@@ -289,7 +289,7 @@ def test_a_purchase_of_an_ended_reference_is_kept_for_the_sender(two_people):
         expect("free_member")
 
 
-def test_the_senders_own_restore_is_not_answered_as_done(two_people):
+def test_a_restore_sent_as_a_purchase_is_not_answered_as_done(two_people):
     captured = json.loads(
         (
             Path(__file__).parent.parent / "fixtures" / "billing_product_webhooks.json"
@@ -304,6 +304,61 @@ def test_the_senders_own_restore_is_not_answered_as_done(two_people):
     assert [a.status_code for a in answers] == [200, 200, 422]
     assert answers[-1].json()["code"] == subscriptions.REFERENCE_ENDED
     expect("free_member")
+
+
+def test_a_restored_plan_raises_the_keys_again(two_people):
+    send(event("created", at=1))
+    send(event("cancelled", at=2))
+    expect("free_member")
+
+    restore = event("restored", at=3)
+    answer = send(restore).json()
+    assert (answer["status"], answer["tier"]) == ("ok", "essentials")
+    expect("essentials")
+
+    # A repeat, and the end it undid: neither changes anything.
+    assert send(restore).json()["reason"] == "not_newer"
+    assert send(event("cancelled", at=2)).json()["reason"] == "restored_since"
+    expect("essentials")
+
+    # It still ends like any other plan, and that end is not undone by a repeat.
+    send(event("cancelled", at=4))
+    expect("free_member")
+    assert send(restore).json()["reason"] == "subscription_ended"
+    expect("free_member")
+
+
+def test_a_restore_has_the_same_result_whatever_order_it_arrives_in(two_people):
+    """The sender keeps what is refused, so each event is sent until accepted."""
+    story = [
+        event("created", at=1),
+        event("cancelled", at=2),
+        event("restored", at=3),
+    ]
+    for order in permutations(story):
+        pending = list(order)
+        while pending:
+            pending = [body for body in pending if send(body).status_code == 422]
+        expect("essentials")
+        KeySubscription.objects.all().delete()
+        APIKey.objects.filter(janua_user_id=BUYER).update(
+            tier="free_member", own_tier=""
+        )
+
+
+def test_a_restore_that_is_not_paid_opens_nothing(two_people):
+    send(event("created", at=1))
+    send(event("cancelled", at=2))
+    response = send(event("restored", at=3, status="past_due"))
+
+    assert response.status_code == 422
+    assert response.json()["code"] == subscriptions.NOT_PAID
+    expect("free_member")
+
+
+def test_a_purchase_notice_meets_no_rate_limit():
+    """A sender with many sales at once is one address. The signature is the gate."""
+    assert resolve("/api/v1/billing/webhook/").func.cls.throttle_classes == []
 
 
 def test_no_arrival_order_of_one_subscription_leaves_access_behind(two_people):
@@ -451,7 +506,7 @@ def test_ending_the_better_of_two_plans_leaves_the_other(two_people):
         (event("created", at=1, status=None), subscriptions.NOT_PAID),
         (event("created", at=1, status={}), subscriptions.NOT_PAID),
         (event("paused", at=1), subscriptions.TYPE_UNSUPPORTED),
-        (event("restored", at=1), subscriptions.TYPE_UNSUPPORTED),
+        (event("restored", at=1), subscriptions.REFERENCE_UNKNOWN),
     ],
 )
 def test_what_is_not_proven_is_refused_and_leaves_nothing(two_people, body, code):
@@ -464,7 +519,7 @@ def test_what_is_not_proven_is_refused_and_leaves_nothing(two_people, body, code
     assert not KeyHolder.objects.exists()
 
 
-@pytest.mark.parametrize("kind", ["created", "updated", "cancelled"])
+@pytest.mark.parametrize("kind", ["created", "updated", "cancelled", "restored"])
 def test_a_recorded_purchase_never_moves_to_someone_else(two_people, kind):
     send(event("created", at=1))
     response = send(event(kind, at=2, buyer=OTHER))
