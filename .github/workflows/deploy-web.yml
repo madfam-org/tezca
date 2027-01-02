@@ -101,6 +101,7 @@ jobs:
             NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY=${{ secrets.NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY }}
             NEXT_PUBLIC_MONETIZATION_ENABLED=true
             NEXT_PUBLIC_DHANAM_CHECKOUT_URL=https://app.dhan.am/checkout
+            NEXT_PUBLIC_UMAMI_WEBSITE_ID=${{ vars.UMAMI_WEBSITE_ID }}
           secrets: |
             npm_token=${{ secrets.NPM_MADFAM_TOKEN }}
           cache-from: type=gha

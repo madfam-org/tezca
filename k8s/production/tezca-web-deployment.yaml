@@ -2,6 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: tezca-web
+  # As in tezca-api-deployment.yaml: CI reads it to check the network rules.
+  namespace: tezca
   labels:
     app.kubernetes.io/name: tezca-web
     app.kubernetes.io/part-of: tezca
@@ -48,6 +50,10 @@ spec:
             # tests/test_web_internal_api_url.py.
             - name: INTERNAL_API_URL
               value: "http://tezca-api.tezca.svc.cluster.local:8000/api/v1"
+            # Where Umami listens (apps/web/lib/visits.ts). It counts nothing by
+            # itself: the image must also be built with a website id.
+            - name: UMAMI_INTERNAL_URL
+              value: "http://telemetry-umami.telemetry.svc.cluster.local:3000"
             - name: NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY
               valueFrom:
                 secretKeyRef:

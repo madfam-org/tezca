@@ -2,10 +2,10 @@ import { createHash } from 'crypto';
 import { describe, expect, it } from 'vitest';
 import { FORM_NOTICES, PRIVACY_NOTICE, PRIVACY_NOTICE_DATE } from '@/lib/privacy-notice';
 
-/** The words the owner approved on 2027-01-02, by language. */
+/** The words the owner approved on 2027-01-02, by language: version 1.1. */
 const APPROVED = {
-  es: 'a196b461438a6643692dc52eaef20ac0fcc743a8b052347baa6befddda892f41',
-  en: '2230bd4a9dc3af24cc62be121aee9ba21e28a3195b9e31eb07d5b376836d2ac8',
+  es: '7885cf0a24d698844c40aa3d2166d6f73a432c57ab4e18b79b40e90c370d9d44',
+  en: '2deea579ff43152b962abdaf6c9708ce675fdebea1ed5520a3e68d990cdbb45b',
 };
 
 describe('the privacy notice', () => {

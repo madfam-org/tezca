@@ -247,11 +247,11 @@ describe('api — authenticated endpoints', () => {
         expect(init.headers.Authorization).toBe('Bearer jwt-token');
     });
 
-    it('syncBookmark() PATCHes the action + lawId', async () => {
+    it('changeBookmarks() PATCHes the change', async () => {
         const fetchMock = vi.fn().mockResolvedValue(mockResponse({ ok: true }));
         global.fetch = fetchMock;
 
-        await api.syncBookmark('jwt', 'add', 'cpeum');
+        await api.changeBookmarks('jwt', { action: 'add', law_id: 'cpeum' });
         const init = fetchMock.mock.calls[0][1];
         expect(init.method).toBe('PATCH');
         const body = JSON.parse(init.body as string);

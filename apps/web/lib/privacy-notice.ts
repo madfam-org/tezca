@@ -6,9 +6,9 @@
  * them first, and gets a new version and a new date.
  */
 
-export const PRIVACY_NOTICE_VERSION = 'tezca-aviso/1.0';
+export const PRIVACY_NOTICE_VERSION = 'tezca-aviso/1.1';
 /** The day it is published. Set it in the pull request that publishes it. */
-export const PRIVACY_NOTICE_DATE = '2027-01-01';
+export const PRIVACY_NOTICE_DATE = '2027-01-02';
 export const PRIVACY_MAILBOX = 'privacy@madfam.io';
 /** How the texts name the full notice. On screen it is a link to it. */
 export const PRIVACY_NOTICE_ADDRESS = 'tezca.mx/privacidad';
@@ -40,7 +40,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
         {
           items: [
             { lead: 'Si abre una cuenta:', text: 'nombre, apellidos, correo y contraseña. La cuenta la administra Janua, el servicio de acceso de MADFAM.' },
-            { lead: 'Si usa su cuenta:', text: 'las notas que escribe en los artículos, las alertas que pide y los avisos que le mostramos.' },
+            { lead: 'Si usa su cuenta:', text: 'las notas que escribe en los artículos, sus leyes favoritas, las alertas que pide y los avisos que le mostramos.' },
             { lead: 'Si crea una clave para usar nuestra API:', text: 'el nombre que le pone, su correo, su plan, qué consulta con ella y cuándo, y, si pide avisos automáticos, la dirección web a la que los enviamos.' },
             { lead: 'Si contrata un plan:', text: 'qué plan, la referencia de su suscripción y sus fechas. El pago se hace en Dhanam, el servicio de cobro de MADFAM, que recibe de Tezca el identificador de su cuenta y el plan que eligió. Tezca no recibe ni guarda los datos de su tarjeta.' },
             { lead: 'Si deja su correo para recibir el boletín:', text: 'su correo y, si llegó por una campaña, cuál fue.' },
@@ -84,6 +84,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
       blocks: [
         { text: 'Nuestro proveedor de red mide las visitas con Cloudflare Web Analytics. Registra las páginas que usted abre, el sitio del que viene, su país, su navegador, su sistema, su tipo de dispositivo y los tiempos de carga. Según Cloudflare, no usa cookies ni el almacenamiento de su navegador.' },
         { text: 'Tezca todavía no tiene un botón para apagar esta medición. Puede evitarla con un bloqueador de contenido en su navegador; el sitio funciona igual.' },
+        { text: 'También contamos las visitas con Umami, un programa que operamos nosotros mismos. No usa cookies ni guarda nada en su navegador. Registra la página que usted abre, el sitio del que viene, su país, su navegador, su sistema, su tipo de dispositivo, el tamaño de pantalla y el idioma. No registra lo que usted busca ni guarda su dirección IP. Los registros de cada visita se borran a los 90 días. Para no ser contado, active «No rastrear» en su navegador.' },
       ],
     },
     {
@@ -112,7 +113,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
     {
       title: 'Lo que se guarda en su navegador',
       blocks: [
-        { text: 'Guardamos su idioma, el tema claro u oscuro, el tamaño de letra, sus leyes favoritas, las últimas que abrió, las que eligió para comparar, los mensajes que ya cerró y su sesión, si entra a su cuenta. Las listas de favoritas y de últimas leyes se quedan en su navegador: no las recibimos. Puede borrar todo esto desde la configuración de su navegador.' },
+        { text: 'Guardamos su idioma, el tema claro u oscuro, el tamaño de letra, sus leyes favoritas, las últimas que abrió, las que eligió para comparar, los mensajes que ya cerró y su sesión, si entra a su cuenta. La lista de últimas leyes se queda en su navegador: no la recibimos. La de favoritas también, mientras no entre a su cuenta. Puede borrar todo esto desde la configuración de su navegador.' },
       ],
     },
     {
@@ -136,7 +137,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
         {
           items: [
             { lead: 'If you open an account:', text: 'first name, last name, email and password. The account is managed by Janua, MADFAM\'s sign-in service.' },
-            { lead: 'If you use your account:', text: 'the notes you write on the articles, the alerts you ask for and the notices we show you.' },
+            { lead: 'If you use your account:', text: 'the notes you write on the articles, your favorite laws, the alerts you ask for and the notices we show you.' },
             { lead: 'If you create a key to use our API:', text: 'the name you give it, your email, your plan, what you look up with it and when, and, if you ask for automatic notices, the web address we send them to.' },
             { lead: 'If you buy a plan:', text: 'which plan, the reference of your subscription and its dates. The payment is made in Dhanam, MADFAM\'s billing service, which receives from Tezca the identifier of your account and the plan you chose. Tezca neither receives nor keeps your card details.' },
             { lead: 'If you leave your email to receive the newsletter:', text: 'your email and, if you came from a campaign, which one.' },
@@ -180,6 +181,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
       blocks: [
         { text: 'Our network provider measures visits with Cloudflare Web Analytics. It records the pages you open, the site you come from, your country, your browser, your system, your type of device and the loading times. According to Cloudflare, it uses neither cookies nor your browser\'s storage.' },
         { text: 'Tezca does not have a button to turn this measurement off yet. You can avoid it with a content blocker in your browser; the site works the same.' },
+        { text: 'We also count visits with Umami, a program that we run ourselves. It uses no cookies and stores nothing in your browser. It records the page you open, the site you come from, your country, your browser, your system, your type of device, the screen size and the language. It does not record what you search for, and it does not keep your IP address. The records of each visit are deleted after 90 days. To not be counted, turn on “Do Not Track” in your browser.' },
       ],
     },
     {
@@ -208,7 +210,7 @@ export const PRIVACY_NOTICE: Record<NoticeLang, NoticeSection[]> = {
     {
       title: 'What is stored in your browser',
       blocks: [
-        { text: 'We store your language, the light or dark theme, the text size, your favorite laws, the last ones you opened, the ones you chose to compare, the messages you have closed and your session, if you sign in to your account. The lists of favorites and of last laws stay in your browser: we don\'t receive them. You can delete all of this in your browser\'s settings.' },
+        { text: 'We store your language, the light or dark theme, the text size, your favorite laws, the last ones you opened, the ones you chose to compare, the messages you have closed and your session, if you sign in to your account. The list of last laws stays in your browser: we don\'t receive it. So does the list of favorites, while you are not signed in. You can delete all of this in your browser\'s settings.' },
       ],
     },
     {

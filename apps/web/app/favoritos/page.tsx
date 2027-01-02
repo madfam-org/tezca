@@ -92,9 +92,11 @@ export default function FavoritosPage() {
                                         <h3 className="font-medium truncate hover:text-primary transition-colors">
                                             {bm.name}
                                         </h3>
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            {t.saved}: {new Date(bm.bookmarkedAt).toLocaleDateString(LOCALE_MAP[lang])}
-                                        </p>
+                                        {bm.bookmarkedAt && (
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                {t.saved}: {new Date(bm.bookmarkedAt).toLocaleDateString(LOCALE_MAP[lang])}
+                                            </p>
+                                        )}
                                     </Link>
                                     <button
                                         onClick={() => removeBookmark(bm.id)}

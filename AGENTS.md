@@ -138,6 +138,8 @@ npm run dev:all                     # both concurrently
 | `TEZCA_DEPLOYMENT` | `self-hosted` | Deployment mode. `self-hosted` caps effective tier at academic |
 | `QUALITY_QUARANTINE_GRADES` | `D,F` | Comma-separated quality grades to quarantine from indexing |
 | `NEXT_PUBLIC_MONETIZATION_ENABLED` | `false` | When `true`, enables full tier checkout flows. When `false` (default), shows interest-capture forms instead of paywalls |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | `""` | Build argument of the web image, from the repository variable `UMAMI_WEBSITE_ID`. Empty: no page sends a visit (`apps/web/lib/visits.ts`) |
+| `UMAMI_INTERNAL_URL` | `""` | Where the web server finds Umami. Empty: `/api/visits` answers 404 |
 | `CRM_WEBHOOK_URL` | `""` | Phynd-CRM webhook URL (e.g. `https://crm.madfam.io/api/webhooks/tezca`). No-ops when empty |
 | `CRM_WEBHOOK_SECRET` | `""` | HMAC-SHA256 secret for CRM webhook signing. No-ops when empty |
 | `REQUEST_LOG_PURGE_ENABLED` | `false` | Lets the `apps.api.tasks.purge_request_logs` task delete `APIUsageLog` and `SearchQuery` rows older than 90 days. While `false` the task only counts them. The task is not in `CELERY_BEAT_SCHEDULE` |
