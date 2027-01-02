@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Mail } from 'lucide-react';
 import { useLang } from '@/components/providers/LanguageContext';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 const content = {
     es: {
@@ -104,6 +105,7 @@ export function NewsletterSignup() {
                     {t.subscribe}
                 </button>
             </form>
+            <FormNotice kind="newsletter" className="mt-3" />
 
             {message && (
                 <p

@@ -9,6 +9,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { getAuthToken } from '@/lib/auth-token';
 import { getFeatureLabel } from '@/lib/feature-labels';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 type InterestGateVariant = 'inline' | 'overlay' | 'card' | 'toast';
 
@@ -302,6 +303,7 @@ export function InterestGate({
                         ) : null}
                         {t.tellMoreSubmit}
                     </Button>
+                    <FormNotice kind="interest" />
                 </form>
             ) : (
                 <button
@@ -352,6 +354,7 @@ export function InterestGate({
                                         {submitButton}
                                     </form>
                                 )}
+                                {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                                 {state === 'error' && (
                                     <p className="text-xs text-destructive mt-1">{t.error}</p>
                                 )}
@@ -389,6 +392,7 @@ export function InterestGate({
                         {submitButton}
                     </form>
                 )}
+                {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                 {state === 'error' && (
                     <p className="text-xs text-destructive mt-1">{t.error}</p>
                 )}
@@ -437,6 +441,7 @@ export function InterestGate({
                             {submitButton}
                         </form>
                     )}
+                    {!isComplete && <FormNotice kind="interest" className="mx-auto mt-4 max-w-sm" />}
                     {state === 'error' && (
                         <p className="text-xs text-destructive mt-2">{t.error}</p>
                     )}
@@ -473,6 +478,7 @@ export function InterestGate({
                             {submitButton}
                         </form>
                     )}
+                    {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                     {state === 'error' && (
                         <p className="text-xs text-destructive mt-1">{t.error}</p>
                     )}

@@ -9,6 +9,7 @@ import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { InterestGate } from '@/components/InterestGate';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
@@ -203,6 +204,7 @@ function Bienvenida() {
                                 {t.subscribe}
                             </Button>
                         </form>
+                        <FormNotice kind="newsletter" className="mt-3" />
                         {newsletterMessage && (
                             <p
                                 className={`mt-2 text-sm ${newsletterStatus === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}

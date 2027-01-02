@@ -6,6 +6,7 @@ import { ArrowLeft, Users, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Card, CardContent, Button, Input, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@tezca/ui';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { API_BASE_URL } from '@/lib/config';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 const expertiseOptions = [
   { value: 'constitucional', es: 'Derecho constitucional', en: 'Constitutional law', nah: 'Constitucional tenahuatilli' },
@@ -316,6 +317,8 @@ export default function ContactoPage() {
               </SelectContent>
             </Select>
           </div>
+
+          <FormNotice kind="contribution" />
 
           {/* Submit */}
           <Button
