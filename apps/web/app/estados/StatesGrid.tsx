@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@tezca/ui';
 import { api } from '@/lib/api';
 import { useLang, type Lang } from '@/components/providers/LanguageContext';
 import { DEFAULT_FETCH_TIMEOUT_MS } from '@/lib/constants';
+import { stateSlugOf } from '@/lib/states';
 
 const content: Record<Lang, {
     heading: string;
@@ -65,26 +66,32 @@ export function StatesGrid() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
-    const fetchStates = useCallback(async (signal?: AbortSignal) => {
+    // The read under way. One that is no longer it says nothing on the page.
+    const current = useRef<AbortController | null>(null);
+
+    const fetchStates = useCallback(async () => {
+        current.current?.abort();
+        const controller = new AbortController();
+        current.current = controller;
+        const timeout = setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS);
         setLoading(true);
         setError(false);
         try {
-            const data = await api.getStates({ signal });
-            setStates(data.states);
+            const data = await api.getStates({ signal: controller.signal });
+            if (current.current === controller) setStates(data.states);
         } catch {
-            if (!signal?.aborted) setError(true);
+            if (current.current === controller) setError(true);
         } finally {
-            if (!signal?.aborted) setLoading(false);
+            clearTimeout(timeout);
+            if (current.current === controller) setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS);
-        fetchStates(controller.signal);
+        fetchStates();
         return () => {
-            clearTimeout(timeout);
-            controller.abort();
+            current.current?.abort();
+            current.current = null;
         };
     }, [fetchStates]);
 
@@ -148,7 +155,7 @@ export function StatesGrid() {
                             {states.map((state) => (
                                 <Link
                                     key={state}
-                                    href={`/estados/${encodeURIComponent(state)}`}
+                                    href={`/estados/${encodeURIComponent(stateSlugOf(state) ?? state)}`}
                                     className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xl"
                                 >
                                     <Card className="h-full transition-all duration-200 group-hover:shadow-lg group-hover:border-primary/50 group-hover:-translate-y-0.5">

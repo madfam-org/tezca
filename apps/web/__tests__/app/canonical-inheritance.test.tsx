@@ -29,6 +29,19 @@ describe('the canonical address is the home page\'s own, not the layout\'s', () 
     expect((homeMetadata.openGraph as { url?: unknown }).url).toBe('https://tezca.mx');
   });
 
+  it.each([
+    ['/leyes', () => import('@/app/leyes/layout')],
+    ['/busqueda', () => import('@/app/busqueda/layout')],
+    ['/favoritos', () => import('@/app/favoritos/layout')],
+    ['/precios', () => import('@/app/precios/layout')],
+    ['/acerca-de', () => import('@/app/acerca-de/layout')],
+    ['/terminos', () => import('@/app/terminos/layout')],
+    ['/privacidad', () => import('@/app/privacidad/layout')],
+    ['/aviso-legal', () => import('@/app/aviso-legal/layout')],
+  ])('%s declares its own', async (path, load) => {
+    expect((await load()).metadata.alternates?.canonical).toBe(path);
+  });
+
   it('the not-found page has its own title, is not indexed, and has no canonical address', () => {
     expect(notFoundMetadata.title).toBe('Página no encontrada — Tezca');
     expect(notFoundMetadata.robots).toEqual({ index: false, follow: true });

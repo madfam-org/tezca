@@ -10,6 +10,7 @@ vi.mock('next/link', () => ({
 
 // Mock @tezca/ui
 vi.mock('@tezca/ui', () => ({
+    Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
     Card: ({ children, className }: { children: React.ReactNode; className?: string }) => (
         <div data-testid="card" className={className}>{children}</div>
     ),
@@ -18,12 +19,18 @@ vi.mock('@tezca/ui', () => ({
     ),
 }));
 
+vi.mock('next/headers', () => ({
+    headers: async () => new Headers({ 'x-forwarded-for': '203.0.113.7' }),
+}));
+
 // Mock global fetch
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Import after mocks
 import CategoriesIndexPage from '@/app/categorias/page';
+import CategoryDetailPage, { generateMetadata } from '@/app/categorias/[category]/page';
+import { resetSharedReads } from '@/lib/shared-read';
 
 const mockCategories = [
     { category: 'civil', count: 120, label: 'Civil' },
@@ -35,6 +42,7 @@ const mockCategories = [
 describe('CategoriesIndexPage (/categorias)', () => {
     beforeEach(() => {
         mockFetch.mockReset();
+        resetSharedReads();
     });
 
     it('renders category cards with counts from API', async () => {
@@ -61,6 +69,15 @@ describe('CategoriesIndexPage (/categorias)', () => {
         // Counts displayed
         expect(screen.getByText(/120/)).toBeInTheDocument();
         expect(screen.getByText(/85/)).toBeInTheDocument();
+    });
+
+    it('adds up what the API files under its own English names', async () => {
+        mockFetch.mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve([{ category: 'labor', count: 31, label: 'Labor' }, { category: 'laboral', count: 2, label: '' }]),
+        });
+        render(await CategoriesIndexPage({ searchParams: Promise.resolve({}) }));
+        expect(screen.getByText(/33/)).toBeInTheDocument();
     });
 
     it('renders all hardcoded categories even without API data', async () => {
@@ -173,5 +190,60 @@ describe('CategoriesIndexPage (/categorias)', () => {
         expect(breadcrumbNav).toBeInTheDocument();
 
         expect(screen.getByText('Inicio')).toBeInTheDocument();
+    });
+});
+
+describe('CategoryDetailPage (/categorias/<area>)', () => {
+    const laws = {
+        count: 1, next: null, previous: null,
+        results: [{ id: 'lft', name: 'Ley Federal del Trabajo', tier: 'federal', category: 'labor', status: 'vigente' }],
+    };
+    const open = (category: string, page?: string) =>
+        CategoryDetailPage({ params: Promise.resolve({ category }), searchParams: Promise.resolve({ page }) });
+
+    beforeEach(() => {
+        mockFetch.mockReset();
+        resetSharedReads();
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    it('asks under the name the API uses, with the address of the reader', async () => {
+        mockFetch.mockResolvedValue({ ok: true, json: async () => laws });
+        render(await open('laboral'));
+        expect(screen.getByText('Ley Federal del Trabajo')).toBeInTheDocument();
+        const [url, init] = mockFetch.mock.calls[0];
+        expect(url).toContain('/laws/?category=laboral,labor&page=1&');
+        expect(init.headers['X-Forwarded-For']).toBe('203.0.113.7');
+    });
+
+    it('asks once for all readers, and keeps the last answer when a refresh fails', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => laws });
+        await open('laboral');
+        await open('laboral');
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+        mockFetch.mockResolvedValue({ ok: false, status: 429 });
+        render(await open('laboral'));
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('Ley Federal del Trabajo')).toBeInTheDocument();
+        vi.useRealTimers();
+    });
+
+    it('says that it failed when nothing was ever read', async () => {
+        mockFetch.mockResolvedValue({ ok: false, status: 429 });
+        render(await open('laboral'));
+        expect(screen.getByText('Error al cargar las leyes')).toBeInTheDocument();
+    });
+
+    it('names its own main address, page included', async () => {
+        const canonical = async (category: string, page?: string) =>
+            (await generateMetadata({
+                params: Promise.resolve({ category }), searchParams: Promise.resolve({ page }),
+            })).alternates?.canonical;
+        expect(await canonical('fiscal')).toBe('/categorias/fiscal');
+        expect(await canonical('fiscal', '2')).toBe('/categorias/fiscal?page=2');
+        expect(await canonical('resoluci%C3%B3n')).toBe('/categorias/resoluci%C3%B3n');
     });
 });

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getStateSeo } from '@/lib/states';
+import { getStateSeo, stateSlugOf } from '@/lib/states';
 import { OG_CARD } from '@/lib/og-card';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -15,7 +15,8 @@ export async function generateMetadata({
     params: Promise<{ state: string }>;
 }): Promise<Metadata> {
     const { state } = await params;
-    const slug = decodeURIComponent(state);
+    const named = decodeURIComponent(state);
+    const slug = stateSlugOf(named) ?? named;
     const { title, description } = getStateSeo(slug);
     const url = `${SITE_URL}/estados/${encodeURIComponent(slug)}`;
 

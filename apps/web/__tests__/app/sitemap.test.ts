@@ -33,6 +33,16 @@ describe('app/sitemap', () => {
     expect(urls).toContain(`https://tezca.mx/leyes/${encodeURIComponent('ley federal/del trabajo')}`);
   });
 
+  it('lists the seven categories that have a page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ count: 1, results: [{ id: 'cpeum' }] })));
+    const categories = (await sitemap()).map((entry) => entry.url).filter((url) => url.includes('/categorias/'));
+    expect(categories).toEqual(
+      ['civil', 'penal', 'mercantil', 'fiscal', 'laboral', 'administrativo', 'constitucional'].map(
+        (slug) => `https://tezca.mx/categorias/${slug}`,
+      ),
+    );
+  });
+
   it('takes each law page\'s lastModified from /law-index/', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({
@@ -50,7 +60,8 @@ describe('app/sitemap', () => {
     expect(byUrl.get('https://tezca.mx/leyes/cpeum')?.lastModified).toEqual(
       new Date('2026-11-20T08:15:00Z'),
     );
-    expect(byUrl.get('https://tezca.mx/leyes/lft')?.lastModified).toBeInstanceOf(Date);
+    expect(byUrl.get('https://tezca.mx/leyes/lft')?.lastModified).toBeUndefined();
+    expect(byUrl.get('https://tezca.mx/terminos')?.lastModified).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(/\/law-index\/$/);
   });

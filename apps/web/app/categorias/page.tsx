@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Card, CardContent } from '@tezca/ui';
 import type { Metadata } from 'next';
-import { API_BASE_URL } from '@/lib/config';
+import { apiCategoryNames } from '@/lib/categories';
 import { OG_CARD } from '@/lib/og-card';
+import { readShared } from '@/lib/shared-read';
 
 export function generateMetadata(): Metadata {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -199,18 +200,6 @@ interface APICategory {
   label: string;
 }
 
-async function fetchCategories(): Promise<APICategory[]> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/categories/`, {
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
-  }
-}
-
 /**
  * CategoriesIndexPage — server component listing all legal categories.
  *
@@ -227,10 +216,14 @@ export default async function CategoriesIndexPage({
   const t = content[lang];
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
-  const apiCategories = await fetchCategories();
+  const apiCategories = (await readShared<APICategory[]>('/categories/')) ?? [];
 
   // Build counts map from API data
   const countsMap = new Map(apiCategories.map((c) => [c.category, c.count]));
+  const countOf = (slug: string): number | null => {
+    const counts = apiCategoryNames(slug).flatMap((name) => countsMap.get(name) ?? []);
+    return counts.length > 0 ? counts.reduce((sum, count) => sum + count, 0) : null;
+  };
 
   // Only show the 7 curated legal domain categories
   const knownKeys = Object.keys(CATEGORY_META);
@@ -311,7 +304,7 @@ export default async function CategoriesIndexPage({
                 key={slug}
                 slug={slug}
                 meta={meta}
-                count={countsMap.get(slug) ?? null}
+                count={countOf(slug)}
                 lang={lang}
                 viewLabel={t.viewCategory}
                 lawsLabel={t.laws}
