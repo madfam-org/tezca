@@ -32,20 +32,27 @@ _BLOCKED_NETWORKS = [
     ipaddress.ip_network("198.18.0.0/15"),
     ipaddress.ip_network("198.51.100.0/24"),
     ipaddress.ip_network("203.0.113.0/24"),
+    ipaddress.ip_network("224.0.0.0/4"),
     ipaddress.ip_network("240.0.0.0/4"),
     # IPv6
+    ipaddress.ip_network("::/128"),
     ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("64:ff9b::/96"),
+    ipaddress.ip_network("64:ff9b:1::/48"),
+    ipaddress.ip_network("2002::/16"),
     ipaddress.ip_network("fc00::/7"),
     ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("ff00::/8"),
 ]
 
 
-def _is_private_ip(ip_str: str) -> bool:
+def is_blocked_address(ip_str: str) -> bool:
     """Check if an IP address falls within blocked private/reserved ranges."""
     try:
         addr = ipaddress.ip_address(ip_str)
     except ValueError:
         return True  # Unparseable = reject
+    addr = getattr(addr, "ipv4_mapped", None) or addr
     return any(addr in net for net in _BLOCKED_NETWORKS)
 
 
@@ -81,7 +88,7 @@ def validate_webhook_url(url: str) -> None:
     # Check all resolved IPs against blocked ranges
     for family, _, _, _, sockaddr in addrinfo:
         ip_str = sockaddr[0]
-        if _is_private_ip(ip_str):
+        if is_blocked_address(ip_str):
             raise UnsafeURLError(
                 f"Webhook URL resolves to private/reserved IP: {ip_str}"
             )

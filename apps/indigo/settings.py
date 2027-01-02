@@ -69,6 +69,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "apps.api.middleware.combined_auth.CombinedAuthentication",
     ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "apps.api.key_subjects.KeySubjects",
+    ],
     "DEFAULT_THROTTLE_CLASSES": [
         "apps.api.tier_throttles.TieredRateThrottle",
     ],
@@ -280,6 +283,11 @@ JANUA_AUDIENCE = os.environ.get("JANUA_AUDIENCE", "tezca-api")
 TEZCA_ADMIN_USER_IDS = set(
     filter(None, os.environ.get("TEZCA_ADMIN_USER_IDS", "").split(","))
 )
+
+# ── Caller's address ─────────────────────────────────────────────────
+# The header in which the edge puts a caller's address (client_address.py).
+# Empty when no edge in front of the API sets one.
+CLIENT_ADDRESS_HEADER = os.environ.get("CLIENT_ADDRESS_HEADER", "CF-Connecting-IP")
 
 # ── Deployment Mode ──────────────────────────────────────────────────
 TEZCA_DEPLOYMENT = os.environ.get("TEZCA_DEPLOYMENT", "self-hosted")

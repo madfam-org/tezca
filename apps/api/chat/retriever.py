@@ -52,11 +52,13 @@ def retrieve(
     *,
     top_k: int = 5,
     snippet_max_chars: int = 800,
+    key_filter: Optional[dict] = None,
 ) -> List[RetrievedSnippet]:
     """BM25 retrieval against the ``articles`` index.
 
     Returns up to ``top_k`` snippets, each truncated to
     ``snippet_max_chars`` so the system-prompt context stays bounded.
+    ``key_filter`` narrows them to the subjects of the caller's key.
     On ES failure returns ``[]`` — the caller handles the empty case.
     """
     if not query or not query.strip():
@@ -73,6 +75,9 @@ def retrieve(
         },
         "_source": ["law_id", "law_name", "article_id", "text"],
     }
+
+    if key_filter:
+        body["query"] = {"bool": {"must": [body["query"]], "filter": [key_filter]}}
 
     try:
         response = es_client.search(index=INDEX_NAME, body=body)

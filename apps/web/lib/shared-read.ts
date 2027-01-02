@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { INTERNAL_API_URL } from '@/lib/config';
-import { clientAddress } from '@/lib/law-text';
+import { clientAddress, headersForReader } from '@/lib/law-text';
 
 /**
  * An API answer that is the same for every reader, asked for while a page is
@@ -32,7 +32,7 @@ export async function readShared<T>(path: string): Promise<T | null> {
     const res = await fetch(`${INTERNAL_API_URL}${path}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: 'application/json', ...(address && { 'X-Forwarded-For': address }) },
+      headers: headersForReader(address),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as T;

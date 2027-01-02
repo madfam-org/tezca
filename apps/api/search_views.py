@@ -17,6 +17,7 @@ from .constants import (
     law_state_filter,
     law_status_filter,
 )
+from .key_subjects import article_filter
 from .law_dates import ONLY_DATED, known_publication_date, sort_by_publication_date
 from .models import Law
 from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
@@ -138,7 +139,8 @@ class SearchView(APIView):
             ]
 
             # Add filter clauses
-            filter_clauses = []
+            key_filter = article_filter(request)
+            filter_clauses = [key_filter] if key_filter else []
 
             # Domain filter (uses domains field in ES)
             domain = request.query_params.get("domain")

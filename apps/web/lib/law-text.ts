@@ -18,8 +18,9 @@
  *
  * - The server asks `/laws/<id>/articles/` **on the visitor's behalf**: it
  *   passes the visitor's address in `X-Forwarded-For`, which is what the API's
- *   limit counts by. The read then spends the visitor's own allowance, exactly
- *   as the same request from their browser did. It raises nobody's limit.
+ *   limit counts by, and the site's origin, as the visitor's browser does. The
+ *   read then spends the visitor's allowance for the site, exactly as the same
+ *   request from their browser did. It raises nobody's limit.
  * - What comes back is kept in memory for `TEXT_TTL_MS`, up to
  *   `CACHE_CHARS_MAX` characters in all, least recently used first out. A law
  *   in the cache costs no request and no allowance.
@@ -63,6 +64,9 @@ export interface ServedLawText {
 export type LawTextRead =
   | { kind: 'found'; text: ServedLawText }
   | { kind: 'unavailable'; reason: string };
+
+/** The origin that the visitor's browser would name. */
+const SITE_ORIGIN = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx').origin;
 
 /** How long a law's text is served from memory before it is asked for again. */
 export const TEXT_TTL_MS = 60 * 60 * 1000;
@@ -155,15 +159,12 @@ function forget(lawId: string): void {
 
 async function ask(apiUrl: string, lawId: string, clientAddress: string | null, deps: Deps): Promise<LawTextRead> {
   const url = `${apiUrl}/laws/${encodeURIComponent(lawId)}/articles/`;
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (clientAddress) headers['X-Forwarded-For'] = clientAddress;
-
   let reason: string;
   try {
     const res = await deps.fetchImpl(url, {
       cache: 'no-store',
       signal: AbortSignal.timeout(TEXT_TIMEOUT_MS),
-      headers,
+      headers: headersForReader(clientAddress),
     });
     if (res.ok) {
       const text = parseLawText(await res.json());
@@ -232,6 +233,14 @@ function isPublicAddress(value: string): boolean {
     return !(lower === '::1' || lower === '::' || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower));
   }
   return false;
+}
+
+/** What a read for the page being served sends, so that it is counted as the visitor's own. */
+export function headersForReader(address: string | null): Record<string, string> {
+  return {
+    Accept: 'application/json',
+    ...(address && { Origin: SITE_ORIGIN, 'X-Forwarded-For': address }),
+  };
 }
 
 /**

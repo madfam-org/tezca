@@ -129,18 +129,20 @@ describe('lib/law-text', () => {
       expect(calls[0].url).toBe(`${API}/laws/ley%20federal%2F2/articles/`);
     });
 
-    // The API counts by address. The read must spend the visitor's allowance,
-    // not the web server's, which every visitor and crawler would share.
+    // The API counts by address. The read must spend the visitor's allowance for
+    // the site, not the web server's, which every visitor and crawler would share.
     it('asks on the visitor\'s behalf', async () => {
       const { fetchImpl, calls } = apiStub(() => Response.json(articlesBody(1)));
       await readLawText(API, 'cpeum', '203.0.113.9', { fetchImpl, now });
       expect(calls[0].headers['X-Forwarded-For']).toBe('203.0.113.9');
+      expect(calls[0].headers.Origin).toBe('https://tezca.mx');
     });
 
     it('sends no visitor address when it has none', async () => {
       const { fetchImpl, calls } = apiStub(() => Response.json(articlesBody(1)));
       await readLawText(API, 'cpeum', null, { fetchImpl, now });
       expect(calls[0].headers).not.toHaveProperty('X-Forwarded-For');
+      expect(calls[0].headers).not.toHaveProperty('Origin');
     });
 
     it('serves a law it holds without asking again, whoever asks', async () => {

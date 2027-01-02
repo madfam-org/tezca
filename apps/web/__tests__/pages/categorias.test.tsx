@@ -214,6 +214,7 @@ describe('CategoryDetailPage (/categorias/<area>)', () => {
         const [url, init] = mockFetch.mock.calls[0];
         expect(url).toContain('/laws/?category=laboral,labor&page=1&');
         expect(init.headers['X-Forwarded-For']).toBe('203.0.113.7');
+        expect(init.headers.Origin).toBe('https://tezca.mx');
     });
 
     it('asks once for all readers, and keeps the last answer when a refresh fails', async () => {

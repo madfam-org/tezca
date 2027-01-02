@@ -135,6 +135,7 @@ class TestDeliverWebhook:
             hashed_key=hashed,
             name="Task Test Key",
             owner_email="task@example.com",
+            tier="institutional",
         )
         self.sub = WebhookSubscription.objects.create(
             api_key=self.api_key,
@@ -143,7 +144,7 @@ class TestDeliverWebhook:
             secret="test_secret_value",
         )
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_successful_delivery(self, mock_post):
         """Successful delivery resets failure_count and updates last_triggered_at."""
         mock_response = MagicMock()
@@ -159,7 +160,7 @@ class TestDeliverWebhook:
         assert self.sub.failure_count == 0
         assert self.sub.last_triggered_at is not None
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_hmac_signature_format(self, mock_post):
         """Payload is signed with sha256= prefix."""
         mock_response = MagicMock()
@@ -183,7 +184,7 @@ class TestDeliverWebhook:
         ).hexdigest()
         assert headers["X-Tezca-Signature"] == f"sha256={expected}"
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_skips_inactive_subscription(self, mock_post):
         """Inactive subscription is silently skipped."""
         self.sub.is_active = False
@@ -202,7 +203,7 @@ class TestDeliverWebhook:
         # Should not raise
         deliver_webhook(99999, "law.updated", {"law_id": "test"})
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_increments_failure_count_on_error(self, mock_post):
         """Connection error increments failure_count."""
         mock_post.side_effect = req_lib.ConnectionError("refused")
@@ -218,7 +219,7 @@ class TestDeliverWebhook:
         self.sub.refresh_from_db()
         assert self.sub.failure_count == 1
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_http_error_increments_failure(self, mock_post):
         """HTTP 500 from receiver increments failure count."""
         mock_response = MagicMock()
@@ -236,7 +237,7 @@ class TestDeliverWebhook:
         self.sub.refresh_from_db()
         assert self.sub.failure_count == 1
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_auto_disables_after_max_failures(self, mock_post):
         """Subscription is auto-disabled after 10 consecutive failures."""
         mock_post.side_effect = req_lib.ConnectionError("refused")
@@ -252,7 +253,7 @@ class TestDeliverWebhook:
         assert self.sub.failure_count >= 10
         assert self.sub.is_active is False
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_user_agent_header(self, mock_post):
         """Webhook requests include Tezca-Webhooks User-Agent."""
         mock_response = MagicMock()
