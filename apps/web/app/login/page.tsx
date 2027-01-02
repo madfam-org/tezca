@@ -8,9 +8,13 @@ import { useSearchParams, useRouter } from 'next/navigation';
 // JanuaProvider, so no januaClient prop is needed.
 import { SignIn, SignUp } from '@janua/nextjs';
 import { useLang } from '@/components/providers/LanguageContext';
+import { FormNotice } from '@/components/privacy/FormNotice';
 import { useAuth } from '@/components/providers/AuthContext';
 import { trackEvent } from '@/lib/analytics/posthog';
 import { safeReturnPath } from '@/lib/return-path';
+
+/** The library's own defaults, /terms and /privacy, are not pages of this site. */
+const LEGAL_PAGES = { termsUrl: '/terminos', privacyUrl: '/privacidad' };
 
 const content = {
     es: {
@@ -93,14 +97,17 @@ function LoginForm() {
                             // (live provider list is empty), so hide their dead buttons.
                             socialProviders={{ google: false, github: false, microsoft: false, apple: false }}
                             showRememberMe={false}
+                            {...LEGAL_PAGES}
                         />
                     ) : (
                         <SignUp
                             onSuccess={afterAuth}
                             redirectTo={redirectTo}
                             socialProviders={{ google: false, github: false, microsoft: false, apple: false }}
+                            {...LEGAL_PAGES}
                         />
                     )}
+                    {mode === 'signup' && <FormNotice kind="account" className="mt-4" />}
 
                     <div className="mt-4 text-center">
                         <button

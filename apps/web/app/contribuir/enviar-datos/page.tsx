@@ -6,6 +6,7 @@ import { ArrowLeft, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Card, CardContent, Button, Input, Label, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@tezca/ui';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { API_BASE_URL } from '@/lib/config';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 const dataTypeOptions = [
   { value: 'federal', es: 'Federal', en: 'Federal', nah: 'Federal' },
@@ -357,6 +358,8 @@ export default function EnviarDatosPage() {
               </SelectContent>
             </Select>
           </div>
+
+          <FormNotice kind="contribution" />
 
           {/* Submit */}
           <Button
