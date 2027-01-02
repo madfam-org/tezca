@@ -101,6 +101,13 @@ spec:
             - containerPort: 9464
               name: metrics
               protocol: TCP
+          # Signing secrets of webhook subscriptions, one variable for each.
+          # Only `subscribe_webhook` reads them, in a one-off job, which copies
+          # this container's environment. Optional: the API does without it.
+          envFrom:
+            - secretRef:
+                name: tezca-webhook-secrets
+                optional: true
           env:
             - name: DJANGO_SECRET_KEY
               valueFrom:

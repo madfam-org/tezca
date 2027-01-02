@@ -32,6 +32,7 @@ PRINTED = {
     "ñ between n and o": "129-N 129-Ñ 129-O",
     "a second article with the same number": "1 1-dup1 1-dup2 1-dup10 2",
     "provisions numbered with a word": "PRIMERO SEGUNDO TERCERO SÉPTIMO DÉCIMO",
+    "an agreement of one article": "ÚNICO T-1 T-2",
     "transitory articles last, by block": "2 10 100 T-1 T-2 T-10 T-10-dup1 T-R2-1"
     " T-R2-2 T-R10-1 full_text",
 }

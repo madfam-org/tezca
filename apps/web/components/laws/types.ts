@@ -27,6 +27,9 @@ export interface LawDetailData {
     law: Law;
     version: LawVersion;
     versions: LawVersion[];
+    /** The first page of the law's articles. */
     articles: Article[];
+    /** Every article id of the law, in order, on whatever page it is. */
+    articleIds: string[];
     total: number;
 }

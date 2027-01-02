@@ -46,6 +46,8 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:3001"
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
+# Without this the browser hides from the site how long a limited reader must wait.
+CORS_EXPOSE_HEADERS = ["Retry-After"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

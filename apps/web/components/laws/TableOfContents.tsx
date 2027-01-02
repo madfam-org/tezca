@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Article } from './types';
+import type { Article as FullArticle } from './types';
 import { ScrollText, ChevronRight, ChevronDown, List } from 'lucide-react';
 import { cn } from "@tezca/lib";
 import { Button } from "@tezca/ui";
@@ -45,6 +45,9 @@ const content = {
         treeView: 'Tlachializtli cuahuitl',
     },
 };
+
+/** The list needs only the ids, so it can name articles whose text is not loaded. */
+type Article = Pick<FullArticle, 'article_id'>;
 
 interface StructureNode {
     label: string;
@@ -156,7 +159,7 @@ export function TableOfContents({
     };
 
     return (
-        <nav className="h-full flex flex-col" aria-label={t.navLabel}>
+        <nav className="h-full min-h-0 flex flex-col" aria-label={t.navLabel}>
             <div className="flex items-center gap-2 pb-4 mb-2 border-b">
                 <ScrollText className="w-5 h-5 text-muted-foreground" />
                 <h2 className="font-semibold">{t.heading}</h2>

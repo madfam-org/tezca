@@ -57,7 +57,12 @@ class LawArticlesSchema(serializers.Serializer):
     law_id = serializers.CharField()
     law_name = serializers.CharField()
     total = serializers.IntegerField()
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
     articles = ArticleSchema(many=True)
+    # Every article id of the law, in order. Only when the law takes more than
+    # one page: page n holds the ids from (n - 1) * page_size.
+    article_ids = serializers.ListField(child=serializers.CharField(), required=False)
     degraded = serializers.BooleanField(required=False)
 
 
@@ -140,6 +145,7 @@ class SearchResultSchema(serializers.Serializer):
     score = serializers.FloatField(allow_null=True)
     tier = serializers.CharField(allow_null=True)
     law_type = serializers.CharField(allow_null=True)
+    status = serializers.CharField(allow_null=True)
     state = serializers.CharField(allow_null=True)
     municipality = serializers.CharField(allow_null=True)
     hierarchy = serializers.ListField(child=serializers.CharField(), default=[])
@@ -162,13 +168,17 @@ SEARCH_PARAMETERS = [
         "jurisdiction", str, description="Comma-separated: federal,state,municipal"
     ),
     OpenApiParameter("category", str, description="Law category filter"),
-    OpenApiParameter("state", str, description="State name filter"),
+    OpenApiParameter(
+        "state",
+        str,
+        description="State name filter. Municipal laws are stored without their state",
+    ),
     OpenApiParameter("municipality", str, description="Municipality name filter"),
     OpenApiParameter(
         "status",
         str,
         description="Law status filter",
-        enum=["all", "vigente", "abrogado"],
+        enum=["all", "vigente", "abrogada"],
     ),
     OpenApiParameter(
         "sort",
@@ -190,7 +200,11 @@ SEARCH_PARAMETERS = [
         description="Filter by law type",
         enum=["all", "legislative", "non_legislative"],
     ),
-    OpenApiParameter("page", int, description="Page number (default: 1)"),
+    OpenApiParameter(
+        "page",
+        int,
+        description="Page number (default: 1). Only the first 10,000 results can be read",
+    ),
     OpenApiParameter("page_size", int, description="Results per page (default: 10)"),
 ]
 
