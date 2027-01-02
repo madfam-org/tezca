@@ -114,7 +114,7 @@ export function KeyboardShortcuts({
             {/* Floating hint button */}
             <button
                 onClick={() => setShowPanel((prev) => !prev)}
-                className="fixed bottom-20 right-4 z-30 rounded-full bg-card border shadow-lg p-2.5 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors hidden lg:inline-flex"
+                className="fixed bottom-20 right-4 z-30 rounded-full bg-card border shadow-lg p-2.5 min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground transition-colors hidden lg:inline-flex"
                 aria-label={t.toggle}
                 title={t.toggle}
             >

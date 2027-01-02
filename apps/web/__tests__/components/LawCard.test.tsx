@@ -33,6 +33,16 @@ describe('LawCard', () => {
         expect(screen.getByText('Ley de Amparo')).toBeInTheDocument();
     });
 
+    it('explains the box that compares only where it is asked to', () => {
+        const hint = 'Selecciona leyes para compararlas';
+        const { unmount } = renderWithLang(<LawCard law={mockLaw} />);
+        expect(screen.queryByText(hint)).not.toBeInTheDocument();
+        unmount();
+
+        renderWithLang(<LawCard law={mockLaw} showHint />);
+        expect(screen.getByText(hint)).toBeInTheDocument();
+    });
+
     it('renders grade badge', () => {
         renderWithLang(<LawCard law={mockLaw} />);
         expect(screen.getByText('Grado A')).toBeInTheDocument();

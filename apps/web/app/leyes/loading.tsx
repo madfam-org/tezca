@@ -2,7 +2,7 @@ export default function LawsLoading() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header skeleton */}
-      <div className="bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-xl">
+      <div className="title-band bg-primary text-primary-foreground shadow-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="h-10 w-64 bg-white/20 rounded mb-2 animate-pulse" />
           <div className="h-6 w-96 bg-white/10 rounded animate-pulse" />

@@ -242,13 +242,13 @@ export function TierGate({
         return (
             <div className={`rounded-lg border border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 p-4 ${className}`}>
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="flex w-full items-center gap-3 flex-1 min-w-0">
                         <div className="rounded-full bg-primary/10 p-2 shrink-0">
                             <Lock className="h-4 w-4 text-primary" />
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium">{title}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                            <p className="text-xs text-muted-foreground mt-0.5 sm:truncate">
                                 {feature ?? subtitle}
                             </p>
                         </div>
@@ -274,7 +274,7 @@ export function TierGate({
 
     if (variant === 'card') {
         return (
-            <Card className={`border-primary/20 overflow-hidden ${className}`}>
+            <Card className={`relative border-primary/20 overflow-hidden ${className}`}>
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 pointer-events-none" />
                 <CardContent className="relative p-6 sm:p-8 text-center">
                     <div className="mx-auto rounded-full bg-primary/10 p-3 w-fit mb-4">
