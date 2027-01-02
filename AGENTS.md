@@ -220,6 +220,10 @@ python manage.py ingest_rmf_rules --dry-run --source-dir <dir>          # parse 
 LOCAL_LEGAL_DATA_OPS=yes python manage.py ingest_rmf_rules --only <key>  # then index_laws --law-id rmf_<year>
 python3 scripts/check_sat_rmf_compilations.py                          # SAT page vs manifest (run off-cluster)
 
+# STPS agreements on training, article by article from the DOF (pinned text, all or nothing)
+python manage.py ingest_stps_acuerdos --dry-run --source-dir tests/fixtures/dof  # read + check only
+LOCAL_LEGAL_DATA_OPS=yes python manage.py ingest_stps_acuerdos                   # then index_laws --law-id <id>
+
 # Law registry vs the Chamber of Deputies' index (read-only, two pages, run off-cluster)
 python3 scripts/check_registry_index.py
 
@@ -633,6 +637,8 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/management/commands/ingest_rmf.py` | Upserts RMF catalog into `Law` + `LawVersion` (sister to `ingest_non_legislative_laws`) |
 | `apps/parsers/rmf/` | RMF rule-by-rule parser: styled PDF lines (`lines.py`), pure segmenter (`segmenter.py`), AKN writer (`akn.py`), pinned source manifests (`manifests/`) |
 | `apps/api/management/commands/ingest_rmf_rules.py` | Hash-verified RMF ingest → dated LawVersions + AKN (R2-synced); see `docs/runbooks/rmf-rule-ingestion.md` |
+| `apps/parsers/dof_acuerdo.py` | Reads an «acuerdo» of the DOF into articles, word for word. An article opens only with the next number of its series, so quoted articles stay inside the one that quotes them; `problems()` says what was lost |
+| `apps/api/management/commands/ingest_stps_acuerdos.py` | Loads the four STPS agreements on training pinned in `apps/scraper/federal/stps_acuerdos.py` (articles and fingerprint of the text); see `docs/runbooks/stps-training-agreements.md` |
 | `apps/api/management/commands/remove_law_id.py` | Takes a retired or wrongly named law id out of Postgres and Elasticsearch, and moves what was attached to the kept id. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; see `docs/runbooks/registry-law-identity.md` |
 | `apps/api/management/commands/load_law_texts.py` | Gives a text to laws that serve no numbered article (a name only, or only transitorios), from a zip of `<law_id>.txt` in storage. Dry run by default; `--apply` needs `LOCAL_LEGAL_DATA_OPS=yes`; `--undo` puts back what was there; `--replace-articles` only for the 25 records the runbook lists; see `docs/runbooks/state-laws-without-text.md` |
 | `apps/api/law_dates.py` | 2023-01-01 is the filler of laws without a date. Anything that leaves the API passes the date through `known_publication_date`; ingests write versions with `get_or_create_version` |

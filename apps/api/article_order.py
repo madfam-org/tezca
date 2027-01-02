@@ -7,7 +7,7 @@ gives the order of the law instead:
 * the law's own articles by number, «7o» before «7-BIS»;
 * after a number, in this order: further numbers («58-2»), Latin suffixes by
   their value (Bis, Ter, Quáter…), letters («1-A», «1-A-Bis», «1-B»);
-* provisions numbered with a word («PRIMERO», «Segunda»), masculine first;
+* provisions numbered with a word («PRIMERO», «Segunda», «ÚNICO»), masculine first;
 * transitory articles (``T-3``, then ``T-R2-1`` block by block);
 * anything else, such as ``full_text``.
 
@@ -118,6 +118,8 @@ def article_sort_key(article_id):
     if match := _TRANSITORY_RE.match(text):
         number = (int(match.group(1) or 1), int(match.group(2)))
         return (_TRANSITORY, number, _suffix(match.group(3)), duplicate, original)
+    if text in ("unico", "unica"):
+        return (_WORD, (text.endswith("a"), 1), (), duplicate, original)
     if ordinal := ordinal_to_number(text.upper()):
         return (_WORD, (text.endswith("a"), ordinal), (), duplicate, original)
     return (_OTHER, tuple(natural_sort_key(text)), (), duplicate, original)

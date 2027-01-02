@@ -215,7 +215,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
 
     return (
         <div className="min-h-screen bg-background flex flex-col">
-            <LawHeader law={data.law} version={data.version} />
+            <LawHeader law={data.law} version={data.version} onlyVersion={data.versions.length === 1} />
 
             <div className="container mx-auto flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 px-4 sm:px-6 py-6 sm:py-8 flex-1">
                 {/* Left sidebar: TOC */}
