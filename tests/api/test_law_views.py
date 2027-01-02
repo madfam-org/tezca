@@ -534,6 +534,28 @@ class TestLawArticlesEdgeCases:
         assert pages == [ordered[:10], ordered[10:20], ordered[20:], []]
 
     @patch("apps.api.law_views.es_client")
+    def test_a_long_law_says_where_each_article_is(self, mock_es):
+        """Articles 539 and 994 of the labour law are past the first page of 500."""
+        ordered = [str(n) for n in range(1, 1011)] + ["T-1"]
+        self._index(mock_es, ordered)
+        url = reverse("law-articles", args=[self.law.official_id])
+
+        first = self.client.get(url).json()
+        page = first["article_ids"].index("994") // first["page_size"] + 1
+        holder = self.client.get(url, {"page": page}).json()
+
+        assert first["article_ids"] == holder["article_ids"] == ordered
+        assert page == 2
+        assert "994" in [a["article_id"] for a in holder["articles"]]
+
+    @patch("apps.api.law_views.es_client")
+    def test_a_law_of_one_page_does_not_repeat_its_ids(self, mock_es):
+        self._index(mock_es, ["1", "2", "3"])
+        url = reverse("law-articles", args=[self.law.official_id])
+
+        assert "article_ids" not in self.client.get(url).json()
+
+    @patch("apps.api.law_views.es_client")
     def test_es_connection_error_returns_degraded(self, mock_es):
         """law_articles returns 200 with degraded=True when ES is down."""
         mock_es.count.side_effect = ConnectionTimeout("timeout")

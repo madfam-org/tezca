@@ -139,6 +139,8 @@ export interface LawArticleResponse {
     law_name: string;
     total: number;
     articles: LawArticle[];
+    /** Every article id of the law, in order: only when it takes more than one page. */
+    article_ids?: string[];
     degraded?: boolean;
 }
 

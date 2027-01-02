@@ -57,6 +57,7 @@ export const LawArticleResponseSchema = z.object({
     law_name: z.string(),
     total: z.number(),
     articles: z.array(LawArticleSchema),
+    article_ids: z.array(z.string()).optional(),
     degraded: z.boolean().optional(),
 });
 
