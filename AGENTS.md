@@ -308,7 +308,7 @@ Tezca is a generic multi-tenant platform. The codebase must NEVER contain:
 
 All integrations happen through standard, client-agnostic mechanisms:
 - **API Keys** (`tzk_*`) — provisioned via `provision_api_key` command, scoped by tier/domains/scopes
-- **Webhooks** — any subscriber can register via `/api/v1/webhooks/`, receives HMAC-signed events. Supports `domain_filter` (by category) and `law_id_filter` (by specific law official_id). SSRF-protected: URLs validated against private/reserved IPs at creation and delivery time. Payloads include `law_type` and `domains` for consumer-side routing
+- **Webhooks** — any subscriber can register via `/api/v1/webhooks/`, receives HMAC-signed events. Supports `domain_filter` (by category) and `law_id_filter` (by specific law official_id). SSRF-protected: URLs validated against private/reserved IPs at creation and delivery time. Payloads include `law_type` and `domains` for consumer-side routing. To subscribe one of our own services without anybody reading the secret, see [`docs/guides/WEBHOOK_SUBSCRIPTIONS.md`](docs/guides/WEBHOOK_SUBSCRIPTIONS.md)
 - **REST API** — standard endpoints, rate-limited by tier
 - **Django signals** — `post_save` on `Law`/`LawVersion` triggers generic `dispatch_webhook_event()`
 
@@ -565,6 +565,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/config.py` | ES_HOST, INDEX_NAME, es_client singleton |
 | `apps/api/constants.py` | KNOWN_STATES (32 states), DOMAIN_MAP (generic + SCIAN 2023-aligned + consumer-facing: training, customs, safety). Used for composite domain expansion (e.g. `manufacturing` → `["labor", "administrative", "commercial"]`). The `Law.domains` JSONField is the canonical source for legal branch classification; `Law.category` stores document type (`ley`, `acuerdo`, `reglamento`, etc.) |
 | `apps/api/management/commands/provision_api_key.py` | CLI API key provisioning |
+| `apps/api/management/commands/subscribe_webhook.py` | Webhook subscription with a secret read from the environment and never printed; `resend_law_version.py` sends it a real message |
 | `apps/api/middleware/admin_permission.py` | `IsTezcaAdmin` permission (JWT `is_admin` claim or user ID allow-list) |
 | `apps/api/tier_permissions.py` | Single source of truth for tier naming, ranking, format access, rate limits. Re-exports `RequireTier`, `RequireFeature`, `check_feature`, `get_effective_tier` from middleware |
 | `apps/api/middleware/tier_permissions.py` | `RequireTier` (rank-based), `RequireFeature` (feature-flag-based), `get_effective_tier()` (self-hosted cap) |
