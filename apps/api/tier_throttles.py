@@ -5,6 +5,8 @@ Tier-aware rate limiter that respects the user's API key tier.
 """
 
 import logging
+import math
+import time
 
 from django.core.cache import cache
 from rest_framework.throttling import BaseThrottle
@@ -89,9 +91,17 @@ class TieredRateThrottle(BaseThrottle):
         except ValueError:
             # Key doesn't exist yet — set it with expiry
             cache.set(key, 1, window)
+            cache.set(f"{key}:until", time.time() + window, window)
             return True
         return count <= limit
 
     def _get_wait(self, key: str, window: int) -> int:
-        ttl = cache.ttl(key) if hasattr(cache, "ttl") else window
-        return max(ttl, 1)
+        """Seconds until the window ends.
+
+        Django's cache cannot say how long a key has left, so the end of the
+        window is stored beside its counter.
+        """
+        until = cache.get(f"{key}:until")
+        if until is None:
+            return window
+        return min(max(math.ceil(until - time.time()), 1), window)

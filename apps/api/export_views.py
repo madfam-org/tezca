@@ -27,6 +27,7 @@ from . import posthog_analytics
 from .article_order import article_sort_key
 from .config import INDEX_NAME, es_client
 from .export_throttles import check_export_quota, log_export
+from .law_dates import latest_publication_date
 from .models import Law
 from .tier_permissions import EXPORT_HOURLY_LIMITS as TIER_LIMITS
 from .tier_permissions import (
@@ -192,10 +193,8 @@ def _safe_filename(law_id: str) -> str:
 
 def _law_context(law: Law, articles: list[dict]) -> dict:
     """Build common context dict for templates."""
-    latest_version = law.versions.order_by("-publication_date").first()
-    pub_date = None
-    if latest_version and latest_version.publication_date:
-        pub_date = latest_version.publication_date.strftime("%d de %B de %Y")
+    published = latest_publication_date(law)
+    pub_date = published.strftime("%d de %B de %Y") if published else None
 
     state = None
     if law.tier == "state" and "_" in law.official_id:
@@ -249,9 +248,8 @@ def export_txt(request, law_id):
     if law.status:
         lines.append(f"Estado: {law.status}")
 
-    latest_version = law.versions.order_by("-publication_date").first()
-    if latest_version and latest_version.publication_date:
-        lines.append(f"Publicado: {latest_version.publication_date}")
+    if published := latest_publication_date(law):
+        lines.append(f"Publicado: {published}")
 
     lines.append(f"Artículos: {len(articles)}")
     lines.append("")
@@ -463,9 +461,8 @@ def export_docx(request, law_id):
         meta_parts.append(f"Estado: {law.status}")
     meta_parts.append(f"Artículos: {len(articles)}")
 
-    latest_version = law.versions.order_by("-publication_date").first()
-    if latest_version and latest_version.publication_date:
-        meta_parts.append(f"Publicado: {latest_version.publication_date}")
+    if published := latest_publication_date(law):
+        meta_parts.append(f"Publicado: {published}")
 
     meta_para = doc.add_paragraph(" | ".join(meta_parts))
     meta_para.alignment = 1
@@ -652,10 +649,8 @@ def export_json(request, law_id):
     if not articles:
         return Response({"error": "No articles found for this law."}, status=404)
 
-    latest_version = law.versions.order_by("-publication_date").first()
-    pub_date = None
-    if latest_version and latest_version.publication_date:
-        pub_date = str(latest_version.publication_date)
+    published = latest_publication_date(law)
+    pub_date = str(published) if published else None
 
     data = {
         "meta": {

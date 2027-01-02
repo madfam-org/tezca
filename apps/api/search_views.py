@@ -11,13 +11,45 @@ from rest_framework.views import APIView
 
 from . import posthog_analytics
 from .config import INDEX_NAME, es_client
-from .constants import DOMAIN_MAP
+from .constants import (
+    DOMAIN_MAP,
+    law_category_filter,
+    law_state_filter,
+    law_status_filter,
+)
+from .law_dates import ONLY_DATED, known_publication_date, sort_by_publication_date
+from .models import Law
 from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 
 logger = logging.getLogger(__name__)
 
 # Characters of a law served whole («full_text») that a search result carries.
 SEARCH_WHOLE_TEXT_MAX = 50_000
+
+# Elasticsearch does not read past this many results (`index.max_result_window`,
+# at its default): it answers an error.
+SEARCH_RESULT_WINDOW = 10_000
+
+# What is left of the score of a law that is no longer in force. Measured in
+# production on 2027-01-01 with 13 searches: at 0.3 the law that took its place
+# comes first, and the repealed one still shows near the top when its own name is
+# searched; at 0.5 it still fills the first page; at 0.1 it cannot be found.
+REPEALED_SCORE_FACTOR = 0.3
+
+
+def _lower_repealed(query):
+    """The same query, with the laws no longer in force further down."""
+    return {
+        "boosting": {
+            "positive": query,
+            "negative": {
+                "terms": {
+                    "status": [Law.Status.ABROGADA.value, Law.Status.DEROGADA.value]
+                }
+            },
+            "negative_boost": REPEALED_SCORE_FACTOR,
+        }
+    }
 
 
 def _log_search_query(query, filters, result_count, response_time_ms):
@@ -118,7 +150,11 @@ class SearchView(APIView):
 
             # Category filter (supports comma-separated)
             if category and category != "all":
-                cats = [c.strip() for c in category.split(",") if c.strip()]
+                cats = [
+                    law_category_filter(c.strip())
+                    for c in category.split(",")
+                    if c.strip()
+                ]
                 if len(cats) > 1:
                     filter_clauses.append({"terms": {"category": cats}})
                 else:
@@ -158,12 +194,12 @@ class SearchView(APIView):
             if structural_chapter:
                 filter_clauses.append({"match": {"chapter": structural_chapter}})
 
-            # State filter
+            # State filter. Municipal laws are stored without their state.
             state_filter = request.query_params.get("state", None)
             if state_filter and state_filter != "all":
-                # State ID prefix (e.g., "Colima" -> "colima_")
-                prefix = f"{state_filter.lower()}_"
-                filter_clauses.append({"prefix": {"law_id": prefix}})
+                filter_clauses.append(
+                    {"term": {"state": law_state_filter(state_filter)}}
+                )
 
             # Date Range Filter
             date_range = request.query_params.get("date_range", None)
@@ -173,6 +209,7 @@ class SearchView(APIView):
                 from django.utils import timezone
 
                 now = timezone.now()
+                filter_clauses.append(ONLY_DATED)
 
                 if date_range == "this_year":
                     current_year = now.year
@@ -213,9 +250,11 @@ class SearchView(APIView):
                         {"range": {"publication_date": {"lt": end_date}}}
                     )
 
-            # Search status (vigente/abrogado)
+            # Law status (vigente/abrogada)
             if search_status and search_status != "all":
-                filter_clauses.append({"term": {"status": search_status}})
+                filter_clauses.append(
+                    {"term": {"status": law_status_filter(search_status)}}
+                )
 
             # Law type filter (legislative / non_legislative)
             law_type = request.query_params.get("law_type", "all")
@@ -231,21 +270,32 @@ class SearchView(APIView):
             # Determine sort order
             sort_option = []
             if sort_by == "date_desc":
-                sort_option = [{"publication_date": {"order": "desc"}}]
+                sort_option = sort_by_publication_date("desc")
             elif sort_by == "date_asc":
-                sort_option = [{"publication_date": {"order": "asc"}}]
+                sort_option = sort_by_publication_date("asc")
             elif sort_by == "name":
                 sort_option = [{"law_id": {"order": "asc"}}]
             # Default to relevance (no explicit sort, uses _score)
 
             # Calculate pagination
             offset = (page - 1) * page_size
+            if offset >= SEARCH_RESULT_WINDOW:
+                return Response(
+                    {
+                        "error": (
+                            f"Only the first {SEARCH_RESULT_WINDOW:,} results of a "
+                            "search can be read. Use filters to narrow it."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-            # Wrap in function_score for recency boost (relevance sort only)
+            # Laws no longer in force go lower, and recent ones higher
+            # (relevance sort only)
             if sort_by == "relevance":
                 es_query = {
                     "function_score": {
-                        "query": es_query,
+                        "query": _lower_repealed(es_query),
                         "functions": [
                             {
                                 "gauss": {
@@ -275,10 +325,11 @@ class SearchView(APIView):
                     }
                 },
                 "from_": offset,
-                "size": page_size,
+                "size": min(page_size, SEARCH_RESULT_WINDOW - offset),
                 "aggs": {
                     "by_tier": {"terms": {"field": "tier"}},
-                    "by_category": {"terms": {"field": "category", "size": 20}},
+                    # More than there are: a category left out would read as «0».
+                    "by_category": {"terms": {"field": "category", "size": 100}},
                     "by_status": {"terms": {"field": "status"}},
                     "by_law_type": {"terms": {"field": "law_type"}},
                     "by_state": {"terms": {"field": "state", "size": 35}},
@@ -321,7 +372,7 @@ class SearchView(APIView):
                 }
                 if filter_clauses:
                     rescue_query["bool"]["filter"] = filter_clauses
-                search_kwargs["query"] = rescue_query
+                search_kwargs["query"] = _lower_repealed(rescue_query)
                 res = es.search(**search_kwargs)
                 hits = res["hits"]["hits"]
                 total = res["hits"]["total"]["value"]
@@ -357,10 +408,11 @@ class SearchView(APIView):
                         "article": f"Art. {source.get('article', source.get('article_id'))}",
                         "snippet": highlight,
                         "text": raw_text,
-                        "date": source.get("publication_date"),
+                        "date": known_publication_date(source.get("publication_date")),
                         "score": hit["_score"],
                         "tier": source.get("tier"),
                         "law_type": source.get("law_type"),
+                        "status": source.get("status"),
                         "state": source.get("state"),
                         "municipality": source.get("municipality"),
                         # V2 Hierarchy fields

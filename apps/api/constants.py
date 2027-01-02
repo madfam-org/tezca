@@ -1,5 +1,7 @@
 """Shared constants for the API app."""
 
+import unicodedata
+
 # Domain-to-category mapping for data consumers.
 # Generic domains (backward-compatible):
 #   finance, criminal, labor, civil, administrative, constitutional
@@ -64,3 +66,43 @@ KNOWN_STATES = {
     "yucatan": "Yucatán",
     "zacatecas": "Zacatecas",
 }
+
+# A law's status is stored in the feminine («abrogada»). Until 2027-01-01 the API's
+# documentation and the site's filter said «abrogado», which matched nothing.
+_LAW_STATUS_ALIASES = {"abrogado": "abrogada", "derogado": "derogada"}
+
+
+def law_status_filter(value):
+    """The stored status that a ``status`` parameter asks for."""
+    return _LAW_STATUS_ALIASES.get(value, value)
+
+
+# Legal branches are stored in English. Until 2027-01-02 the site's filter sent
+# the Spanish names, which matched nothing.
+_CATEGORY_ALIASES = {
+    "administrativo": "administrative",
+    "constitucional": "constitutional",
+    "laboral": "labor",
+    "mercantil": "commercial",
+    "penal": "criminal",
+}
+
+
+def law_category_filter(value):
+    """The stored category that a ``category`` parameter asks for."""
+    return _CATEGORY_ALIASES.get(value.lower(), value)
+
+
+def _fold_state(value):
+    """A state's name without accents, capitals or the separators of a slug."""
+    decomposed = unicodedata.normalize("NFKD", value.replace("_", " "))
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(plain.lower().split())
+
+
+_STATE_NAMES = {_fold_state(name): name for name in KNOWN_STATES.values()}
+
+
+def law_state_filter(value):
+    """The stored state name that a ``state`` parameter asks for."""
+    return _STATE_NAMES.get(_fold_state(value), value)

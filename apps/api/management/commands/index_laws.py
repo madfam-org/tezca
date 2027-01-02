@@ -23,6 +23,7 @@ from apps.api.es_index_manager import (
     get_current_index,
     swap_alias,
 )
+from apps.api.law_dates import known_publication_date
 from apps.api.models import Law
 from apps.api.transitorios import (
     derive_article_id,
@@ -46,6 +47,11 @@ INDEX_LAWS = "laws"
 INDEX_ARTICLES = "articles"
 
 NS = {"akn": "http://docs.oasis-open.org/legaldocml/ns/akn/3.0"}
+
+
+def _published(version):
+    published = known_publication_date(version.publication_date)
+    return published.isoformat() if published else None
 
 
 class Command(BaseCommand):
@@ -411,11 +417,7 @@ class Command(BaseCommand):
                 "tier": law.tier or "federal",
                 "state": law.state or "",
                 "municipality": law.municipality or "",
-                "publication_date": (
-                    version.publication_date.isoformat()
-                    if version.publication_date
-                    else None
-                ),
+                "publication_date": _published(version),
                 # Reflect the Law's real status (vigente/abrogada/derogada/unknown)
                 # instead of a blanket "active" — the hardcode contradicted the
                 # status the article-level docs carry and the db_saver fix.
@@ -469,11 +471,7 @@ class Command(BaseCommand):
                 "title": None,
                 "chapter": None,
                 "hierarchy": [],
-                "publication_date": (
-                    version.publication_date.isoformat()
-                    if version.publication_date
-                    else None
-                ),
+                "publication_date": _published(version),
                 "tags": [
                     law.tier or "unknown",
                     (law.category or "unknown").lower(),
@@ -601,11 +599,7 @@ class Command(BaseCommand):
                     "title": art["title"]["heading"] if art["title"] else None,
                     "chapter": art["chapter"]["heading"] if art["chapter"] else None,
                     "hierarchy": hierarchy_breadcrumbs,
-                    "publication_date": (
-                        version.publication_date.isoformat()
-                        if version.publication_date
-                        else None
-                    ),
+                    "publication_date": _published(version),
                     "tags": [
                         law.tier or "federal",
                         (law.category or "unknown").lower(),

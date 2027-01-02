@@ -22,7 +22,8 @@ from .article_order import (
     page_query,
 )
 from .config import ES_HOST, INDEX_NAME, es_client
-from .constants import DOMAIN_MAP
+from .constants import DOMAIN_MAP, law_status_filter
+from .law_dates import known_publication_date, laws_by_publication_date
 from .models import Law, LawVersion
 from .schema import (
     ErrorSchema,
@@ -96,7 +97,7 @@ class LawDetailView(APIView):
             "source_url": law.source_url,
             "versions": [
                 {
-                    "publication_date": v.publication_date,
+                    "publication_date": known_publication_date(v.publication_date),
                     "valid_from": v.valid_from,
                     "valid_to": v.valid_to,
                     "dof_url": v.dof_url,
@@ -144,8 +145,8 @@ class LawListView(APIView):
         sort_map = {
             "name_asc": "official_id",
             "name_desc": "-official_id",
-            "date_desc": "-versions__publication_date",
-            "date_asc": "versions__publication_date",
+            "date_desc": laws_by_publication_date("desc"),
+            "date_asc": laws_by_publication_date("asc"),
             "article_count": "-version_count",
         }
         ordering = sort_map.get(sort, "official_id")
@@ -183,7 +184,7 @@ class LawListView(APIView):
 
         law_status = request.query_params.get("status")
         if law_status:
-            qs = qs.filter(status=law_status)
+            qs = qs.filter(status=law_status_filter(law_status))
 
         law_type = request.query_params.get("law_type")
         if law_type and law_type != "all":
@@ -430,7 +431,7 @@ def law_search(request, law_id):
 @extend_schema(
     tags=["Laws"],
     summary="Get law articles",
-    description="Retrieve all articles for a law from the search index.",
+    description="Retrieve a law's articles in order, 500 a page (page, page_size).",
     responses={200: LawArticlesSchema, 500: ErrorSchema},
 )
 @api_view(["GET"])
@@ -461,8 +462,10 @@ def law_articles(request, law_id):
         total_count = count_res.get("count", 0)
 
         query = {"match_phrase": {"law_id": law.official_id}}
+        extra = {}
         if offset or total_count >= page_size:  # the law takes more than one page
-            query = page_query(es, INDEX_NAME, query, offset, page_size)
+            query, ids = page_query(es, INDEX_NAME, query, offset, page_size)
+            extra["article_ids"] = ids
 
         res = es.search(index=INDEX_NAME, query=query, size=MAX_ARTICLES_PER_LAW)
 
@@ -492,6 +495,7 @@ def law_articles(request, law_id):
                 "page": page,
                 "page_size": page_size,
                 "articles": articles,
+                **extra,
             }
         )
         response["Cache-Control"] = "public, max-age=3600"

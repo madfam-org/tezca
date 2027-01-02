@@ -4764,7 +4764,7 @@
             "short_name": "Acuerdo de simplificación STPS 2026",
             "type": "acuerdo",
             "slug": "jcf-acuerdo-simplificacion-2026",
-            "expected_articles": 0,
+            "expected_articles": 9,
             "publication_date": "2026-05-27",
             "source": "dof",
             "url": "https://dof.gob.mx/nota_detalle.php?codigo=5788734&fecha=27/05/2026",
@@ -4772,7 +4772,7 @@
             "tier": "labor",
             "status": "active",
             "category": "reglas_de_operacion",
-            "notes": "Modifies JCF tramites STPS-03-025 (registro de Joven) and STPS-03-026 (registro de Centro de Trabajo; fuses STPS-03-026-A/B/C). In force from the next business day (2026-05-28). Transitorio Cuarto gives STPS until ~2027-05 to update platforms and normativa - re-verify the JCF corpus within that window. Prose document: no ordinal Reglas, indexed as full_text. Verified against DOF primary text 2026-08-22."
+            "notes": "Modifies JCF tramites STPS-03-025 (registro de Joven) and STPS-03-026 (registro de Centro de Trabajo; fuses STPS-03-026-A/B/C). In force from the next business day (2026-05-28). Transitorio Cuarto gives STPS until ~2027-05 to update platforms and normativa - re-verify the JCF corpus within that window. Nine articles (PRIMERO-NOVENO), read by apps/parsers/dof_acuerdo.py and loaded by ingest_stps_acuerdos. Verified against DOF primary text 2026-08-22 and 2027-01-01."
         },
         {
             "id": "jcf-lineamientos-2019",
@@ -4805,6 +4805,54 @@
             "status": "active",
             "category": "calendario_escolar",
             "notes": "SEP administrative instrument (acuerdo) - NOT a ley. Fixes the calendario escolar for the ciclo lectivo 2026-2027: 185 dias educacion basica / 190 dias normal; inicio 31-ago-2026, fin 9-jul-2027 (basica) / 13-jul-2027 (normal). In force from 2026-07-16 per Transitorio Primero; abrogates Acuerdo 18/06/25 (calendario 2025-2026). The operative prose has 3 articles (PRIMERO-TERCERO); the day-level suspensiones/vacaciones/Consejo Tecnico live in the DOF annex calendar image and are extracted to data/sep_calendario/dates-2026-2027.json for kalya. DOF codigo 5793645. Verified against DOF/SEP primary text 2026-08-22."
+        },
+        {
+            "id": "stps-acuerdo-capacitacion-2013",
+            "name": "ACUERDO por el que se dan a conocer los criterios administrativos, requisitos y formatos para realizar los trámites y solicitar los servicios en materia de capacitación, adiestramiento y productividad de los trabajadores",
+            "short_name": "Acuerdo de capacitación STPS 2013",
+            "type": "acuerdo",
+            "slug": "stps-acuerdo-capacitacion-2013",
+            "expected_articles": 31,
+            "publication_date": "2013-06-14",
+            "source": "dof",
+            "url": "https://dof.gob.mx/nota_detalle.php?codigo=5302582&fecha=14/06/2013",
+            "priority": 2,
+            "tier": "federal",
+            "status": "active",
+            "category": "acuerdo",
+            "notes": "Base agreement on training procedures (forms DC-1 to DC-5), served as published: 31 articles, without the annexed forms. In force from 2013-06-15; chapters 2 to 5, 9 and 10 ninety calendar days after publication. Later changes: DOF 2015-12-28 (codigo 5421470, forms DC-4 and DC-5), 2017-11-16, 2025-04-04, 2026-05-27. Loaded by ingest_stps_acuerdos. Verified against DOF primary text 2027-01-01."
+        },
+        {
+            "id": "stps-acuerdo-capacitacion-2017",
+            "name": "ACUERDO por el que se modifican los artículos 2, fracción III, 5, 15, primer párrafo, 16, 17, 18 y 27 del Acuerdo por el que se dan a conocer los criterios administrativos, requisitos y formatos para realizar los trámites y solicitar los servicios en materia de capacitación, adiestramiento y productividad de los trabajadores",
+            "short_name": "Modificación 2017 al Acuerdo de capacitación STPS",
+            "type": "acuerdo",
+            "slug": "stps-acuerdo-capacitacion-2017",
+            "expected_articles": 1,
+            "publication_date": "2017-11-16",
+            "source": "dof",
+            "url": "https://dof.gob.mx/nota_detalle.php?codigo=5504803&fecha=16/11/2017",
+            "priority": 2,
+            "tier": "federal",
+            "status": "active",
+            "category": "acuerdo",
+            "notes": "Amends articles 2-III, 5, 15 (first paragraph), 16, 17, 18 and 27 of stps-acuerdo-capacitacion-2013. One article (UNICO), which quotes the new texts. Loaded by ingest_stps_acuerdos. Verified against DOF primary text 2027-01-01."
+        },
+        {
+            "id": "stps-acuerdo-simplificacion-2025",
+            "name": "ACUERDO por el que se establecen acciones de simplificación para trámites que se realizan ante la Secretaría del Trabajo y Previsión Social",
+            "short_name": "Acuerdo de simplificación STPS 2025",
+            "type": "acuerdo",
+            "slug": "stps-acuerdo-simplificacion-2025",
+            "expected_articles": 4,
+            "publication_date": "2025-04-04",
+            "source": "dof",
+            "url": "https://dof.gob.mx/nota_detalle.php?codigo=5754179&fecha=04/04/2025",
+            "priority": 2,
+            "tier": "federal",
+            "status": "active",
+            "category": "acuerdo",
+            "notes": "Simplifies STPS procedures, training among them, and ends form DC-4. In force from the next business day (2025-04-07). Numeral 4 of its article TERCERO was left without effect by jcf-acuerdo-simplificacion-2026. Loaded by ingest_stps_acuerdos. Verified against DOF primary text 2027-01-01."
         }
     ],
     "categories": {
@@ -4957,6 +5005,12 @@
             "description": "Yearly SEP school-calendar acuerdos for educación básica, published in the DOF",
             "color": "stone",
             "icon": "🗓️"
+        },
+        "acuerdo": {
+            "name": "Acuerdo",
+            "description": "Agreements of federal ministries published only in the DOF",
+            "color": "stone",
+            "icon": "📄"
         }
     },
     "metadata": {
@@ -4967,7 +5021,7 @@
         "priority_2_count": 45,
         "active_count": 10,
         "pending_count": 40,
-        "categories_count": 25,
+        "categories_count": 26,
         "notes": "Updated with 40 additional Priority 2 laws based on 2024 legal practice research and legislative reforms | 2026-08-22: added the Jovenes Construyendo el Futuro (JCF) normative corpus - DOF Reglas de Operacion + the STPS simplification Acuerdo - as reglas_de_operacion, an administrative-rules type, not leyes. The abrogated 2025 ROP is intentionally absent: its DOF codigo could not be verified and registering an unverified one would mis-cite the corpus. | 2026-08-22: added the SEP calendario escolar 2026-2027 acuerdo (07/07/26, DOF codigo 5793645) as calendario_escolar, an administrative-rules type (acuerdo), not a ley. The day-level dates are extracted to data/sep_calendario/dates-2026-2027.json for kalya organizational-calendar generator. The abrogated 2025-2026 acuerdo (18/06/25) is intentionally absent pending codigo verification. | 2027-01-01: every name checked against the title printed in its official PDF (tests/scraper/test_registry_pdf_titles.py). Status \"retired\" + \"duplicate_of\" marks a second id for a law another entry holds: it is never ingested, and it stays listed so that no script adds it again. | 2027-01-01: compared with the Chamber's index and its list of abrogated laws; docs/runbooks/registry-refresh-2027-01.md."
     }
 }
