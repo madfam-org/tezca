@@ -31,12 +31,12 @@ const content = {
       {
         numeral: 'III',
         title: 'La Transformación',
-        body: 'Nuestro enfoque se basa en el isomorfismo: una correspondencia uno a uno entre el texto legal y su representación computacional. Utilizamos estándares internacionales como Akoma Ntoso para preservar la estructura semántica de cada artículo, fracción y párrafo transitorio. No simplificamos, no resumimos, no omitimos. Cada ley procesada mantiene fidelidad absoluta con su fuente oficial. El resultado es una base de datos donde la legislación puede consultarse, compararse y analizarse con la misma precisión que su publicación en el Diario Oficial de la Federación.',
+        body: 'Nuestro enfoque se basa en el isomorfismo: una correspondencia uno a uno entre el texto legal y su representación computacional. Utilizamos estándares internacionales como Akoma Ntoso para preservar la estructura semántica de cada artículo, fracción y párrafo transitorio. No resumimos ni interpretamos. El proceso es automático y puede introducir errores: el texto que vale es el de la publicación oficial. El resultado es una base de datos donde la legislación puede consultarse, compararse y analizarse.',
       },
       {
         numeral: 'IV',
         title: 'Infraestructura, no Especulación',
-        body: 'Tezca no es un producto comercial ni una startup buscando inversión. Es infraestructura digital pública. Así como un país necesita carreteras para mover bienes y telecomunicaciones para mover información, necesita una capa computacional para hacer operable su marco jurídico. Construimos lo que debería existir como bien público: un API del Estado mexicano donde cualquier ciudadano, emprendedor, investigador o institución pueda consultar la ley vigente de manera programática, confiable y gratuita.',
+        body: 'Leer y buscar en Tezca es gratis. Hay planes de pago para quien necesita más formatos o más consultas por programa. Así como un país necesita carreteras para mover bienes y telecomunicaciones para mover información, necesita una capa computacional para hacer operable su marco jurídico. Tezca es un proyecto independiente, no una página del gobierno. Construimos un lugar donde cualquier persona pueda leer y buscar la ley, y donde los programas puedan consultarla.',
       },
       {
         numeral: 'V',
@@ -56,7 +56,7 @@ const content = {
     },
     methodology: {
       title: 'Metodología',
-      body: 'Cada documento se descarga de su fuente oficial, se extrae el texto completo, se parsea en artículos individuales preservando la estructura jerárquica (libros, títulos, capítulos, secciones), y se indexa en Elasticsearch para búsqueda de texto completo. Utilizamos el estándar Akoma Ntoso para la representación semántica de la legislación. La actualización es diaria vía el DOF.',
+      body: 'Cada documento se descarga de su fuente oficial, se extrae el texto completo, se parsea en artículos individuales preservando la estructura jerárquica (libros, títulos, capítulos, secciones), y se indexa en Elasticsearch para búsqueda de texto completo. Utilizamos el estándar Akoma Ntoso para la representación semántica de la legislación. La fecha de cada texto aparece en su página.',
     },
     contact: {
       title: 'Contacto',
@@ -86,12 +86,12 @@ const content = {
       {
         numeral: 'III',
         title: 'The Transformation',
-        body: 'Our approach is based on isomorphism: a one-to-one correspondence between the legal text and its computational representation. We use international standards like Akoma Ntoso to preserve the semantic structure of every article, section, and transitory paragraph. We do not simplify, summarize, or omit. Every processed law maintains absolute fidelity to its official source. The result is a database where legislation can be consulted, compared, and analyzed with the same precision as its publication in the Diario Oficial de la Federación.',
+        body: 'Our approach is based on isomorphism: a one-to-one correspondence between the legal text and its computational representation. We use international standards like Akoma Ntoso to preserve the semantic structure of every article, section, and transitory paragraph. We do not summarize or interpret. The process is automatic and can introduce errors: the text that counts is the official publication. The result is a database where legislation can be consulted, compared and analyzed.',
       },
       {
         numeral: 'IV',
         title: 'Infrastructure, not Speculation',
-        body: 'Tezca is not a commercial product or a startup seeking investment. It is public digital infrastructure. Just as a country needs highways to move goods and telecommunications to move information, it needs a computational layer to make its legal framework operable. We build what should exist as a public good: a Mexican State API where any citizen, entrepreneur, researcher, or institution can query current law programmatically, reliably, and free of charge.',
+        body: 'Reading and searching on Tezca is free. There are paid plans for those who need more formats or more requests from a program. Just as a country needs highways to move goods and telecommunications to move information, it needs a computational layer to make its legal framework operable. Tezca is an independent project, not a government site. We are building a place where anyone can read and search the law, and where programs can query it.',
       },
       {
         numeral: 'V',
@@ -111,7 +111,7 @@ const content = {
     },
     methodology: {
       title: 'Methodology',
-      body: 'Each document is downloaded from its official source, full text is extracted, parsed into individual articles preserving the hierarchical structure (books, titles, chapters, sections), and indexed in Elasticsearch for full-text search. We use the Akoma Ntoso standard for semantic representation of legislation. Updates are daily via the DOF.',
+      body: 'Each document is downloaded from its official source, full text is extracted, parsed into individual articles preserving the hierarchical structure (books, titles, chapters, sections), and indexed in Elasticsearch for full-text search. We use the Akoma Ntoso standard for semantic representation of legislation. The date of each text is on its page.',
     },
     contact: {
       title: 'Contact',
@@ -141,12 +141,14 @@ const content = {
       {
         numeral: 'III',
         title: 'In Tlapatiliztli',
-        body: 'Totlachihuaz motēnēhua isomorfismo: cē tlanānamiquiliztli in tenahuatilli tlahcuilōlli ihuan ītēpōzmachiyōtīl. Tictēquitiltia Akoma Ntoso ic mopiya in tlanahuatilli, fracción, ihuan transitorio. Ahmo ticchīcāhua, ahmo ticpōhua, ahmo ticpōloa. Mochi tenahuatilli mopiya nelli ic ītēuctlahtōlpialōyan. In tlanextīliztli cē āmoxcalli cāmpa in tenahuatilli motemoa, motlanānamiqui, ihuan motlachiya ica in Diario Oficial de la Federación.',
+        // The Náhuatl said what is no longer claimed, and no speaker has checked a new one: the Spanish shows.
+        body: null,
       },
       {
         numeral: 'IV',
         title: 'Tlachihualiztli, ahmo Tlanēmilīlli',
-        body: 'Tezca ahmo cē tlanamacaliztli. Cē tēpōzmachiyōtl āltepēyōtl tlachihualiztli. Quēmeh cē tlālticpac monequi ōhtli ic nēnemi ihuan tlahcuilōltzintli ic tlamachiliztli, monequi cē tēpōzmachiyōtl ic tenahuatilli mochihua. Ticchihua in monequi quēmeh āltepēyōtl cualli: cē API in mēxihcatl tēuctlahtoāni cāmpa mochi tlācatl huelīz quitemoa in tenahuatilli ic tēpōzmachiyōtl, neltiliztli, ihuan ahmo tlaxtlahualli.',
+        // The Náhuatl said what is no longer claimed, and no speaker has checked a new one: the Spanish shows.
+        body: null,
       },
       {
         numeral: 'V',
@@ -166,7 +168,7 @@ const content = {
     },
     methodology: {
       title: 'Tlachihualiztli',
-      body: 'Mochi āmatl moquīxtia ītēuctlahtōlpialōyan, motēmoa mochi tlahcuilōlli, motemachilia mochi tlanahuatilli ic ītlachiyaliz (āmoxtli, tōcāitl, capítulos), ihuan motemoa Elasticsearch ipan. Tictēquitiltia Akoma Ntoso ic tenahuatilli tlamachiliztli. Mōztla yancuīc ic DOF.',
+      body: 'Mochi āmatl moquīxtia ītēuctlahtōlpialōyan, motēmoa mochi tlahcuilōlli, motemachilia mochi tlanahuatilli ic ītlachiyaliz (āmoxtli, tōcāitl, capítulos), ihuan motemoa Elasticsearch ipan. Tictēquitiltia Akoma Ntoso ic tenahuatilli tlamachiliztli.',
     },
     contact: {
       title: 'Tēnōnōtzaliztli',
@@ -220,7 +222,7 @@ export default async function AcercaDePage({
       {/* Manifesto sections */}
       <div className="container mx-auto px-4 sm:px-6 pb-16 sm:pb-24 max-w-3xl">
         <div className="space-y-14 sm:space-y-20">
-          {t.sections.map((section) => (
+          {t.sections.map((section, index) => (
             <section key={section.numeral} className="space-y-4">
               <div className="flex items-baseline gap-4">
                 <span className="font-serif text-3xl sm:text-4xl font-bold text-primary-600 dark:text-primary-400 select-none">
@@ -230,8 +232,11 @@ export default async function AcercaDePage({
                   {section.title}
                 </h2>
               </div>
-              <p className="font-serif text-base sm:text-lg leading-relaxed text-muted-foreground pl-0 sm:pl-14">
-                {section.body}
+              <p
+                lang={section.body === null ? 'es' : undefined}
+                className="font-serif text-base sm:text-lg leading-relaxed text-muted-foreground pl-0 sm:pl-14"
+              >
+                {section.body ?? content.es.sections[index].body}
               </p>
             </section>
           ))}

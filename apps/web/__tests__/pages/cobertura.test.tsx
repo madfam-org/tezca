@@ -28,6 +28,11 @@ vi.mock('@/components/coverage/CoverageDashboard', () => ({
     CoverageDashboard: () => <div data-testid="coverage-dashboard">Dashboard</div>,
 }));
 
+// The size of the library, as the API tells it
+vi.mock('@/lib/shared-read', () => ({
+    readShared: async () => ({ total_laws: 30574, total_articles: 1258101 }),
+}));
+
 // Import after mocks
 import CoberturaPage from '@/app/cobertura/page';
 

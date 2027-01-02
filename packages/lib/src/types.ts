@@ -113,6 +113,8 @@ export interface DashboardStats {
     legislative_count: number;
     non_legislative_count: number;
     total_articles: number;
+    /** Laws of each level with at least one article to read; null when it could not be counted. */
+    with_text?: { federal: number; state: number; municipal: number } | null;
     federal_coverage: number;
     state_coverage: number;
     municipal_coverage: number;

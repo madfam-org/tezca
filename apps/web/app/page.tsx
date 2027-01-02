@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'Tezca — El Espejo de la Ley',
-    description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
+    description: 'Plataforma abierta de legislación mexicana: leyes federales, estatales y municipales, con búsqueda.',
     type: 'website',
     siteName: 'Tezca by MADFAM',
     url: SITE_URL,
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Tezca — El Espejo de la Ley',
-    description: 'Plataforma de legislación mexicana abierta. 30,000+ leyes federales, estatales y municipales con búsqueda avanzada.',
+    description: 'Plataforma abierta de legislación mexicana: leyes federales, estatales y municipales, con búsqueda.',
     images: [OG_CARD],
   },
 };

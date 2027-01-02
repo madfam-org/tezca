@@ -15,6 +15,7 @@ from django.views.decorators.cache import cache_page
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .config import INDEX_NAME
 from .constants import KNOWN_STATES
 from .models import Law
 
@@ -81,19 +82,52 @@ def _load_universe_registry():
     return None
 
 
-def _build_tier(tier_id, name, have, universe, color, confidence=None, note=None):
-    """Build a single tier dict with consistent percentage capping."""
-    if universe is not None:
-        pct = round(min(have / max(universe, 1) * 100, 100), 1)
-    else:
-        pct = None
+def laws_with_text(es) -> dict[str, int]:
+    """
+    How many laws of each level have at least one article to read.
 
+    A law can be on record with no text, when the source gave only its title. The
+    count is by distinct law and close to exact: no level reaches the threshold.
+    """
+    res = es.search(
+        index=INDEX_NAME,
+        size=0,
+        aggs={
+            "levels": {
+                "terms": {"field": "tier", "size": 10},
+                "aggs": {
+                    "laws": {
+                        "cardinality": {
+                            "field": "law_id",
+                            "precision_threshold": 40000,
+                        }
+                    }
+                },
+            }
+        },
+    )
+    found = {
+        b["key"]: b["laws"]["value"] for b in res["aggregations"]["levels"]["buckets"]
+    }
+    return {level: found.get(level, 0) for level in ("federal", "state", "municipal")}
+
+
+def share_held(have, universe):
+    """The percentage held, or None when nothing says how many there are, or when
+    Tezca holds more than the official list names: that list is not the whole."""
+    if not universe or have > universe:
+        return None
+    return round(have / universe * 100, 1)
+
+
+def _build_tier(tier_id, name, have, universe, color, confidence=None, note=None):
+    """Build a single tier dict."""
     tier = {
         "id": tier_id,
         "name": name,
         "have": have,
         "universe": universe,
-        "pct": pct,
+        "pct": share_held(have, universe),
         "color": color,
         "confidence": confidence,
     }
@@ -102,21 +136,38 @@ def _build_tier(tier_id, name, have, universe, color, confidence=None, note=None
     return tier
 
 
-def _build_coverage_views(registry_views, sources):
+def _held_by_source() -> dict[str, int]:
+    """
+    What the database holds of each source in the registry.
+
+    The registry says what exists. What Tezca holds is counted here, never read
+    from that file: its `scraped_count` is what was once downloaded, and for
+    treaties and NOMs most of that was never loaded.
+    """
+    nom = Q(category="norma_oficial_mexicana")
+    treaty = Q(category__icontains="tratado")
+    federal = Q(tier="federal") & ~nom & ~treaty
+    by_rule = Q(law_type="non_legislative")
+    return Law.objects.aggregate(
+        federal_leyes_vigentes=Count("id", filter=federal & ~by_rule),
+        federal_reglamentos=Count("id", filter=federal & by_rule),
+        federal_noms=Count("id", filter=nom),
+        state_legislativo=Count("id", filter=Q(tier="state") & ~by_rule),
+        state_non_legislativo=Count("id", filter=Q(tier="state") & by_rule),
+        municipal=Count("id", filter=Q(tier="municipal")),
+        international_treaties=Count("id", filter=treaty),
+    )
+
+
+def _build_coverage_views(registry_views, held):
     """Build coverage perspectives from registry coverage_views section."""
     result = {}
     for view_key, view_def in registry_views.items():
-        captured = 0
-        for component in view_def.get("components", []):
-            source_key = component["key"]
-            count_field = component["count_field"]
-            captured += sources.get(source_key, {}).get(count_field, 0)
-
+        captured = sum(
+            held.get(component["key"], 0)
+            for component in view_def.get("components", [])
+        )
         universe = view_def.get("universe")
-        if universe is not None and universe > 0:
-            pct = round(min(captured / universe * 100, 100), 1)
-        else:
-            pct = None
 
         result[view_key] = {
             "label": VIEW_LABELS.get(
@@ -124,7 +175,7 @@ def _build_coverage_views(registry_views, sources):
             ),
             "universe": universe,
             "captured": captured,
-            "pct": pct,
+            "pct": share_held(captured, universe),
         }
     return result
 
@@ -176,23 +227,7 @@ def public_coverage(request):
     Returns per-tier counts, universe estimates, and coverage percentages.
     No authentication required.
     """
-    # DB counts by tier
-    tier_counts = (
-        Law.objects.values("tier").annotate(count=Count("id")).order_by("tier")
-    )
-    db_by_tier = {row["tier"]: row["count"] for row in tier_counts}
-
-    # DB counts by law_type within tiers
-    type_counts = (
-        Law.objects.values("tier", "law_type")
-        .annotate(count=Count("id"))
-        .order_by("tier", "law_type")
-    )
-    db_by_tier_type = {}
-    for row in type_counts:
-        key = f"{row['tier']}_{row['law_type'] or 'legislative'}"
-        db_by_tier_type[key] = row["count"]
-
+    held = _held_by_source()
     total_db = Law.objects.count()
 
     # Universe estimates from registry
@@ -207,7 +242,7 @@ def public_coverage(request):
 
     # Federal laws
     fed_known = sources.get("federal_leyes_vigentes", {}).get("known_count", 336)
-    fed_count = db_by_tier.get("federal", 0)
+    fed_count = held["federal_leyes_vigentes"]
     tiers.append(
         _build_tier(
             "federal_laws",
@@ -225,7 +260,7 @@ def public_coverage(request):
 
     # Federal reglamentos
     regs_known = sources.get("federal_reglamentos", {}).get("known_count", 150)
-    regs_count = db_by_tier_type.get("federal_non_legislative", 0)
+    regs_count = held["federal_reglamentos"]
     tiers.append(
         _build_tier(
             "federal_reglamentos",
@@ -243,7 +278,7 @@ def public_coverage(request):
 
     # NOMs — no official census exists; known_count may be None
     nom_known = sources.get("federal_noms", {}).get("known_count")  # None if no census
-    nom_count = sources.get("federal_noms", {}).get("scraped_count", 413)
+    nom_count = held["federal_noms"]
     nom_note = (
         {
             "es": "No existe un censo oficial de NOMs vigentes",
@@ -275,7 +310,7 @@ def public_coverage(request):
 
     # State legislative
     state_leg_known = sources.get("state_legislativo", {}).get("known_count", 12120)
-    state_leg_count = sources.get("state_legislativo", {}).get("scraped_count", 12468)
+    state_leg_count = held["state_legislativo"]
     tiers.append(
         _build_tier(
             "state_legislative",
@@ -285,7 +320,7 @@ def public_coverage(request):
                 "nah": "Altepetl tenahuatilli",
             },
             state_leg_count,
-            max(state_leg_known, state_leg_count),
+            state_leg_known,
             "green",
             confidence=_src_confidence("state_legislativo"),
         )
@@ -293,9 +328,7 @@ def public_coverage(request):
 
     # State non-legislative
     state_nl_known = sources.get("state_non_legislativo", {}).get("known_count", 23660)
-    state_nl_count = sources.get("state_non_legislativo", {}).get(
-        "scraped_count", 18439
-    )
+    state_nl_count = held["state_non_legislativo"]
     tiers.append(
         _build_tier(
             "state_non_legislative",
@@ -312,7 +345,7 @@ def public_coverage(request):
     )
 
     # Municipal
-    muni_count = db_by_tier.get("municipal", 0)
+    muni_count = held["municipal"]
     tiers.append(
         _build_tier(
             "municipal",
@@ -335,7 +368,7 @@ def public_coverage(request):
 
     # Treaties
     treaty_known = sources.get("international_treaties", {}).get("known_count", 1500)
-    treaty_count = sources.get("international_treaties", {}).get("scraped_count", 1170)
+    treaty_count = held["international_treaties"]
     tiers.append(
         _build_tier(
             "treaties",
@@ -394,7 +427,7 @@ def public_coverage(request):
     # Coverage perspectives
     registry_views = registry.get("coverage_views", {}) if registry else {}
     coverage_views = (
-        _build_coverage_views(registry_views, sources) if registry_views else {}
+        _build_coverage_views(registry_views, held) if registry_views else {}
     )
 
     # State-level breakdown

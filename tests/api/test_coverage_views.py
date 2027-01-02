@@ -447,27 +447,72 @@ class TestUniverseRegistryLoader:
         ), "Missing registry was swallowed below WARNING — invisible in prod logs"
 
 
-class TestCoverageFallbackIsNotMistakenForMeasurement:
-    """Without the registry, tier 'have' values are literals, not DB counts.
+@pytest.mark.django_db
+class TestCountsComeFromTheDatabase:
+    """The page says its counts are read each time it is opened."""
 
-    This is documented here deliberately: the endpoint keeps returning 200,
-    but the numbers are no longer measurements. The guard that keeps this
-    from reaching users is TestUniverseRegistryLoader above (the registry
-    must actually be loadable), not this behaviour.
-    """
+    def _law(self, n, **fields):
+        for i in range(n):
+            Law.objects.create(
+                official_id=f"{uuid.uuid4().hex[:10]}-{i}",
+                name="Ley",
+                status="vigente",
+                **fields,
+            )
 
-    @pytest.mark.django_db
-    @patch(ES_PATCH, return_value=None)
-    @patch(REGISTRY_PATCH, return_value=None)
-    def test_fallback_counts_are_literals_unrelated_to_the_database(
-        self, mock_registry, mock_es
-    ):
-        client = APIClient()
-        data = client.get(reverse("public-coverage")).json()
+    def _tiers(self, registry):
+        with patch(ES_PATCH, return_value=None), patch(
+            REGISTRY_PATCH, return_value=registry
+        ):
+            data = APIClient().get(reverse("public-coverage")).json()
+        return data, {t["id"]: t for t in data["tiers"]}
 
-        assert data["total_laws"] == 0  # nothing in the DB
-        state = next(t for t in data["tiers"] if t["id"] == "state_legislative")
-        # ...yet the endpoint still reports a five-figure count at 100%.
-        assert state["have"] == 12468
-        assert state["pct"] == 100.0
-        assert data["total_items"] > 0
+    @pytest.mark.parametrize("registry", [None, _fake_registry()])
+    def test_an_empty_database_holds_nothing(self, registry):
+        """Before, the page repeated what the registry says was once downloaded."""
+        data, tiers = self._tiers(registry)
+        assert data["total_items"] == 0
+        assert {t["have"] for t in tiers.values()} == {0}
+        assert {v["captured"] for v in data["coverage_views"].values()} <= {0}
+
+    def test_each_kind_is_counted_once(self):
+        self._law(3, tier="federal", law_type="legislative", category="ley")
+        self._law(2, tier="federal", law_type="non_legislative", category="reglamento")
+        self._law(
+            4,
+            tier="federal",
+            law_type="non_legislative",
+            category="norma_oficial_mexicana",
+        )
+        self._law(5, tier="state", law_type="legislative", category="ley")
+        self._law(6, tier="state", law_type="non_legislative", category="acuerdo")
+        self._law(1, tier="municipal", law_type="legislative", category="bando")
+        data, tiers = self._tiers(_fake_registry())
+        assert {k: t["have"] for k, t in tiers.items()} == {
+            "federal_laws": 3,
+            "federal_reglamentos": 2,
+            "noms": 4,
+            "state_legislative": 5,
+            "state_non_legislative": 6,
+            "municipal": 1,
+            "treaties": 0,
+            "conamer": 0,
+            "judicial": 0,
+        }
+        assert data["total_items"] == data["total_laws"] == 21
+        assert data["coverage_views"]["leyes_vigentes"]["captured"] == 8
+
+    def test_more_than_the_official_list_gives_no_percentage(self):
+        registry = _fake_registry()
+        registry["sources"]["federal_leyes_vigentes"]["known_count"] = 2
+        registry["sources"]["state_legislativo"]["known_count"] = 4
+        registry["coverage_views"]["leyes_vigentes"]["universe"] = 4
+        self._law(3, tier="federal", law_type="legislative", category="ley")
+        self._law(2, tier="state", law_type="legislative", category="ley")
+        data, tiers = self._tiers(registry)
+        assert (tiers["federal_laws"]["have"], tiers["federal_laws"]["pct"]) == (
+            3,
+            None,
+        )
+        assert tiers["state_legislative"]["pct"] == 50.0
+        assert data["coverage_views"]["leyes_vigentes"]["pct"] is None

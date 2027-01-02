@@ -40,7 +40,7 @@ const content = {
         state: 'Estatales',
         legislative: 'Legislativas',
         nonLegislative: 'No Legislativas',
-        lastUpdate: 'Última Actualización',
+        lastUpdate: 'Última publicación registrada',
         recentTitle: 'Actualizaciones Recientes',
         recentDesc: 'Últimas leyes modificadas o publicadas en el DOF/Gacetas',
         new: 'NUEVO',
@@ -55,7 +55,7 @@ const content = {
         state: 'State',
         legislative: 'Legislative',
         nonLegislative: 'Non-Legislative',
-        lastUpdate: 'Last Update',
+        lastUpdate: 'Latest publication on record',
         recentTitle: 'Recent Updates',
         recentDesc: 'Latest laws modified or published in the DOF/Gazettes',
         new: 'NEW',
@@ -70,7 +70,7 @@ const content = {
         state: 'Altepetl',
         legislative: 'Tenahuatīlli',
         nonLegislative: 'Ahmo Tenahuatīlli',
-        lastUpdate: 'Tlāmian Yancuīliztli',
+        lastUpdate: null,
         recentTitle: 'Yancuīc Tlanemilīlli',
         recentDesc: 'Tlāmian tenahuatilli ōmopātih DOF/Gacetas',
         new: 'YANCUĪC',
@@ -136,7 +136,8 @@ export function DashboardStatsGrid() {
                     icon={<Briefcase aria-hidden="true" className="h-5 w-5 text-amber-500" />}
                 />
                 <StatCard
-                    label={t.lastUpdate}
+                    label={t.lastUpdate ?? content.es.lastUpdate}
+                    labelLang={t.lastUpdate ? undefined : 'es'}
                     value={stats.last_update ? formatDate(stats.last_update, lang) : '-'}
                     icon={<Calendar aria-hidden="true" className="h-5 w-5 text-orange-500" />}
                 />
@@ -145,7 +146,7 @@ export function DashboardStatsGrid() {
     );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+function StatCard({ label, labelLang, value, icon }: { label: string; labelLang?: string; value: string; icon: React.ReactNode }) {
     return (
         <Card>
             <CardContent className="flex flex-col items-center justify-center p-3 sm:p-6 text-center">
@@ -153,7 +154,7 @@ function StatCard({ label, value, icon }: { label: string; value: string; icon: 
                     {icon}
                 </div>
                 <div className="text-2xl font-bold tracking-tight">{value}</div>
-                <p className="text-xs font-medium text-muted-foreground">{label}</p>
+                <p lang={labelLang} className="text-xs font-medium text-muted-foreground">{label}</p>
             </CardContent>
         </Card>
     );

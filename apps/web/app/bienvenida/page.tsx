@@ -48,7 +48,7 @@ const DOMAIN_CONTENT: Record<string, { es: string; en: string; nah: string }> = 
 const content = {
     es: {
         title: 'Bienvenido a Tezca',
-        subtitle: 'La plataforma abierta de leyes mexicanas. Más de 30,000 leyes federales, estatales y municipales.',
+        subtitle: 'La plataforma abierta de leyes mexicanas: federales, estatales y municipales.',
         domainPrefix: 'Especializado en: ',
         newsletterTitle: 'Recibe actualizaciones legales',
         newsletterDesc: 'Suscríbete para recibir cambios legislativos relevantes a tu práctica.',
@@ -66,7 +66,7 @@ const content = {
     },
     en: {
         title: 'Welcome to Tezca',
-        subtitle: 'Mexico\'s open law platform. 30,000+ federal, state, and municipal laws.',
+        subtitle: 'Mexico\'s open law platform: federal, state and municipal laws.',
         domainPrefix: 'Specialized in: ',
         newsletterTitle: 'Get legal updates',
         newsletterDesc: 'Subscribe for legislative changes relevant to your practice.',

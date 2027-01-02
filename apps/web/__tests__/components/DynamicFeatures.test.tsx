@@ -26,6 +26,7 @@ const MOCK_STATS = {
     legislative_count: 20000,
     non_legislative_count: 15000,
     total_articles: 1071445,
+    with_text: { federal: 1900, state: 28500, municipal: 2950 },
     federal_coverage: 90,
     state_coverage: 85,
     municipal_coverage: 30,
@@ -58,15 +59,15 @@ describe('DynamicFeatures', () => {
     });
 
     // ---------------------------------------------------------------
-    // 2. Renders coverage feature with percentage
+    // 2. Says how many laws have text, and no percentage
     // ---------------------------------------------------------------
-    it('renders coverage feature with percentage', async () => {
+    it('says how many laws have text, by level', async () => {
         mockGetStats.mockResolvedValue(MOCK_STATS);
         render(<DynamicFeatures />);
 
-        await waitFor(() => {
-            expect(screen.getByText('78% Cobertura Legislativa')).toBeInTheDocument();
-        });
+        expect(await screen.findByText('Leyes con texto')).toBeInTheDocument();
+        expect(screen.getByText('Federales: 1,900. Estatales: 28,500. Municipales: 2,950.')).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent('%');
     });
 
     // ---------------------------------------------------------------
@@ -106,29 +107,14 @@ describe('DynamicFeatures', () => {
     });
 
     // ---------------------------------------------------------------
-    // 5. Shows coverage description
+    // 6. The laws with text could not be counted
     // ---------------------------------------------------------------
-    it('shows coverage description with count/universe/pct', async () => {
-        mockGetStats.mockResolvedValue(MOCK_STATS);
+    it('says how many laws are on record when those with text could not be counted', async () => {
+        mockGetStats.mockResolvedValue({ ...MOCK_STATS, with_text: null });
         render(<DynamicFeatures />);
 
-        await waitFor(() => {
-            expect(screen.getByText(/35,000 de 45,000 leyes vigentes.*78%/)).toBeInTheDocument();
-        });
-    });
-
-    // ---------------------------------------------------------------
-    // 6. Fallback when coverage is missing
-    // ---------------------------------------------------------------
-    it('shows fallback when coverage data is missing', async () => {
-        const noCoverage = { ...MOCK_STATS, coverage: undefined };
-        mockGetStats.mockResolvedValue(noCoverage);
-        render(<DynamicFeatures />);
-
-        await waitFor(() => {
-            expect(screen.getByText('Cobertura Legal')).toBeInTheDocument();
-            expect(screen.getByText(/35,000 leyes digitalizadas/)).toBeInTheDocument();
-        });
+        expect(await screen.findByText('35,000 leyes registradas')).toBeInTheDocument();
+        expect(screen.queryByText('Leyes con texto')).not.toBeInTheDocument();
     });
 
     // ---------------------------------------------------------------
@@ -142,6 +128,8 @@ describe('DynamicFeatures', () => {
         await waitFor(() => {
             expect(screen.getByText('Full-Text Search')).toBeInTheDocument();
             expect(screen.getByText('32 States Covered')).toBeInTheDocument();
+            expect(screen.getByText('Laws with text')).toBeInTheDocument();
+            expect(screen.getByText('Federal: 1,900. State: 28,500. Municipal: 2,950.')).toBeInTheDocument();
         });
     });
 
@@ -157,6 +145,8 @@ describe('DynamicFeatures', () => {
             expect(screen.getByText('32 Altepetl')).toBeInTheDocument();
             expect(screen.getByText('Mochi Tlahcuilōlli Tlatemoliztli')).toBeInTheDocument();
         });
+        // Until a speaker checks them, the new words are the Spanish ones, and marked so.
+        expect(screen.getByText('Leyes con texto').closest('[lang]')).toHaveAttribute('lang', 'es');
     });
 
     // ---------------------------------------------------------------
@@ -166,10 +156,8 @@ describe('DynamicFeatures', () => {
         mockGetStats.mockRejectedValue(new Error('API error'));
         render(<DynamicFeatures />);
 
-        // After error, loading should stop and fallback should render
-        await waitFor(() => {
-            expect(screen.getByText('Cobertura Legal')).toBeInTheDocument();
-        });
+        expect(await screen.findByText('Búsqueda Completa')).toBeInTheDocument();
+        expect(screen.queryByText(/leyes registradas|Leyes con texto/)).not.toBeInTheDocument();
         // A figure that could not be read is not a zero
         expect(screen.queryByText(/^0 /)).toBeNull();
     });
@@ -184,45 +172,6 @@ describe('DynamicFeatures', () => {
         await waitFor(() => {
             const headings = document.querySelectorAll('h3');
             expect(headings.length).toBe(3);
-        });
-    });
-
-    // ---------------------------------------------------------------
-    // 11. Coverage percentage clamped to 100
-    // ---------------------------------------------------------------
-    it('clamps coverage percentage to 100 when count exceeds universe', async () => {
-        const overageStats = {
-            ...MOCK_STATS,
-            coverage: {
-                ...MOCK_STATS.coverage,
-                leyes_vigentes: { count: 50000, universe: 45000, percentage: 111 },
-            },
-        };
-        mockGetStats.mockResolvedValue(overageStats);
-        render(<DynamicFeatures />);
-
-        await waitFor(() => {
-            expect(screen.getByText('100% Cobertura Legislativa')).toBeInTheDocument();
-        });
-    });
-
-    // ---------------------------------------------------------------
-    // 12. Display universe uses Math.max
-    // ---------------------------------------------------------------
-    it('displays count as universe when count exceeds universe', async () => {
-        const overageStats = {
-            ...MOCK_STATS,
-            coverage: {
-                ...MOCK_STATS.coverage,
-                leyes_vigentes: { count: 50000, universe: 45000, percentage: 111 },
-            },
-        };
-        mockGetStats.mockResolvedValue(overageStats);
-        render(<DynamicFeatures />);
-
-        await waitFor(() => {
-            // displayUniverse = Math.max(50000, 45000) = 50000
-            expect(screen.getByText(/50,000 de 50,000 leyes vigentes.*100%/)).toBeInTheDocument();
         });
     });
 

@@ -72,6 +72,14 @@ describe('CoverageViewTabs', () => {
         expect(badges.length).toBeGreaterThanOrEqual(4);
     });
 
+    it('keeps the count and gives no percentage where Tezca holds more than the official list names', () => {
+        const views = { leyes_vigentes: { ...MOCK_VIEWS.leyes_vigentes, captured: 13000, pct: null } };
+        render(<CoverageViewTabs views={views} lang="es" />);
+
+        expect(screen.getByText(/13,000 \/ 12,804/)).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(/%|N\/D/);
+    });
+
     it('renders trilingual labels in English', () => {
         render(<CoverageViewTabs views={MOCK_VIEWS} lang="en" />);
 

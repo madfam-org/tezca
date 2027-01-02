@@ -44,6 +44,7 @@ const MOCK_STATS = {
     legislative_count: 20000,
     non_legislative_count: 15000,
     total_articles: 1000000,
+    with_text: { federal: 1900, state: 28500, municipal: 2950 },
     federal_coverage: 90,
     state_coverage: 85,
     municipal_coverage: 30,
@@ -77,7 +78,7 @@ describe('JurisdictionCards', () => {
         mockGetStats.mockReturnValue(new Promise(() => {}));
         render(<JurisdictionCards />);
 
-        expect(screen.getByText('Cobertura por Jurisdicción')).toBeInTheDocument();
+        expect(screen.getByText('Leyes por nivel de gobierno')).toBeInTheDocument();
         // 3 skeleton cards
         const skeletons = document.querySelectorAll('.animate-pulse');
         expect(skeletons.length).toBeGreaterThanOrEqual(3);
@@ -103,7 +104,7 @@ describe('JurisdictionCards', () => {
         render(<JurisdictionCards />);
 
         await waitFor(() => {
-            expect(screen.getByText('Cobertura por Jurisdicción')).toBeInTheDocument();
+            expect(screen.getByText('Leyes por nivel de gobierno')).toBeInTheDocument();
             expect(screen.getByText('Explora leyes federales, estatales y municipales')).toBeInTheDocument();
         });
     });
@@ -130,23 +131,22 @@ describe('JurisdictionCards', () => {
         render(<JurisdictionCards />);
 
         await waitFor(() => {
-            expect(screen.getByText('2,000')).toBeInTheDocument();
-            expect(screen.getByText('30,000')).toBeInTheDocument();
-            expect(screen.getByText('3,000')).toBeInTheDocument();
+            expect(screen.getByText('1,900')).toBeInTheDocument();
+            expect(screen.getByText('con texto, de 2,000 registradas')).toBeInTheDocument();
+            expect(screen.getByText('28,500')).toBeInTheDocument();
+            expect(screen.getByText('con texto, de 30,000 registradas')).toBeInTheDocument();
+            expect(screen.getByText('2,950')).toBeInTheDocument();
+            expect(screen.getByText('con texto, de 3,000 registradas')).toBeInTheDocument();
         });
     });
 
-    // ---------------------------------------------------------------
-    // 6. Shows "leyes" label
-    // ---------------------------------------------------------------
-    it('shows "leyes" label for each card', async () => {
-        mockGetStats.mockResolvedValue(MOCK_STATS);
+    it('counts only what is on record when the laws with text could not be counted', async () => {
+        mockGetStats.mockResolvedValue({ ...MOCK_STATS, with_text: null });
         render(<JurisdictionCards />);
 
-        await waitFor(() => {
-            const leyesLabels = screen.getAllByText('leyes');
-            expect(leyesLabels.length).toBe(3);
-        });
+        expect(await screen.findByText('2,000')).toBeInTheDocument();
+        expect(screen.getAllByText('registradas')).toHaveLength(3);
+        expect(screen.queryByText(/con texto/)).not.toBeInTheDocument();
     });
 
     // ---------------------------------------------------------------
@@ -179,16 +179,14 @@ describe('JurisdictionCards', () => {
     });
 
     // ---------------------------------------------------------------
-    // 9. Shows federal/state coverage percentages
+    // 9. Claims no percentage of coverage
     // ---------------------------------------------------------------
-    it('shows federal and state coverage percentages', async () => {
+    it('claims no percentage of coverage', async () => {
         mockGetStats.mockResolvedValue(MOCK_STATS);
         render(<JurisdictionCards />);
 
-        await waitFor(() => {
-            expect(screen.getByText('80%')).toBeInTheDocument();
-            expect(screen.getByText('86%')).toBeInTheDocument();
-        });
+        expect(await screen.findByText('1,900')).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(/%|cobertura/i);
     });
 
     // ---------------------------------------------------------------
@@ -212,7 +210,7 @@ describe('JurisdictionCards', () => {
         render(<JurisdictionCards />);
 
         await waitFor(() => {
-            expect(screen.getByText('Coverage by Jurisdiction')).toBeInTheDocument();
+            expect(screen.getByText('Laws by level of government')).toBeInTheDocument();
             expect(screen.getByText('State')).toBeInTheDocument();
         });
     });
@@ -230,5 +228,7 @@ describe('JurisdictionCards', () => {
             expect(screen.getByText('Altepetl')).toBeInTheDocument();
             expect(screen.getByText('Calpulli')).toBeInTheDocument();
         });
+        // Until a speaker checks them, the new words are the Spanish ones, and marked so.
+        expect(screen.getByText('con texto, de 2,000 registradas')).toHaveAttribute('lang', 'es');
     });
 });

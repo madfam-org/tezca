@@ -4,6 +4,7 @@ import { Card, CardContent } from '@tezca/ui';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
 import { JsonLd } from '@/components/JsonLd';
+import { librarySizePhrase, readLibrarySize } from '@/lib/library-size';
 import { pageLang } from '@/lib/page-lang';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -23,7 +24,7 @@ const content = {
     },
     gap: {
       title: 'La brecha de datos',
-      body: 'Tezca alberga m\u00e1s de 35,000 leyes y 3.5 millones de art\u00edculos indexados, pero el universo legislativo mexicano es a\u00fan m\u00e1s vasto. Reglamentos municipales, normas oficiales, tratados internacionales y jurisprudencia siguen dispersos en formatos inaccesibles. Cada contribuci\u00f3n \u2014 ya sea una fuente de datos, una correcci\u00f3n textual o conocimiento especializado \u2014 acerca a M\u00e9xico a tener un sistema jur\u00eddico verdaderamente abierto.',
+      body: 'Tezca alberga {size}, pero el universo legislativo mexicano es a\u00fan m\u00e1s vasto. Reglamentos municipales, normas oficiales, tratados internacionales y jurisprudencia siguen dispersos en formatos inaccesibles. Cada contribuci\u00f3n \u2014 ya sea una fuente de datos, una correcci\u00f3n textual o conocimiento especializado \u2014 acerca a M\u00e9xico a tener un sistema jur\u00eddico verdaderamente abierto.',
     },
     cards: {
       expert: {
@@ -51,7 +52,7 @@ const content = {
     },
     gap: {
       title: 'The data gap',
-      body: 'Tezca hosts over 35,000 laws and 3.5 million indexed articles, but the Mexican legislative universe is even vaster. Municipal regulations, official standards, international treaties, and case law remain scattered across inaccessible formats. Every contribution \u2014 whether a data source, a textual correction, or specialized knowledge \u2014 brings Mexico closer to a truly open legal system.',
+      body: 'Tezca hosts {size}, but the Mexican legislative universe is even vaster. Municipal regulations, official standards, international treaties, and case law remain scattered across inaccessible formats. Every contribution \u2014 whether a data source, a textual correction, or specialized knowledge \u2014 brings Mexico closer to a truly open legal system.',
     },
     cards: {
       expert: {
@@ -79,7 +80,7 @@ const content = {
     },
     gap: {
       title: 'In tlamachiliz\u0101huilli',
-      body: 'Tezca quipiya achi 35,000 tenahuatilli ihuan 3.5 mill\u00f3n tlanahuatilli, macihu\u012b in m\u0113xihcatl tenahuatiliz c\u0113m\u0101n\u0101huac oc huey. Calpulli tenahuatilli, normas oficiales, tratados ihuan jurisprudencia oc mochantia ahmo huel\u012bz moqu\u012bxtia. Mochi tlapal\u0113huiliztli \u2014 tlamachiliz, tlahcuilōlli \u0101hn\u014dzo tlamatiliztli \u2014 quihualh\u012bcac M\u0113xihco ic c\u0113 tenahuatiliz t\u0113y\u0101canaliztli nelli tlapo\u0101lli.',
+      body: 'Tezca quipiya {size}, macihu\u012b in m\u0113xihcatl tenahuatiliz c\u0113m\u0101n\u0101huac oc huey. Calpulli tenahuatilli, normas oficiales, tratados ihuan jurisprudencia oc mochantia ahmo huel\u012bz moqu\u012bxtia. Mochi tlapal\u0113huiliztli \u2014 tlamachiliz, tlahcuilōlli \u0101hn\u014dzo tlamatiliztli \u2014 quihualh\u012bcac M\u0113xihco ic c\u0113 tenahuatiliz t\u0113y\u0101canaliztli nelli tlapo\u0101lli.',
     },
     cards: {
       expert: {
@@ -108,6 +109,7 @@ export default async function ContribuirPage({
 }) {
   const lang = await pageLang(searchParams);
   const t = content[lang];
+  const size = librarySizePhrase(await readLibrarySize(), lang);
 
   return (
     <div className="min-h-screen bg-background">
@@ -154,7 +156,7 @@ export default async function ContribuirPage({
             {t.gap.title}
           </h2>
           <p className="font-serif text-base sm:text-lg leading-relaxed text-muted-foreground">
-            {t.gap.body}
+            {t.gap.body.replace('{size}', size)}
           </p>
         </section>
 

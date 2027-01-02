@@ -23,6 +23,11 @@ vi.mock('@/components/LanguageToggle', () => ({
     LanguageToggle: () => <div data-testid="language-toggle" />,
 }));
 
+// The size of the library, as the API tells it
+vi.mock('@/lib/shared-read', () => ({
+    readShared: async () => ({ total_laws: 30574, total_articles: 1258101 }),
+}));
+
 // Import after mocks
 import ContribuirPage from '@/app/contribuir/page';
 
@@ -47,7 +52,7 @@ describe('ContribuirPage (/contribuir)', () => {
     it('renders the data gap section', async () => {
         await renderPage();
         expect(screen.getByText('La brecha de datos')).toBeInTheDocument();
-        expect(screen.getByText(/Tezca alberga más de 35,000 leyes/)).toBeInTheDocument();
+        expect(screen.getByText(/Tezca alberga 30,574 leyes registradas y 1,258,101 artículos, pero/)).toBeInTheDocument();
     });
 
     it('renders two CTA cards for expert contact and data submission', async () => {

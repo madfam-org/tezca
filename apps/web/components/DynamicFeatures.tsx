@@ -7,33 +7,26 @@ import { useLang, LOCALE_MAP } from '@/components/providers/LanguageContext';
 
 const content = {
     es: {
-        coverageFallback: 'Cobertura Legal',
-        coverageWithPct: (pct: number) => `${pct}% Cobertura Legislativa`,
-        coverageDesc: (count: string, universe: string, pct: number) =>
-            `${count} de ${universe} leyes vigentes (${pct}%)`,
-        coverageDescFallback: (count: string) => `${count} leyes digitalizadas`,
+        withTextTitle: 'Leyes con texto',
+        withTextDesc: (federal: string, state: string, municipal: string) =>
+            `Federales: ${federal}. Estatales: ${state}. Municipales: ${municipal}.`,
+        onRecord: (count: string) => `${count} leyes registradas`,
         searchTitle: 'Búsqueda Completa',
         searchDesc: (n: string) => `${n} artículos indexados con búsqueda de texto completo`,
         statesTitle: '32 Estados Cubiertos',
         statesDesc: 'Legislación de todas las entidades federativas del país',
     },
     en: {
-        coverageFallback: 'Legal Coverage',
-        coverageWithPct: (pct: number) => `${pct}% Legislative Coverage`,
-        coverageDesc: (count: string, universe: string, pct: number) =>
-            `${count} of ${universe} active laws (${pct}%)`,
-        coverageDescFallback: (count: string) => `${count} digitized laws`,
+        withTextTitle: 'Laws with text',
+        withTextDesc: (federal: string, state: string, municipal: string) =>
+            `Federal: ${federal}. State: ${state}. Municipal: ${municipal}.`,
+        onRecord: (count: string) => `${count} laws on record`,
         searchTitle: 'Full-Text Search',
         searchDesc: (n: string) => `${n} articles indexed with full-text search`,
         statesTitle: '32 States Covered',
         statesDesc: 'Legislation from all states in the country',
     },
     nah: {
-        coverageFallback: 'Tenahuatiliz Tlanextīliztli',
-        coverageWithPct: (pct: number) => `${pct}% Tenahuatiliz Tlanextīliztli`,
-        coverageDesc: (count: string, universe: string, pct: number) =>
-            `${count} ipan ${universe} tenahuatilli (${pct}%)`,
-        coverageDescFallback: (count: string) => `${count} tenahuatilli tēpōzmachiyōtīlli`,
         searchTitle: 'Mochi Tlahcuilōlli Tlatemoliztli',
         searchDesc: (n: string) => `${n} tlanahuatilli tlatemoliztli`,
         statesTitle: '32 Altepetl',
@@ -71,29 +64,28 @@ export function DynamicFeatures() {
         );
     }
 
-    const coverage = stats?.coverage?.leyes_vigentes;
-
-    const clampedPct = coverage ? Math.min(coverage.percentage ?? 0, 100) : 0;
-    const displayUniverse = coverage
-        ? Math.max(coverage.count, coverage.universe ?? 0)
-        : 0;
-
-    const coverageLabel = coverage
-        ? t.coverageDesc(
-            coverage.count.toLocaleString(locale),
-            displayUniverse.toLocaleString(locale),
-            clampedPct
-          )
-        : stats?.total_laws != null ? t.coverageDescFallback(stats.total_laws.toLocaleString(locale)) : null;
+    // No speaker has checked these words in Náhuatl, so that page shows the Spanish.
+    const size = lang === 'en' ? content.en : content.es;
+    const sizeLang = lang === 'nah' ? 'es' : undefined;
+    const count = (n: number) => n.toLocaleString(locale);
 
     return (
         <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8 md:p-12">
             <div className="grid gap-6 sm:gap-8 sm:grid-cols-2 md:grid-cols-3">
-                <Feature
-                    icon="✨"
-                    title={coverage ? t.coverageWithPct(clampedPct) : t.coverageFallback}
-                    description={coverageLabel}
-                />
+                {stats?.with_text ? (
+                    <Feature
+                        icon="✨"
+                        lang={sizeLang}
+                        title={size.withTextTitle}
+                        description={size.withTextDesc(
+                            count(stats.with_text.federal),
+                            count(stats.with_text.state),
+                            count(stats.with_text.municipal),
+                        )}
+                    />
+                ) : stats ? (
+                    <Feature icon="✨" lang={sizeLang} title={size.onRecord(count(stats.total_laws))} description={null} />
+                ) : null}
                 <Feature
                     icon="🔍"
                     title={t.searchTitle}
@@ -110,9 +102,9 @@ export function DynamicFeatures() {
 }
 
 /** Without a description when its figure could not be read: a zero would be false. */
-function Feature({ icon, title, description }: { icon: string; title: string; description: string | null }) {
+function Feature({ icon, title, description, lang }: { icon: string; title: string; description: string | null; lang?: string }) {
     return (
-        <div className="text-center">
+        <div lang={lang} className="text-center">
             <div className="mb-3 sm:mb-4 text-3xl sm:text-4xl">{icon}</div>
             <h3 className="font-display text-base sm:text-lg font-bold text-foreground mb-1 sm:mb-2">{title}</h3>
             {description && <p className="text-sm text-muted-foreground">{description}</p>}

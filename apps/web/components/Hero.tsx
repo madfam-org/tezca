@@ -8,6 +8,7 @@ import { SearchAutocomplete } from '@/components/SearchAutocomplete';
 import { useLang, LOCALE_MAP } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { getSharedStats } from '@/components/DashboardStats';
+import { formatCalendarDate } from '@/lib/calendar-date';
 
 const content = {
     es: {
@@ -15,21 +16,21 @@ const content = {
         searchButton: 'Buscar',
         searchPlaceholder: 'Buscar leyes...',
         searchPlaceholderWithCount: (count: string) => `Buscar en ${count} leyes...`,
-        tagline: 'Búsqueda inteligente en tiempo real • Actualizado diariamente',
+        latest: (day: string) => `Última publicación registrada: ${day}`,
     },
     en: {
         subtitle: 'The Mirror of the Law',
         searchButton: 'Search',
         searchPlaceholder: 'Search laws...',
         searchPlaceholderWithCount: (count: string) => `Search across ${count} laws...`,
-        tagline: 'Real-time intelligent search • Updated daily',
+        latest: (day: string) => `Latest publication on record: ${day}`,
     },
     nah: {
         subtitle: 'In Tezcatl in Tenahuatilli',
         searchButton: 'Xictlatemo',
         searchPlaceholder: 'Xictlatemo tenahuatilli...',
         searchPlaceholderWithCount: (count: string) => `Xictlatemo ipan ${count} tenahuatilli...`,
-        tagline: 'Tlatemoliztli tlamatiliztli \u2022 M\u014dztla yancu\u012bc',
+        latest: null,
     },
 };
 
@@ -38,10 +39,14 @@ export function Hero() {
     const { tier } = useAuth();
     const t = content[lang];
     const [totalLaws, setTotalLaws] = useState<number | null>(null);
+    const [lastPublication, setLastPublication] = useState<string | null>(null);
 
     useEffect(() => {
         getSharedStats()
-            .then(stats => setTotalLaws(stats.total_laws))
+            .then(stats => {
+                setTotalLaws(stats.total_laws);
+                setLastPublication(stats.last_update);
+            })
             .catch(() => {});
     }, []);
 
@@ -52,6 +57,7 @@ export function Hero() {
     };
 
     const locale = LOCALE_MAP[lang];
+    const day = formatCalendarDate(lastPublication, locale, { dateStyle: 'long' });
     const placeholder = totalLaws
         ? t.searchPlaceholderWithCount(totalLaws.toLocaleString(locale))
         : t.searchPlaceholder;
@@ -114,9 +120,9 @@ export function Hero() {
                     </div>
                 </div>
 
-                {/* Stats - Smaller text on mobile */}
-                <div className="mt-6 sm:mt-8 text-xs sm:text-sm text-primary-100/80 animate-fade-in [animation-delay:300ms]">
-                    {t.tagline}
+                {/* Keeps its height while the date is read, so nothing below moves. */}
+                <div lang={t.latest ? undefined : 'es'} className="min-h-4 sm:min-h-5 mt-6 sm:mt-8 text-xs sm:text-sm text-primary-100/80 animate-fade-in [animation-delay:300ms]">
+                    {day && (t.latest ?? content.es.latest)(day)}
                 </div>
 
                 {/* Pricing hint for non-paid users */}
