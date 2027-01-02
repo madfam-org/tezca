@@ -140,6 +140,7 @@ class SearchResultSchema(serializers.Serializer):
     score = serializers.FloatField(allow_null=True)
     tier = serializers.CharField(allow_null=True)
     law_type = serializers.CharField(allow_null=True)
+    status = serializers.CharField(allow_null=True)
     state = serializers.CharField(allow_null=True)
     municipality = serializers.CharField(allow_null=True)
     hierarchy = serializers.ListField(child=serializers.CharField(), default=[])
@@ -168,7 +169,7 @@ SEARCH_PARAMETERS = [
         "status",
         str,
         description="Law status filter",
-        enum=["all", "vigente", "abrogado"],
+        enum=["all", "vigente", "abrogada"],
     ),
     OpenApiParameter(
         "sort",

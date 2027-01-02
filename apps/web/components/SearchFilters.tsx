@@ -170,15 +170,15 @@ function getCategories(lang: Lang) {
 
 function getStatusOptions(lang: Lang) {
     const labels: Record<Lang, Record<string, string>> = {
-        es: { all: 'Todos', vigente: 'Vigente', abrogado: 'Abrogado' },
-        en: { all: 'All', vigente: 'In force', abrogado: 'Repealed' },
-        nah: { all: 'Mochi', vigente: 'Mochihua', abrogado: 'Ōmopōuh' },
+        es: { all: 'Todos', vigente: 'Vigente', abrogada: 'Abrogada' },
+        en: { all: 'All', vigente: 'In force', abrogada: 'Repealed' },
+        nah: { all: 'Mochi', vigente: 'Mochihua', abrogada: 'Ōmopōuh' },
     };
     const l = labels[lang];
     return [
         { value: 'all', label: l.all },
         { value: 'vigente', label: l.vigente },
-        { value: 'abrogado', label: l.abrogado },
+        { value: 'abrogada', label: l.abrogada },
     ];
 }
 

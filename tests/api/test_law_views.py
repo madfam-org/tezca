@@ -147,6 +147,16 @@ class TestLawListFiltering:
             law=self.state_law, publication_date=date(2024, 6, 15)
         )
 
+    @pytest.mark.parametrize("asked", ["abrogada", "abrogado"])
+    def test_filter_by_status_finds_repealed_laws(self, asked):
+        repealed = _create_law(status="abrogada")
+        _create_law(status="vigente")
+
+        laws = self.client.get(self.url, {"status": asked}).json()["results"]
+
+        assert repealed.official_id in [law["id"] for law in laws]
+        assert {law["status"] for law in laws} == {"abrogada"}
+
     def test_list_all_laws(self):
         response = self.client.get(self.url)
         assert response.status_code == 200

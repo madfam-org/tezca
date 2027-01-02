@@ -72,6 +72,7 @@ export const SearchResultSchema = z.object({
     date: z.string().optional(),
     tier: z.string().optional().nullable(),
     law_type: z.string().optional().nullable(),
+    status: z.string().optional().nullable(),
     municipality: z.string().optional(),
 });
 

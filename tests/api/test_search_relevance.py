@@ -14,6 +14,8 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.api.search_views import REPEALED_SCORE_FACTOR
+
 
 def _build_es_response(hits, total=None, aggregations=None):
     """Helper to build a realistic ES search response."""
@@ -73,10 +75,12 @@ def _extract_es_kwargs(mock_search):
 
 
 def _unwrap_bool_query(body):
-    """Unwrap bool query from a function_score wrapper if present."""
+    """Unwrap the bool query from its function_score and boosting wrappers."""
     query = body["query"]
     if "function_score" in query:
-        return query["function_score"]["query"]["bool"]
+        query = query["function_score"]["query"]
+    if "boosting" in query:
+        query = query["boosting"]["positive"]
     return query["bool"]
 
 
@@ -148,7 +152,7 @@ class TestSearchRelevanceBoosting:
         assert fields["text"]["number_of_fragments"] == 2
 
     @patch("apps.api.search_views.es_client")
-    def test_vigente_law_ranks_above_abrogado(self, mock_es):
+    def test_vigente_law_ranks_above_abrogada(self, mock_es):
         """When ES returns vigente law with higher score, it appears first."""
         mock_es.ping.return_value = True
 
@@ -169,7 +173,7 @@ class TestSearchRelevanceBoosting:
                 "1",
                 "Artículo sobre amparo abrogado.",
                 score=8.0,
-                status="abrogado",
+                status="abrogada",
             ),
         ]
         mock_es.search.return_value = _build_es_response(hits, total=2)
@@ -182,6 +186,69 @@ class TestSearchRelevanceBoosting:
         results = data["results"]
         assert results[0]["score"] > results[1]["score"]
         assert results[0]["law_id"] == "fed_ley_amparo"
+        assert [r["status"] for r in results] == ["vigente", "abrogada"]
+
+    @staticmethod
+    def _negative(query):
+        assert set(query) == {"boosting"}
+        assert query["boosting"]["negative_boost"] == REPEALED_SCORE_FACTOR
+        return query["boosting"]["negative"]["terms"]["status"]
+
+    @patch("apps.api.search_views.es_client")
+    def test_repealed_laws_lose_score_by_relevance(self, mock_es):
+        """The penalty wraps the whole query and keeps the recency boost."""
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response(
+            [_make_hit("doc-1", "lse", "Ley del Sector Eléctrico", "1", "Texto.")]
+        )
+
+        self.client.get(reverse("search"), {"q": "industria eléctrica"})
+
+        score = mock_es.search.call_args.kwargs["query"]["function_score"]
+        assert self._negative(score["query"]) == ["abrogada", "derogada"]
+        assert "must" in score["query"]["boosting"]["positive"]["bool"]
+        assert "gauss" in score["functions"][0]
+
+    @patch("apps.api.search_views.es_client")
+    def test_repealed_laws_lose_score_in_the_rescue_search(self, mock_es):
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response([])
+
+        self.client.get(reverse("search"), {"q": "industria eléctrica"})
+
+        assert mock_es.search.call_count == 2
+        rescue = mock_es.search.call_args.kwargs["query"]
+        assert self._negative(rescue) == ["abrogada", "derogada"]
+
+    @patch("apps.api.search_views.es_client")
+    def test_sorting_by_date_has_no_penalty(self, mock_es):
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response([])
+
+        self.client.get(reverse("search"), {"q": "amparo", "sort": "date_desc"})
+
+        assert set(mock_es.search.call_args.kwargs["query"]) == {"bool"}
+
+    @pytest.mark.parametrize(
+        ("asked", "stored"),
+        [
+            ("abrogada", "abrogada"),
+            ("abrogado", "abrogada"),
+            ("derogado", "derogada"),
+            ("vigente", "vigente"),
+        ],
+    )
+    @patch("apps.api.search_views.es_client")
+    def test_status_filter_asks_for_the_stored_status(self, mock_es, asked, stored):
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response([])
+
+        self.client.get(
+            reverse("search"), {"q": "amparo", "status": asked, "sort": "name"}
+        )
+
+        filters = mock_es.search.call_args.kwargs["query"]["bool"]["filter"]
+        assert {"term": {"status": stored}} in filters
 
     @patch("apps.api.search_views.es_client")
     def test_law_name_match_returns_in_top_results(self, mock_es):

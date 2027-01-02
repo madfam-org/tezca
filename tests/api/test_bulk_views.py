@@ -252,6 +252,7 @@ class TestDomainFilter:
         # ES 8 uses keyword args (query=, not body=)
         kwargs = call_args[1]
         query = kwargs.get("query", kwargs.get("body", {}).get("query", {}))
+        query = query["boosting"]["positive"]  # the rescue search, the last call
         filters = query.get("bool", {}).get("filter", [])
 
         domain_filter = [f for f in filters if "terms" in f and "domains" in f["terms"]]
@@ -277,6 +278,7 @@ class TestDomainFilter:
         call_args = mock_es.search.call_args
         kwargs = call_args[1]
         query = kwargs.get("query", kwargs.get("body", {}).get("query", {}))
+        query = query["boosting"]["positive"]  # the rescue search, the last call
         filters = query.get("bool", {}).get("filter", [])
 
         domain_filter = [f for f in filters if "terms" in f and "domains" in f["terms"]]

@@ -53,6 +53,7 @@ export interface SearchResult {
     date?: string;
     tier?: string | null;
     law_type?: string | null;
+    status?: string | null;
     state?: string;
     municipality?: string;
     hierarchy?: string[];

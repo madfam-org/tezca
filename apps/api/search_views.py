@@ -11,13 +11,35 @@ from rest_framework.views import APIView
 
 from . import posthog_analytics
 from .config import INDEX_NAME, es_client
-from .constants import DOMAIN_MAP
+from .constants import DOMAIN_MAP, law_status_filter
+from .models import Law
 from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 
 logger = logging.getLogger(__name__)
 
 # Characters of a law served whole («full_text») that a search result carries.
 SEARCH_WHOLE_TEXT_MAX = 50_000
+
+# What is left of the score of a law that is no longer in force. Measured in
+# production on 2027-01-01 with 13 searches: at 0.3 the law that took its place
+# comes first, and the repealed one still shows near the top when its own name is
+# searched; at 0.5 it still fills the first page; at 0.1 it cannot be found.
+REPEALED_SCORE_FACTOR = 0.3
+
+
+def _lower_repealed(query):
+    """The same query, with the laws no longer in force further down."""
+    return {
+        "boosting": {
+            "positive": query,
+            "negative": {
+                "terms": {
+                    "status": [Law.Status.ABROGADA.value, Law.Status.DEROGADA.value]
+                }
+            },
+            "negative_boost": REPEALED_SCORE_FACTOR,
+        }
+    }
 
 
 def _log_search_query(query, filters, result_count, response_time_ms):
@@ -213,9 +235,11 @@ class SearchView(APIView):
                         {"range": {"publication_date": {"lt": end_date}}}
                     )
 
-            # Search status (vigente/abrogado)
+            # Law status (vigente/abrogada)
             if search_status and search_status != "all":
-                filter_clauses.append({"term": {"status": search_status}})
+                filter_clauses.append(
+                    {"term": {"status": law_status_filter(search_status)}}
+                )
 
             # Law type filter (legislative / non_legislative)
             law_type = request.query_params.get("law_type", "all")
@@ -241,11 +265,12 @@ class SearchView(APIView):
             # Calculate pagination
             offset = (page - 1) * page_size
 
-            # Wrap in function_score for recency boost (relevance sort only)
+            # Laws no longer in force go lower, and recent ones higher
+            # (relevance sort only)
             if sort_by == "relevance":
                 es_query = {
                     "function_score": {
-                        "query": es_query,
+                        "query": _lower_repealed(es_query),
                         "functions": [
                             {
                                 "gauss": {
@@ -321,7 +346,7 @@ class SearchView(APIView):
                 }
                 if filter_clauses:
                     rescue_query["bool"]["filter"] = filter_clauses
-                search_kwargs["query"] = rescue_query
+                search_kwargs["query"] = _lower_repealed(rescue_query)
                 res = es.search(**search_kwargs)
                 hits = res["hits"]["hits"]
                 total = res["hits"]["total"]["value"]
@@ -361,6 +386,7 @@ class SearchView(APIView):
                         "score": hit["_score"],
                         "tier": source.get("tier"),
                         "law_type": source.get("law_type"),
+                        "status": source.get("status"),
                         "state": source.get("state"),
                         "municipality": source.get("municipality"),
                         # V2 Hierarchy fields
