@@ -68,6 +68,8 @@ stored file is text and not XML. This branch uses that:
 - **Search**: a result still carries at most 50,000 characters of a whole law.
 - **Collector** (`scripts/scraping/fetch_state_source_text.py`): downloads the originals
   outside the cluster and keeps their text. The API image cannot read a Word 97 file.
+- **Archive** (`scripts/scraping/build_state_text_archive.py`): hides people's identifiers.
+  The parser does not: a law parsed again from its original shows them again.
 - **Loader** (`manage.py load_law_texts`): puts the texts in production. Dry run by
   default, can be undone, and never touches a law that has numbered articles.
 
@@ -163,10 +165,13 @@ Then count what each record gave:
 python3 -c "import json, collections, os; R = {r['id']: r for r in map(json.loads, open(os.path.expanduser('~/tezca-state-texts/out/manifest.jsonl')))}; print(collections.Counter(r['status'] for r in R.values()))"
 ```
 
-Zip the texts, about 50 MB:
+Build the archive, about 60 MB. **Never zip the folder by hand.** Some texts print the RFC,
+the CURP or the voter key of private persons, and the owner ruled on 2027-01-01 that Tezca
+does not serve them. This command puts a note in the place of each one (`[RFC omitido]`) and
+stops if anything else would change:
 
 ```bash
-(cd ~/tezca-state-texts/out && ls | grep '\.txt$' | zip -q -9 -X ../state-texts.zip -@ && ls -l ../state-texts.zip)
+poetry run python scripts/scraping/build_state_text_archive.py --ids ~/tezca-state-texts/ids.txt --out ~/tezca-state-texts/out --archive ~/tezca-state-texts/state-texts.zip
 ```
 
 ### 2. Image and state before (read-only)
@@ -297,7 +302,8 @@ mkdir -p ~/tezca-state-texts/only-transitorios && cut -d, -f1 docs/runbooks/stat
 LOCAL_LEGAL_DATA_OPS=yes poetry run python scripts/scraping/fetch_state_source_text.py --ids ~/tezca-state-texts/only-transitorios/ids.txt --out ~/tezca-state-texts/only-transitorios/out
 ```
 
-The archive gets a name of its own, `state-only-transitorios.zip`, here and in storage. And the
+The archive is built from that list and folder, and gets a name of its own,
+`state-only-transitorios.zip`, here and in storage. And the
 count of state laws in step 7 does not grow: these laws are in the index already. What
 changes is that each one has the article `full_text` and no `PRIMERO`. `--undo` shows their
 transitorios again, read from the previous file, with today's ids (`T-1`).
@@ -321,7 +327,8 @@ for the reform notes of `19_6307`.
 
 Steps 1, 3, 4 and 5 repair them, with these differences:
 
-1. The archive holds these 25 texts and nothing else. It is `state-incomplete-articles.zip`.
+1. The archive is built from a list with these 25 ids and nothing else. It is
+   `state-incomplete-articles.zip`.
 2. The command needs `--replace-articles`. Without it, it leaves them as they are. Never use
    the flag with another archive: it skips the check that protects laws with good articles.
 3. **Save what they show first.** `--undo` points each law to its previous file and indexes it
