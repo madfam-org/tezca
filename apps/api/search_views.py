@@ -17,6 +17,7 @@ from .constants import (
     law_state_filter,
     law_status_filter,
 )
+from .law_dates import ONLY_DATED, known_publication_date, sort_by_publication_date
 from .models import Law
 from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 
@@ -208,6 +209,7 @@ class SearchView(APIView):
                 from django.utils import timezone
 
                 now = timezone.now()
+                filter_clauses.append(ONLY_DATED)
 
                 if date_range == "this_year":
                     current_year = now.year
@@ -268,9 +270,9 @@ class SearchView(APIView):
             # Determine sort order
             sort_option = []
             if sort_by == "date_desc":
-                sort_option = [{"publication_date": {"order": "desc"}}]
+                sort_option = sort_by_publication_date("desc")
             elif sort_by == "date_asc":
-                sort_option = [{"publication_date": {"order": "asc"}}]
+                sort_option = sort_by_publication_date("asc")
             elif sort_by == "name":
                 sort_option = [{"law_id": {"order": "asc"}}]
             # Default to relevance (no explicit sort, uses _score)
@@ -406,7 +408,7 @@ class SearchView(APIView):
                         "article": f"Art. {source.get('article', source.get('article_id'))}",
                         "snippet": highlight,
                         "text": raw_text,
-                        "date": source.get("publication_date"),
+                        "date": known_publication_date(source.get("publication_date")),
                         "score": hit["_score"],
                         "tier": source.get("tier"),
                         "law_type": source.get("law_type"),
