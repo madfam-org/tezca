@@ -17,15 +17,15 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 const content = {
     es: {
         title: 'Planes y precios',
-        subtitle: 'Accede a la legislacion mexicana con el plan ideal para ti.',
+        subtitle: 'Accede a la legislación mexicana con el plan ideal para ti.',
         freeMember: 'Free Member',
         freeMemberPrice: 'Gratis',
         freeMemberDesc: 'Para explorar la plataforma sin compromiso.',
         freeMemberCta: 'Crear cuenta',
         essentials: 'Essentials',
-        essentialsDesc: 'Investigadores individuales con necesidades basicas.',
+        essentialsDesc: 'Investigadores individuales con necesidades básicas.',
         academic: 'Academic',
-        academicDesc: 'Instituciones academicas e investigadores avanzados.',
+        academicDesc: 'Instituciones académicas e investigadores avanzados.',
         institutional: 'Institutional',
         institutionalDesc: 'Gobierno, empresas y organizaciones grandes.',
         popular: 'Popular',
@@ -33,7 +33,7 @@ const content = {
         priceAtCheckout: 'Precio al pagar',
         loadingPrice: 'Cargando precio…',
         perMonth: '/mes',
-        compareTitle: 'Comparacion detallada',
+        compareTitle: 'Comparación detallada',
         faqTitle: 'Preguntas frecuentes',
         faq: [
             {
@@ -42,27 +42,27 @@ const content = {
             },
             {
                 q: '\u00bfPuedo cambiar de plan en cualquier momento?',
-                a: 'Si. Puedes mejorar tu plan en cualquier momento desde tu cuenta. Si cancelas, tu plan sigue activo hasta el final del periodo que ya pagaste.',
+                a: 'Sí. Puedes mejorar tu plan en cualquier momento desde tu cuenta. Si cancelas, tu plan sigue activo hasta el final del periodo que ya pagaste.',
             },
             {
-                q: '\u00bfQue metodos de pago aceptan?',
-                a: 'Aceptamos tarjetas de credito y debito (Visa, Mastercard, American Express) a traves de nuestra pasarela de pagos segura.',
+                q: '\u00bfQué métodos de pago aceptan?',
+                a: 'Aceptamos tarjetas de crédito y débito (Visa, Mastercard, American Express) a través de nuestra pasarela de pagos segura.',
             },
         ],
         // The answer follows what the cards show (see ivaState below).
         ivaFaq: {
             q: '\u00bfLos precios incluyen IVA?',
             a: {
-                included: 'Si. Los precios mostrados incluyen IVA (16%): es el total que pagas.',
+                included: 'Sí. Los precios mostrados incluyen IVA (16%): es el total que pagas.',
                 plus: 'Los precios marcados \u00ab+ IVA\u00bb no lo incluyen: al pagar se suma el IVA (16%) y el checkout muestra el total.',
                 unknown: 'El checkout cobra el total con IVA (16%) incluido.',
             },
         },
         features: {
-            free_member: ['Busqueda basica (25 resultados)', 'Descarga TXT y PDF', 'Acceso API'],
-            essentials: ['50 resultados por pagina', 'Descarga TXT, PDF y JSON', 'Acceso API', 'Claves API'],
-            academic: ['100 resultados por pagina', 'Descarga LaTeX', 'Descarga masiva', 'Analisis de busqueda'],
-            institutional: ['1,000 resultados por pagina', 'DOCX y EPUB', 'Webhooks', 'API de grafo'],
+            free_member: ['Búsqueda básica (25 resultados)', 'Descarga TXT y PDF', 'Acceso API'],
+            essentials: ['50 resultados por página', 'Descarga TXT, PDF y JSON', 'Acceso API', 'Claves API'],
+            academic: ['100 resultados por página', 'Descarga LaTeX', 'Descarga masiva', 'Análisis de búsqueda'],
+            institutional: ['1,000 resultados por página', 'DOCX y EPUB', 'Webhooks', 'API de grafo'],
         },
     },
     en: {
@@ -142,7 +142,7 @@ const content = {
             },
             {
                 q: 'Huel nicpatla notlaxtlahuil?',
-                a: 'Si. Puedes mejorar tu plan en cualquier momento desde tu cuenta. Si cancelas, tu plan sigue activo hasta el final del periodo que ya pagaste.',
+                a: 'Sí. Puedes mejorar tu plan en cualquier momento desde tu cuenta. Si cancelas, tu plan sigue activo hasta el final del periodo que ya pagaste.',
             },
         ],
         features: {

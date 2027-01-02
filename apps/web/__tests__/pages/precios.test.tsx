@@ -188,7 +188,7 @@ describe('PreciosPage', () => {
         // 4 FAQ questions
         expect(screen.getByText('\u00bfPuedo probar gratis antes de pagar?')).toBeDefined();
         expect(screen.getByText('\u00bfPuedo cambiar de plan en cualquier momento?')).toBeDefined();
-        expect(screen.getByText('\u00bfQue metodos de pago aceptan?')).toBeDefined();
+        expect(screen.getByText('\u00bfQué métodos de pago aceptan?')).toBeDefined();
         expect(screen.getByText('\u00bfLos precios incluyen IVA?')).toBeDefined();
     });
 

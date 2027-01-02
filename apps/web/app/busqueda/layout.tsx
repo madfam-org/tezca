@@ -5,10 +5,10 @@ import { OG_CARD } from '@/lib/og-card';
 export const metadata: Metadata = {
     alternates: { canonical: '/busqueda' },
     title: 'Buscar Leyes — Tezca',
-    description: 'Busca entre 11,900+ leyes mexicanas federales, estatales y municipales. Resultados con texto resaltado y filtros por jurisdiccion, categoria y estado.',
+    description: 'Busca entre 11,900+ leyes mexicanas federales, estatales y municipales. Resultados con texto resaltado y filtros por jurisdicción, categoría y estado.',
     openGraph: {
-        title: 'Buscador de Legislacion Mexicana — Tezca',
-        description: 'Busqueda avanzada en el marco juridico mexicano digitalizado.',
+        title: 'Buscador de Legislación Mexicana — Tezca',
+        description: 'Búsqueda avanzada en el marco jurídico mexicano digitalizado.',
         type: 'website',
         siteName: 'Tezca',
         images: [OG_CARD],

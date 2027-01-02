@@ -14,7 +14,7 @@ const content = {
         results: 'resultados',
         result: 'resultado',
         noResults: 'Sin resultados',
-        clear: 'Limpiar busqueda',
+        clear: 'Limpiar búsqueda',
     },
     en: {
         placeholder: 'Search within this law...',

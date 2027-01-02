@@ -8,7 +8,7 @@ export default function CuentaError({ error, reset }: { error: Error & { digest?
       error={error}
       reset={reset}
       messages={{
-        es: { title: 'Error al cargar tu cuenta', message: 'No se pudo cargar la informacion de tu cuenta. Intenta de nuevo.' },
+        es: { title: 'Error al cargar tu cuenta', message: 'No se pudo cargar la información de tu cuenta. Intenta de nuevo.' },
         en: { title: 'Error loading your account', message: 'Could not load your account information. Please try again.' },
         nah: { title: 'Tlahtlacolli motlapohualli', message: 'Ahmo hueliz motequihua motlapohualli.' },
       }}
