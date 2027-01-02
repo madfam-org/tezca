@@ -38,7 +38,7 @@ The citizen-facing web application for searching and reading Mexican laws.
 | `/acerca-de` | About page |
 | `/terminos` | Terms & Conditions (trilingual) |
 | `/aviso-legal` | Legal Disclaimer (trilingual) |
-| `/privacidad` | Privacy Policy (trilingual) |
+| `/privacidad` | Privacy notice, in Spanish and English; in Náhuatl it shows the Spanish text |
 
 ### Route Redirects
 
