@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { metadata as bienvenida } from '@/app/bienvenida/layout';
 import { metadata as contacto } from '@/app/contribuir/contacto/layout';
 import { metadata as enviarDatos } from '@/app/contribuir/enviar-datos/layout';
-import { metadata as jurisprudencia } from '@/app/jurisprudencia/layout';
+import { metadata as jurisprudencia } from '@/app/_jurisprudencia/layout';
 import { metadata as leyes } from '@/app/leyes/layout';
 import { metadata as login } from '@/app/login/layout';
 

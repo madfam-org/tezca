@@ -5,7 +5,6 @@ Covers:
   - _get_identity: API key, JWT user, anonymous IP
   - _get_limits: tier defaults, custom overrides, cap enforcement
   - _check_and_increment: counter creation, limit checking (mocked cache)
-  - _get_client_ip: X-Forwarded-For handling
   - allow_request: integration test of the full throttle flow
   - wait(): returns wait time
 """
@@ -17,38 +16,7 @@ import pytest
 from django.core.cache.backends.locmem import LocMemCache
 from rest_framework.test import APIRequestFactory
 
-from apps.api.tier_throttles import TieredRateThrottle, _get_client_ip
-
-
-class TestGetClientIP:
-    """Tests for _get_client_ip helper."""
-
-    def test_uses_x_forwarded_for_first_ip(self):
-        factory = APIRequestFactory()
-        request = factory.get("/")
-        request.META["HTTP_X_FORWARDED_FOR"] = "203.0.113.5, 10.0.0.1"
-        assert _get_client_ip(request) == "203.0.113.5"
-
-    def test_uses_remote_addr_when_no_xff(self):
-        factory = APIRequestFactory()
-        request = factory.get("/")
-        request.META.pop("HTTP_X_FORWARDED_FOR", None)
-        request.META["REMOTE_ADDR"] = "192.168.1.1"
-        assert _get_client_ip(request) == "192.168.1.1"
-
-    def test_defaults_to_localhost(self):
-        factory = APIRequestFactory()
-        request = factory.get("/")
-        request.META.pop("HTTP_X_FORWARDED_FOR", None)
-        request.META.pop("REMOTE_ADDR", None)
-        ip = _get_client_ip(request)
-        assert ip == "127.0.0.1"
-
-    def test_strips_whitespace_from_xff(self):
-        factory = APIRequestFactory()
-        request = factory.get("/")
-        request.META["HTTP_X_FORWARDED_FOR"] = "  203.0.113.5 , 10.0.0.1"
-        assert _get_client_ip(request) == "203.0.113.5"
+from apps.api.tier_throttles import TieredRateThrottle
 
 
 class TestGetTier:

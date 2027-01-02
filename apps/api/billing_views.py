@@ -22,7 +22,12 @@ from rest_framework.decorators import (
 from rest_framework.response import Response
 
 from .models import APIKey
-from .subscriptions import EventRefused, apply_subscription_event, concerns_tezca
+from .subscriptions import (
+    EventRefused,
+    apply_subscription_event,
+    concerns_tezca,
+    is_tezca_plan,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +165,10 @@ def billing_webhook(request):
         )
 
     if event in TRIAL_EVENTS:
+        if not is_tezca_plan(data.get("plan")):
+            # A trial of another product, or of none that it names.
+            logger.info("Billing webhook ignored event: %s of another product", event)
+            return Response({"status": "ignored", "event": event})
         # trial.cc_provided: extend trial to full duration from start
         from datetime import timedelta
 

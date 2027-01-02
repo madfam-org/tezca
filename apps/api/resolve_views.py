@@ -20,6 +20,7 @@ from rest_framework.response import Response
 
 from .config import INDEX_NAME, es_client
 from .constants import DOMAIN_MAP
+from .key_subjects import article_filter
 from .models import JudicialRecord
 
 logger = logging.getLogger(__name__)
@@ -87,7 +88,8 @@ def resolve(request):
                 {"match_phrase": {"text": {"query": query, "boost": 3.0, "slop": 1}}},
             ]
 
-            filter_clauses = []
+            key_filter = article_filter(request)
+            filter_clauses = [key_filter] if key_filter else []
             if domain:
                 target_domains = DOMAIN_MAP.get(domain, [domain])
                 filter_clauses.append({"terms": {"domains": target_domains}})

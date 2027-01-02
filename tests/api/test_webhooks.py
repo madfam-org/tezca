@@ -160,6 +160,7 @@ class TestWebhookDispatch:
             hashed_key=hashed,
             name="Dispatch Test",
             owner_email="dispatch@example.com",
+            tier="institutional",
         )
         self.sub = WebhookSubscription.objects.create(
             api_key=self.api_key,
@@ -169,7 +170,7 @@ class TestWebhookDispatch:
             secret="test_secret_key",
         )
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_dispatch_sends_signed_payload(self, mock_post):
         """Webhook dispatch sends HMAC-signed POST request via Celery task."""
         mock_response = MagicMock()
@@ -222,7 +223,7 @@ class TestWebhookDispatch:
 
         assert not mock_delay.called
 
-    @patch("apps.api.tasks.http_requests.post")
+    @patch("apps.api.tasks.post_public")
     def test_auto_disable_after_failures(self, mock_post):
         """Webhook is auto-disabled after MAX_FAILURES consecutive failures."""
         import requests as req_lib

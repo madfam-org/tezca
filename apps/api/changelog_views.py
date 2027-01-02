@@ -14,6 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .constants import DOMAIN_MAP
+from .key_subjects import law_filter
 from .law_dates import known_publication_date
 from .models import Law, LawVersion
 from .signals import _resolve_domains
@@ -93,16 +94,7 @@ def changelog(request):
         versions_qs = versions_qs.filter(law__tier=tier)
 
     # Domain access check for API keys
-    allowed = getattr(user, "allowed_domains", [])
-    if allowed:
-        allowed_q = Q()
-        for d in allowed:
-            target = DOMAIN_MAP.get(d, [d])
-            allowed_q |= Q(law__category__in=target)
-            if connection.vendor == "postgresql":
-                for sub in target:
-                    allowed_q |= Q(law__domains__contains=[sub])
-        versions_qs = versions_qs.filter(allowed_q)
+    versions_qs = versions_qs.filter(law_filter(request, "law__"))
 
     # Limit to 500 results
     versions = versions_qs[:500]

@@ -45,8 +45,9 @@ without one. The first 250 (249 dated, 15 repealed, 1 without a date) were read 
 before the rest: `11_38950` shows 1960-01-24 and «abrogada». The rest gave 10,621 dated and
 488 repealed. The dry run after the load finds 10,870 already dated and the 79 without a
 date. `--limit` takes the first laws in sorted order of their ids, not the first lines of the
-manifest: read one of those when checking. The two manifests are still in `ops-staging/`;
-deleting them waits for the owner's word.
+manifest: read one of those when checking. The two manifests were
+deleted from `ops-staging/` on the owner's word on 2027-01-02 at 05:34 UTC, after each was
+found identical to the local copy.
 
 No other load or indexing job may be running (`enclii jobs list --project tezca`). `tezca_job`
 is defined in [`state-laws-without-text.md`](./state-laws-without-text.md), and so is the way

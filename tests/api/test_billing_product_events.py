@@ -9,9 +9,11 @@ Events that do name the buyer are in test_key_subscriptions.py.
 import hashlib
 import hmac
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.api import billing_stream_consumer
@@ -131,6 +133,72 @@ def test_another_products_event_is_ignored(keys):
     assert response.status_code == 200
     assert response.json()["status"] == "ignored"
     assert _tiers() == keys
+
+
+# What a payment notice of another product may carry about its buyer.
+ANOTHER_BUYER = {
+    "customer_name": "Persona De Prueba",
+    "customer_email": "persona@example.test",
+    "tax_id": "XAXX010101000",
+    "postal_code": "00000",
+}
+
+
+@pytest.mark.parametrize("plan", ["avala_pro", "voxa_family", "tezcaX_pro", "", None])
+@pytest.mark.parametrize(
+    "event",
+    [
+        "subscription.created",
+        "subscription.updated",
+        "subscription.cancelled",
+        "subscription.restored",
+        "payment.succeeded",
+        "payment.failed",
+    ],
+)
+def test_a_notice_about_another_product_changes_and_keeps_nothing(
+    keys, caplog, event, plan
+):
+    """Whatever the sender sends. The signature is good: one secret serves all."""
+    owner = APIKey.objects.first().janua_user_id
+    envelope = {
+        "type": event,
+        "id": "evt_other_product",
+        "timestamp": "2026-12-21T12:00:00Z",
+        "data": {
+            "plan_id": plan,
+            "subscription_id": "sub_other_product",
+            "buyer_janua_user_id": owner,
+            "status": "active",
+            **ANOTHER_BUYER,
+        },
+    }
+    with caplog.at_level("DEBUG"):
+        response = _deliver(**_signed(envelope))
+
+    assert (response.status_code, response.json()["status"]) == (200, "ignored")
+    assert _tiers() == keys
+    assert not KeySubscription.objects.exists()
+    assert not KeyHolder.objects.exists()
+    told = caplog.text + response.content.decode()
+    assert not [value for value in (owner, *ANOTHER_BUYER.values()) if value in told]
+
+
+@pytest.mark.parametrize("plan", ["avala_pro", "", None])
+def test_a_trial_of_another_product_extends_no_trial(keys, plan):
+    started = timezone.now() - timedelta(days=1)
+    ends = started + timedelta(days=3)
+    APIKey.objects.update(
+        trial_tier="academic", trial_started_at=started, trial_ends_at=ends
+    )
+    owner = APIKey.objects.first().janua_user_id
+    body = {"event": "trial.cc_provided", "plan": plan, "user_id": owner}
+
+    response = _deliver(**_signed(body))
+
+    assert (response.status_code, response.json()["status"]) == (200, "ignored")
+    assert not APIKey.objects.exclude(trial_ends_at=ends).exists()
+    assert not APIKey.objects.filter(trial_cc_provided=True).exists()
 
 
 def test_a_body_that_was_not_the_one_signed_is_refused(keys):

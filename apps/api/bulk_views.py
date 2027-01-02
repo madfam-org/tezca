@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 from .config import INDEX_NAME, es_client
 from .constants import DOMAIN_MAP
+from .key_subjects import allowed_categories, article_filter
 from .law_dates import known_publication_date
 from .middleware.tier_permissions import RequireFeature
 from .transitorios import article_kind
@@ -46,26 +47,16 @@ def _check_scope(request, required_scope: str):
 
 def _check_domain_access(request, categories: list[str]) -> Response | None:
     """If API key has allowed_domains, ensure requested categories are permitted."""
-    user = getattr(request, "user", None)
-    if not user:
-        return None
-    allowed = getattr(user, "allowed_domains", [])
-    if not allowed:
+    allowed = allowed_categories(request)
+    if allowed is None:
         return None  # No restriction
-    # Resolve allowed_domains to categories
-    allowed_categories = set()
-    for domain in allowed:
-        if domain in DOMAIN_MAP:
-            allowed_categories.update(DOMAIN_MAP[domain])
-        else:
-            allowed_categories.add(domain)
     # Check if requested categories are all within allowed
     for cat in categories:
-        if cat not in allowed_categories:
+        if cat not in allowed:
             return Response(
                 {
                     "error": f"Domain restriction: category '{cat}' is not in your allowed domains",
-                    "allowed_domains": allowed,
+                    "allowed_domains": request.user.allowed_domains,
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
@@ -112,7 +103,8 @@ def bulk_articles(request):
             return domain_error
 
     # Build ES query
-    filter_clauses = []
+    key_filter = article_filter(request)
+    filter_clauses = [key_filter] if key_filter else []
 
     if categories:
         filter_clauses.append(

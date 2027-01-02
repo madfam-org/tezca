@@ -24,7 +24,7 @@ const content = {
     },
     overview: {
       title: 'Descripción General',
-      body: 'La API REST de Tezca ofrece acceso programático a más de 35,000 leyes y 3.5 millones de artículos del universo legal mexicano. Cubre legislación federal, estatal y municipal, incluyendo leyes, códigos, reglamentos, NOMs, tratados y jurisprudencia.',
+      body: 'La API REST de Tezca ofrece acceso programático a más de 35,000 leyes y 3.5 millones de artículos del universo legal mexicano. Cubre legislación federal, estatal y municipal, incluyendo leyes, códigos, reglamentos, NOMs y tratados.',
       features: [
         { label: 'Búsqueda de texto completo', desc: 'Elasticsearch con análisis legal en español, sinónimos jurídicos y normalización de acentos.' },
         { label: 'Filtrado por jurisdicción', desc: 'Federal, estatal (32 estados) y municipal. Filtra por categoría, estatus, tipo y rango de fechas.' },
@@ -73,7 +73,6 @@ const content = {
         { method: 'GET', path: '/api/v1/laws/{id}/articles/', desc: 'Artículos individuales de una ley.' },
         { method: 'GET', path: '/api/v1/categories/', desc: 'Categorías del corpus legal.' },
         { method: 'GET', path: '/api/v1/coverage/', desc: 'Estadísticas de cobertura del universo legal.' },
-        { method: 'GET', path: '/api/v1/judicial/', desc: 'Registros judiciales (jurisprudencia y tesis).' },
         { method: 'GET', path: '/api/v1/export/{id}/{format}/', desc: 'Exportar ley en PDF, TXT, LaTeX, DOCX, EPUB o JSON.' },
         { method: 'GET', path: '/api/v1/user/export/', desc: 'Exportar todos tus datos de cuenta (contrato tezca-egress/v1). Requiere autenticación; solo devuelve tus propios datos. No incluye el corpus legal público.' },
         { method: 'GET', path: '/api/v1/user/export/download/', desc: 'Lo mismo, descargado como archivo JSON.' },
@@ -150,7 +149,7 @@ data.results.slice(0, 5).forEach(r =>
     },
     overview: {
       title: 'Overview',
-      body: 'The Tezca REST API provides programmatic access to over 35,000 laws and 3.5 million articles of the Mexican legal universe. It covers federal, state, and municipal legislation including laws, codes, regulations, NOMs, treaties, and judicial records.',
+      body: 'The Tezca REST API provides programmatic access to over 35,000 laws and 3.5 million articles of the Mexican legal universe. It covers federal, state, and municipal legislation including laws, codes, regulations, NOMs, and treaties.',
       features: [
         { label: 'Full-text search', desc: 'Elasticsearch with Spanish legal analysis, legal synonyms, and accent normalization.' },
         { label: 'Jurisdiction filtering', desc: 'Federal, state (32 states), and municipal. Filter by category, status, type, and date range.' },
@@ -199,7 +198,6 @@ data.results.slice(0, 5).forEach(r =>
         { method: 'GET', path: '/api/v1/laws/{id}/articles/', desc: 'Individual articles of a law.' },
         { method: 'GET', path: '/api/v1/categories/', desc: 'Legal corpus categories.' },
         { method: 'GET', path: '/api/v1/coverage/', desc: 'Coverage statistics of the legal universe.' },
-        { method: 'GET', path: '/api/v1/judicial/', desc: 'Judicial records (jurisprudence and theses).' },
         { method: 'GET', path: '/api/v1/export/{id}/{format}/', desc: 'Export law in PDF, TXT, LaTeX, DOCX, EPUB, or JSON.' },
         { method: 'GET', path: '/api/v1/user/export/', desc: 'Export all of your account data (tezca-egress/v1 contract). Authenticated; returns only your own data. Excludes the public law corpus.' },
         { method: 'GET', path: '/api/v1/user/export/download/', desc: 'The same envelope, delivered as a JSON file download.' },
@@ -325,7 +323,6 @@ data.results.slice(0, 5).forEach(r =>
         { method: 'GET', path: '/api/v1/laws/{id}/articles/', desc: 'Tlanahuatilli cē tenahuatilli.' },
         { method: 'GET', path: '/api/v1/categories/', desc: 'Tenahuatilli categorías.' },
         { method: 'GET', path: '/api/v1/coverage/', desc: 'Cobertura tlanēxtīliztli.' },
-        { method: 'GET', path: '/api/v1/judicial/', desc: 'Tēyācanaliztli tlanahuatilli.' },
         { method: 'GET', path: '/api/v1/export/{id}/{format}/', desc: 'Exportar tenahuatilli.' },
         { method: 'GET', path: '/api/v1/user/export/', desc: 'Exportar mochi motlahtōl (tezca-egress/v1).' },
         { method: 'GET', path: '/api/v1/user/export/download/', desc: 'Yeh, quēmeh JSON tlahcuilōlli.' },
