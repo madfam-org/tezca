@@ -38,6 +38,11 @@ no date until they are.
 
 ## Steps
 
+**State on 2027-01-02:** steps 1 and 2 are done, and the dry run gave the expected numbers. The
+owner approved steps 3 and 4; they run after the repair of the state laws in
+[`suffixed-articles-reindex.md`](./suffixed-articles-reindex.md). When step 5 is right, delete
+the two manifests from `ops-staging/`.
+
 No other load or indexing job may be running (`enclii jobs list --project tezca`). `tezca_job`
 is defined in [`state-laws-without-text.md`](./state-laws-without-text.md), and so is the way
 to upload a file to `ops-staging/`.
