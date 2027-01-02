@@ -192,6 +192,7 @@ describe('AnnotationPanel', () => {
     // 9. Delete button removes annotation
     // ---------------------------------------------------------------
     it('delete button calls API and removes annotation', async () => {
+        window.confirm = () => true;
         mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true, tier: 'academic' }));
         mockGetAnnotations.mockResolvedValue({
             annotations: [

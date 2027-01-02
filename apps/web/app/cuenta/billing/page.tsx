@@ -9,6 +9,7 @@ import { useLang } from '@/components/providers/LanguageContext';
 import { MONETIZATION_ENABLED } from '@/lib/config';
 import { hasPaidAccess, MANAGE_PLAN_URL } from '@/lib/billing';
 import { renewSession } from '@/lib/session';
+import { accountMessages } from '@/lib/account-messages';
 import { InterestGate } from '@/components/InterestGate';
 import { TierComparison } from '@/components/TierComparison';
 
@@ -103,6 +104,7 @@ function useFreshPlan() {
 
 function ActiveBilling({ t }: { t: typeof content.es }) {
     const { tier } = useAuth();
+    const { lang } = useLang();
     useFreshPlan();
     const isPaid = hasPaidAccess(tier);
 
@@ -136,6 +138,9 @@ function ActiveBilling({ t }: { t: typeof content.es }) {
             {/* Upgrade prompt for unpaid */}
             {!isPaid && (
                 <div className="mb-8">
+                    <p lang={lang === 'en' ? 'en' : 'es'} className="mb-6 text-sm text-muted-foreground">
+                        {accountMessages(lang).plan.justPaid}
+                    </p>
                     <h2 className="text-lg font-bold mb-4">{t.upgrade}</h2>
                     <TierComparison />
                 </div>

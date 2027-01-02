@@ -97,6 +97,7 @@ describe('/cuenta/billing', () => {
         it('shows TierComparison upgrade prompt', () => {
             render(<BillingPage />);
             expect(screen.getByTestId('tier-comparison')).toBeInTheDocument();
+            expect(screen.getByText(/^Si acabas de pagar, tu plan aparece aquí/)).toBeInTheDocument();
         });
 
         it('does NOT show the customer portal link (user has no paid tier)', () => {
@@ -137,6 +138,11 @@ describe('/cuenta/billing', () => {
             render(<BillingPage />);
             expect(screen.getByText(/consulta tu historial de pagos/i)).toBeInTheDocument();
             expect(screen.queryByText(/descarg|download/i)).not.toBeInTheDocument();
+        });
+
+        it('does not tell someone with a plan to wait for it', () => {
+            render(<BillingPage />);
+            expect(screen.queryByText(/acabas de pagar/)).not.toBeInTheDocument();
         });
 
         it('shows no invoice list and sends nothing about the person to Dhanam', () => {

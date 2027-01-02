@@ -7,6 +7,7 @@ import { Button } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { FormNotice } from '@/components/privacy/FormNotice';
 import { useAuth } from '@/components/providers/AuthContext';
+import { FailureNotice } from '@/components/FailureNotice';
 import { JanuaProvider } from '@/lib/janua';
 import { safeReturnPath } from '@/lib/return-path';
 import { forgetSignUpTokens, ssoUrl } from '@/lib/session';
@@ -71,9 +72,10 @@ function LoginForm() {
                 <div className="text-center">
                     <h1 className="text-2xl font-bold">{title}</h1>
                     {mode === 'signin' && searchParams.has('error') && (
-                        <p role="alert" lang="es" className="mt-2 text-sm text-destructive">
-                            No se pudo iniciar sesión
-                        </p>
+                        <FailureNotice
+                            message={lang === 'en' ? 'Could not sign in' : 'No se pudo iniciar sesión'}
+                            className="mt-2"
+                        />
                     )}
                 </div>
 

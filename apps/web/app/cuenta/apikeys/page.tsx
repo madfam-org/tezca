@@ -8,6 +8,8 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
 import { InterestGate } from '@/components/InterestGate';
+import { FailureNotice } from '@/components/FailureNotice';
+import { accountMessages } from '@/lib/account-messages';
 
 const content = {
     es: {
@@ -102,6 +104,7 @@ const TIER_COLORS: Record<string, string> = {
 export default function ApiKeysPage() {
     const { lang } = useLang();
     const t = content[lang];
+    const messages = accountMessages(lang).keys;
     const { isAuthenticated, tier } = useAuth();
     const [keys, setKeys] = useState<ApiKeyData[]>([]);
     const [loading, setLoading] = useState(true);
@@ -110,6 +113,7 @@ export default function ApiKeysPage() {
     const [newSecret, setNewSecret] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [failure, setFailure] = useState<'load' | 'revoke' | null>(null);
 
     useEffect(() => {
         async function load() {
@@ -122,7 +126,7 @@ export default function ApiKeysPage() {
                 const res = await api.getUserApiKeys(token);
                 setKeys(res.keys);
             } catch {
-                // silent
+                setFailure('load');
             } finally {
                 setLoading(false);
             }
@@ -167,14 +171,15 @@ export default function ApiKeysPage() {
 
     const handleRevoke = async (prefix: string) => {
         const token = getAuthToken();
-        if (!token) return;
+        if (!token || !window.confirm(messages.confirmRevoke)) return;
+        setFailure(null);
         try {
             await api.revokeUserApiKey(token, prefix);
             setKeys((prev) =>
                 prev.map((k) => (k.prefix === prefix ? { ...k, is_active: false } : k))
             );
         } catch {
-            // silent
+            setFailure('revoke');
         }
     };
 
@@ -268,9 +273,11 @@ export default function ApiKeysPage() {
             )}
 
             {/* Key list */}
+            {failure === 'load' && <p role="alert" className="mb-4 text-sm text-destructive">{t.errorLoad}</p>}
+            <FailureNotice message={failure === 'revoke' ? messages.revokeFailed : null} className="mb-4" />
             {loading ? (
                 <p className="text-sm text-muted-foreground text-center py-12">{t.loading}</p>
-            ) : keys.length === 0 ? (
+            ) : keys.length === 0 ? failure !== 'load' && (
                 <Card className="p-12 text-center text-muted-foreground">{t.empty}</Card>
             ) : (
                 <div className="space-y-2">

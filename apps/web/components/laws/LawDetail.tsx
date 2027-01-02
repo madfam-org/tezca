@@ -11,6 +11,8 @@ import { FontSizeControl } from '@/components/FontSizeControl';
 import { useLaterPages } from '@/hooks/useLaterPages';
 import { api } from '@/lib/api';
 import { articleIdFromHash, pageHolding } from '@/lib/law-pages';
+import { limitMessage, waitAfter } from '@/lib/request-limit';
+import { FailureNotice } from '@/components/FailureNotice';
 import type { FontSize } from '@/components/FontSizeControl';
 import { LawDetailSkeleton, type LawDetailHead } from '@/components/skeletons/LawDetailSkeleton';
 import { ServedLawText } from './ServedLawText';
@@ -84,6 +86,8 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
     const searchInputRef = useRef<HTMLInputElement>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    /** Seconds until the reader has requests again, when that is why the law did not load. */
+    const [wait, setWait] = useState<number | null>(null);
     const [fontSize, setFontSize] = useState<FontSize>('text-base');
     const [showToc, setShowToc] = useState(false);
     const [annotationOpen, setAnnotationOpen] = useState(false);
@@ -177,6 +181,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                 if (target) setActiveArticle(target);
             } catch (err) {
                 console.error('Failed to fetch law:', err);
+                setWait(waitAfter(err));
                 setError(err instanceof Error ? err.message : t.unknownError);
             } finally {
                 setLoading(false);
@@ -195,14 +200,26 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
 
     // The reader's tools could not load, but the law's text is here: it stays.
     if ((error || !data) && servedText) {
-        return <LawDetailSkeleton head={head} text={servedText} pending={false} />;
+        return (
+            <>
+                <FailureNotice
+                    message={wait === null ? null : limitMessage(wait, lang)}
+                    className="container mx-auto px-4 pt-4 text-muted-foreground sm:px-6"
+                />
+                <LawDetailSkeleton head={head} text={servedText} pending={false} />
+            </>
+        );
     }
 
     if (error || !data) {
         return (
             <div className="container mx-auto px-4 sm:px-6 py-12 flex flex-col items-center justify-center text-center">
                 <h1 className="text-xl sm:text-2xl font-bold mb-2">{t.errorTitle}</h1>
-                <p className="text-sm sm:text-base text-muted-foreground mb-6">{error || t.notFound}</p>
+                {wait === null ? (
+                    <p className="text-sm sm:text-base text-muted-foreground mb-6">{error || t.notFound}</p>
+                ) : (
+                    <FailureNotice message={limitMessage(wait, lang)} className="mb-6 text-muted-foreground sm:text-base" />
+                )}
                 <a
                     href="/busqueda"
                     className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"

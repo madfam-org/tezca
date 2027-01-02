@@ -174,6 +174,7 @@ describe('ApiKeysPage', () => {
     });
 
     it('revoke marks key as inactive', async () => {
+        window.confirm = () => true;
         mockGetUserApiKeys.mockResolvedValue({
             keys: [
                 {

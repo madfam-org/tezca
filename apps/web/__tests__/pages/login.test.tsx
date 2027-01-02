@@ -58,6 +58,13 @@ describe('LoginPage', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('No se pudo iniciar sesión');
     });
 
+    it('says it in English to a reader in English', () => {
+        mockUseLang.mockReturnValue(langState('en'));
+        mockSearchParams = new URLSearchParams({ error: '1' });
+        render(<LoginPage />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not sign in');
+    });
+
     it('sends a person who made an account to sign in, and keeps none of the form\'s tokens', () => {
         const assign = vi.fn();
         vi.stubGlobal('location', { ...window.location, assign });

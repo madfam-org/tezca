@@ -8,6 +8,8 @@ import { api, type AnnotationData } from '@/lib/api';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
+import { FailureNotice } from '@/components/FailureNotice';
+import { accountMessages } from '@/lib/account-messages';
 
 const content = {
     es: {
@@ -23,7 +25,6 @@ const content = {
         articleLabel: 'Artículo',
         loginRequired: 'Inicia sesión para guardar notas.',
         color: 'Color',
-        confirmDelete: 'Eliminar esta nota?',
     },
     en: {
         title: 'Notes & annotations',
@@ -38,7 +39,6 @@ const content = {
         articleLabel: 'Article',
         loginRequired: 'Sign in to save notes.',
         color: 'Color',
-        confirmDelete: 'Delete this note?',
     },
     nah: {
         title: 'Tlahcuilōlmeh',
@@ -53,7 +53,6 @@ const content = {
         articleLabel: 'Tlanahuatilli',
         loginRequired: 'Xicalaqui ic ticpiyaz.',
         color: 'Tlapalli',
-        confirmDelete: 'Ticpoloaz in tlahcuilōlli?',
     },
 };
 
@@ -76,6 +75,8 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
     const { lang } = useLang();
     const t = content[lang];
     const { isAuthenticated } = useAuth();
+    const messages = accountMessages(lang).notes;
+    const [failure, setFailure] = useState<'loadFailed' | 'saveFailed' | 'deleteFailed' | null>(null);
     const [annotations, setAnnotations] = useState<AnnotationData[]>([]);
     const [loading, setLoading] = useState(false);
     const [adding, setAdding] = useState(false);
@@ -90,11 +91,13 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
         const token = getAuthToken();
         if (!token) return;
         setLoading(true);
+        setFailure(null);
         try {
             const res = await api.getAnnotations(token, lawId);
             setAnnotations(res.annotations);
         } catch (err) {
             console.error(err);
+            setFailure('loadFailed');
         } finally {
             setLoading(false);
         }
@@ -115,6 +118,7 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
     const handleCreate = async () => {
         const token = getAuthToken();
         if (!token || !newText.trim() || !newArticleId.trim()) return;
+        setFailure(null);
         try {
             const annotation = await api.createAnnotation(token, {
                 law_id: lawId,
@@ -127,12 +131,14 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
             setAdding(false);
         } catch (err) {
             console.error(err);
+            setFailure('saveFailed');
         }
     };
 
     const handleUpdate = async (id: number) => {
         const token = getAuthToken();
         if (!token) return;
+        setFailure(null);
         try {
             const updated = await api.updateAnnotation(token, id, {
                 text: editText,
@@ -142,17 +148,20 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
             setEditingId(null);
         } catch (err) {
             console.error(err);
+            setFailure('saveFailed');
         }
     };
 
     const handleDelete = async (id: number) => {
         const token = getAuthToken();
-        if (!token) return;
+        if (!token || !window.confirm(messages.confirmDelete)) return;
+        setFailure(null);
         try {
             await api.deleteAnnotation(token, id);
             setAnnotations((prev) => prev.filter((a) => a.id !== id));
         } catch (err) {
             console.error(err);
+            setFailure('deleteFailed');
         }
     };
 
@@ -225,13 +234,14 @@ export function AnnotationPanel({ lawId, open, onClose, focusArticleId }: Annota
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <FailureNotice message={failure && messages[failure]} />
                 {!isAuthenticated ? (
                     <p className="text-sm text-muted-foreground text-center py-8">{t.loginRequired}</p>
                 ) : loading ? (
                     <div className="flex justify-center py-8">
                         <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                     </div>
-                ) : Object.keys(grouped).length === 0 && !adding ? (
+                ) : Object.keys(grouped).length === 0 && !adding ? failure !== 'loadFailed' && (
                     <p className="text-sm text-muted-foreground text-center py-8">{t.noNotes}</p>
                 ) : (
                     Object.entries(grouped).map(([articleId, notes]) => (
