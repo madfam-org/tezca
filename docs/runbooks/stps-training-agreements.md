@@ -5,8 +5,17 @@ DOF, loaded article by article. Merging the code loads nothing. The
 steps marked **write** change storage, Postgres or Elasticsearch: run them only on the
 owner's explicit word.
 
-**Not run yet** (2027-01-01). On that day the public API answered 404 for
-`jcf-acuerdo-simplificacion-2026`, and no law of the corpus held the other three.
+**Loaded on 2027-01-02**, on the owner's word. None of the four was in production before, so
+there was nothing to back up.
+
+| Step | Job | Ended (UTC) | Result |
+|---|---|---|---|
+| 1, dry run | `abf64f61` | 03:08:35 | Four lines `as pinned`, each with `no row, no file` |
+| 3, load | `0d471659` | 03:10:05 | `4 loaded` |
+| 4, index | `aa3cceac` | 03:11:36 | 39, 2, 8 and 16 articles |
+
+Read in public at 03:12: the four totals are those, and each of the 309 paragraphs of the
+texts in `tests/fixtures/dof/` is in the API's answer, word for word, leaving line breaks out.
 
 ## What is loaded
 
@@ -67,7 +76,9 @@ After each job, read its state and its output before going on:
 enclii jobs get "$JOB_ID" && enclii jobs logs "$JOB_ID"
 ```
 
-1. **Read and check** (writes nothing). Wait until the merge is deployed, then:
+1. **Read and check** (writes nothing). Wait until the merge is deployed. The record of
+   releases can miss a deploy, as it did on 2027-01-02: what counts is the image that the
+   pods run. Then:
 
    ```bash
    tezca_job tezca-stps-check 'LOCAL_LEGAL_DATA_OPS=yes python manage.py ingest_stps_acuerdos --dry-run'
