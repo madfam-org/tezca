@@ -99,7 +99,8 @@ async function fetcher<T>(endpoint: string, options?: RequestInit, schema?: z.Zo
         if (!response.ok) {
             if (response.status === 429) {
                 const body = await response.json().catch(() => ({}));
-                throw new APIError(429, 'rate_limited', body.retry_after ?? 300);
+                const wait = body.retry_after ?? Number(response.headers?.get('Retry-After'));
+                throw new APIError(429, 'rate_limited', wait || 300);
             }
             throw new APIError(
                 response.status,

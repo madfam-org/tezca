@@ -11,7 +11,12 @@ from rest_framework.views import APIView
 
 from . import posthog_analytics
 from .config import INDEX_NAME, es_client
-from .constants import DOMAIN_MAP, law_status_filter
+from .constants import (
+    DOMAIN_MAP,
+    law_category_filter,
+    law_state_filter,
+    law_status_filter,
+)
 from .models import Law
 from .schema import SEARCH_PARAMETERS, ErrorSchema, SearchResponseSchema
 
@@ -19,6 +24,10 @@ logger = logging.getLogger(__name__)
 
 # Characters of a law served whole («full_text») that a search result carries.
 SEARCH_WHOLE_TEXT_MAX = 50_000
+
+# Elasticsearch does not read past this many results (`index.max_result_window`,
+# at its default): it answers an error.
+SEARCH_RESULT_WINDOW = 10_000
 
 # What is left of the score of a law that is no longer in force. Measured in
 # production on 2027-01-01 with 13 searches: at 0.3 the law that took its place
@@ -140,7 +149,11 @@ class SearchView(APIView):
 
             # Category filter (supports comma-separated)
             if category and category != "all":
-                cats = [c.strip() for c in category.split(",") if c.strip()]
+                cats = [
+                    law_category_filter(c.strip())
+                    for c in category.split(",")
+                    if c.strip()
+                ]
                 if len(cats) > 1:
                     filter_clauses.append({"terms": {"category": cats}})
                 else:
@@ -180,12 +193,12 @@ class SearchView(APIView):
             if structural_chapter:
                 filter_clauses.append({"match": {"chapter": structural_chapter}})
 
-            # State filter
+            # State filter. Municipal laws are stored without their state.
             state_filter = request.query_params.get("state", None)
             if state_filter and state_filter != "all":
-                # State ID prefix (e.g., "Colima" -> "colima_")
-                prefix = f"{state_filter.lower()}_"
-                filter_clauses.append({"prefix": {"law_id": prefix}})
+                filter_clauses.append(
+                    {"term": {"state": law_state_filter(state_filter)}}
+                )
 
             # Date Range Filter
             date_range = request.query_params.get("date_range", None)
@@ -264,6 +277,16 @@ class SearchView(APIView):
 
             # Calculate pagination
             offset = (page - 1) * page_size
+            if offset >= SEARCH_RESULT_WINDOW:
+                return Response(
+                    {
+                        "error": (
+                            f"Only the first {SEARCH_RESULT_WINDOW:,} results of a "
+                            "search can be read. Use filters to narrow it."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             # Laws no longer in force go lower, and recent ones higher
             # (relevance sort only)
@@ -300,10 +323,11 @@ class SearchView(APIView):
                     }
                 },
                 "from_": offset,
-                "size": page_size,
+                "size": min(page_size, SEARCH_RESULT_WINDOW - offset),
                 "aggs": {
                     "by_tier": {"terms": {"field": "tier"}},
-                    "by_category": {"terms": {"field": "category", "size": 20}},
+                    # More than there are: a category left out would read as «0».
+                    "by_category": {"terms": {"field": "category", "size": 100}},
                     "by_status": {"terms": {"field": "status"}},
                     "by_law_type": {"terms": {"field": "law_type"}},
                     "by_state": {"terms": {"field": "state", "size": 35}},

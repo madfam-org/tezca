@@ -160,6 +160,8 @@ describe('DynamicFeatures', () => {
         await waitFor(() => {
             expect(screen.getByText('Cobertura Legal')).toBeInTheDocument();
         });
+        // A figure that could not be read is not a zero
+        expect(screen.queryByText(/^0 /)).toBeNull();
     });
 
     // ---------------------------------------------------------------

@@ -1,14 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { Search as SearchIcon, Loader2, Filter as FilterIcon, Link2, Check } from 'lucide-react';
 import { SearchResultsSkeleton } from '@/components/skeletons/SearchResultsSkeleton';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Card, CardContent, Badge } from "@tezca/ui";
 import { SearchFilters, type SearchFilterState } from '@/components/SearchFilters';
 import { SearchAutocomplete } from '@/components/SearchAutocomplete';
+import { SearchLimitNotice } from '@/components/SearchLimitNotice';
 import { LawStatusBadge } from '@/components/laws/LawStatusBadge';
 import { Pagination } from '@/components/Pagination';
 import { api, APIError } from '@/lib/api';
@@ -24,8 +25,6 @@ import type { SearchResult, FacetBucket } from "@tezca/lib";
 const content = {
     es: {
         searchError: 'Error al buscar',
-        rateLimited: 'Has alcanzado tu límite de búsquedas. Se renueva en',
-        minutes: 'minutos',
         pageTitle: 'Buscar Leyes',
         searchPlaceholder: 'Buscar por artículo, título, contenido...',
         searchButton: 'Buscar',
@@ -53,8 +52,6 @@ const content = {
     },
     en: {
         searchError: 'Search error',
-        rateLimited: 'You\'ve reached your search limit. Renews in',
-        minutes: 'minutes',
         pageTitle: 'Search Laws',
         searchPlaceholder: 'Search by article, title, content...',
         searchButton: 'Search',
@@ -82,8 +79,6 @@ const content = {
     },
     nah: {
         searchError: 'Tlatemoliztli tlahtlac\u014Dlli',
-        rateLimited: '\u014Ctitl\u0101mic in tlatemoliztli. Mopātia ic',
-        minutes: 'minutos',
         pageTitle: 'Tlatemoliztli Tenahuatilli',
         searchPlaceholder: 'Xict\u0113moa ic tlanahuatilli, t\u014Dc\u0101itl, tlamachiliztli...',
         searchButton: 'Tlatemoliztli',
@@ -125,151 +120,155 @@ const DEFAULT_FILTERS: SearchFilterState = {
 
 const PAGE_SIZE = 10;
 
+/** The search that an address asks for. */
+function readSearchUrl(params: URLSearchParams) {
+    return {
+        query: params.get('q') || '',
+        filters: {
+            ...DEFAULT_FILTERS,
+            // Present and empty means that no level is chosen, so all are searched.
+            jurisdiction: params.get('jurisdiction')?.split(',').filter(Boolean) ?? DEFAULT_FILTERS.jurisdiction,
+            category: params.get('category') || DEFAULT_FILTERS.category,
+            state: params.get('state') || DEFAULT_FILTERS.state,
+            municipality: params.get('municipality') || DEFAULT_FILTERS.municipality,
+            status: params.get('status') || DEFAULT_FILTERS.status,
+            law_type: params.get('law_type') || DEFAULT_FILTERS.law_type,
+            sort: params.get('sort') || DEFAULT_FILTERS.sort,
+            date_range: params.get('date_range') || DEFAULT_FILTERS.date_range,
+            title: params.get('title') || DEFAULT_FILTERS.title,
+            chapter: params.get('chapter') || DEFAULT_FILTERS.chapter,
+        } satisfies SearchFilterState,
+        page: Math.max(1, parseInt(params.get('page') || '1', 10) || 1),
+    };
+}
+
+function buildSearchParams(q: string, f: SearchFilterState, page: number) {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    params.set('jurisdiction', f.jurisdiction.join(','));
+    if (f.category) params.set('category', f.category);
+    if (f.state) params.set('state', f.state);
+    if (f.municipality) params.set('municipality', f.municipality);
+    if (f.status !== 'all') params.set('status', f.status);
+    if (f.law_type && f.law_type !== 'all') params.set('law_type', f.law_type);
+    if (f.sort !== 'relevance') params.set('sort', f.sort);
+    if (f.date_range) params.set('date_range', f.date_range);
+    if (f.title) params.set('title', f.title);
+    if (f.chapter) params.set('chapter', f.chapter);
+    if (page > 1) params.set('page', String(page));
+    return params;
+}
+
+/** How the last search ended. Only «done» says anything about the law. */
+type Outcome = 'none' | 'done' | 'limited' | 'failed';
+
 import { Suspense } from 'react';
 
 function SearchContent() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const initialQuery = searchParams?.get('q') || '';
+    // The address is the one record of what is searched: a search, a filter, a page
+    // and the browser's back button all change it, and each change searches once.
+    const address = useSearchParams()?.toString() ?? '';
+    const { query, filters, page: currentPage } = useMemo(
+        () => readSearchUrl(new URLSearchParams(address)),
+        [address],
+    );
+    const typed = useRef<string | null>(null);
+    const lastRequest = useRef(0);
     const [showFilters, setShowFilters] = useState(false);
     const { lang } = useLang();
     const t = content[lang];
     const { effectiveTier: tier } = useAuth();
 
-    const [query, setQuery] = useState(initialQuery);
-    const [filters, setFilters] = useState<SearchFilterState>({
-        ...DEFAULT_FILTERS,
-        jurisdiction: searchParams?.get('jurisdiction')?.split(',') || DEFAULT_FILTERS.jurisdiction,
-        category: searchParams?.get('category') || DEFAULT_FILTERS.category,
-        state: searchParams?.get('state') || DEFAULT_FILTERS.state,
-        municipality: searchParams?.get('municipality') || DEFAULT_FILTERS.municipality,
-        status: searchParams?.get('status') || DEFAULT_FILTERS.status,
-        law_type: searchParams?.get('law_type') || DEFAULT_FILTERS.law_type,
-        sort: searchParams?.get('sort') || DEFAULT_FILTERS.sort,
-        date_range: searchParams?.get('date_range') || DEFAULT_FILTERS.date_range,
-        title: searchParams?.get('title') || DEFAULT_FILTERS.title,
-        chapter: searchParams?.get('chapter') || DEFAULT_FILTERS.chapter,
-    });
-    const [currentPage, setCurrentPage] = useState(
-        parseInt(searchParams?.get('page') || '1', 10)
-    );
     const [results, setResults] = useState<SearchResult[]>([]);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(Boolean(query));
+    const [outcome, setOutcome] = useState<Outcome>('none');
+    const [warning, setWarning] = useState<string | null>(null);
     const [shareCopied, setShareCopied] = useState(false);
     const [facets, setFacets] = useState<Record<string, FacetBucket[]> | undefined>(undefined);
     const [maxPageSize, setMaxPageSize] = useState<number | null>(null);
     const [rateLimitRetry, setRateLimitRetry] = useState<number | null>(null);
 
-    const buildSearchParams = (q: string, f: SearchFilterState, page: number) => {
-        const params = new URLSearchParams();
-        if (q) params.set('q', q);
-        if (f.jurisdiction.length) params.set('jurisdiction', f.jurisdiction.join(','));
-        if (f.category) params.set('category', f.category);
-        if (f.state) params.set('state', f.state);
-        if (f.municipality) params.set('municipality', f.municipality);
-        if (f.status !== 'all') params.set('status', f.status);
-        if (f.law_type && f.law_type !== 'all') params.set('law_type', f.law_type);
-        if (f.sort !== 'relevance') params.set('sort', f.sort);
-        if (f.date_range) params.set('date_range', f.date_range);
-        if (f.title) params.set('title', f.title);
-        if (f.chapter) params.set('chapter', f.chapter);
-        if (page > 1) params.set('page', String(page));
-        return params;
-    };
+    const searched = !loading && outcome === 'done';
 
-    const performSearch = async (
-        searchQuery: string,
-        searchFilters: SearchFilterState,
-        page: number
-    ) => {
-        if (!searchQuery.trim()) {
-            setResults([]);
-            setTotal(0);
-            setTotalPages(0);
+    const performSearch = async () => {
+        const request = ++lastRequest.current;
+        const isLatest = () => request === lastRequest.current;
+
+        setResults([]);
+        setTotal(0);
+        setTotalPages(0);
+        setOutcome('none');
+        setWarning(null);
+        setRateLimitRetry(null);
+        if (!query.trim()) {
+            setLoading(false);
             return;
         }
-
         setLoading(true);
-        setError(null);
 
         try {
-            const data = await api.search(searchQuery, {
-                jurisdiction: searchFilters.jurisdiction,
-                category: searchFilters.category,
-                state: searchFilters.state,
-                municipality: searchFilters.municipality,
-                status: searchFilters.status,
-                law_type: searchFilters.law_type,
-                sort: searchFilters.sort,
-                date_range: searchFilters.date_range,
-                title: searchFilters.title,
-                chapter: searchFilters.chapter,
-                page,
-                page_size: PAGE_SIZE,
-            });
+            const data = await api.search(query, { ...filters, page: currentPage, page_size: PAGE_SIZE });
+            if (!isLatest()) return;
 
-            setResults(data.results || []);
-            setTotal(data.total || data.results.length);
-            setTotalPages(data.total_pages || Math.ceil((data.total || data.results.length) / PAGE_SIZE));
+            const count = data.total || data.results.length;
+            const pages = data.total_pages || Math.ceil(count / PAGE_SIZE);
+            if (count > 0 && currentPage > pages) {
+                // There are results, only not on a page this far.
+                window.history.replaceState(null, '', `/busqueda?${buildSearchParams(query, filters, pages)}`);
+                return;
+            }
+
+            setResults(data.results);
+            setTotal(count);
+            setTotalPages(pages);
             setFacets(data.facets);
             if (data.max_page_size != null) setMaxPageSize(data.max_page_size);
-
-            if (data.warning) {
-                setError(data.warning);
-            }
+            if (data.warning) setWarning(data.warning);
+            setOutcome('done');
         } catch (err) {
+            if (!isLatest()) return;
             if (err instanceof APIError && err.status === 429) {
                 setRateLimitRetry(err.retryAfter ?? 300);
-                setError(null);
+                setOutcome('limited');
                 trackEvent('search.rate_limited', { tier, retry_after: err.retryAfter ?? 300 });
             } else {
-                setError(t.searchError);
-                setResults([]);
-                setTotal(0);
-                setTotalPages(0);
+                setOutcome('failed');
             }
-        } finally {
-            setLoading(false);
         }
+        setLoading(false);
     };
 
-    // Perform search on initial load from URL params. Declared after
-    // performSearch so the effect closes over a declared binding
-    // (react-hooks/immutability).
     useEffect(() => {
-        if (initialQuery) {
-            performSearch(initialQuery, filters, currentPage);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only runs on initialQuery change (URL-driven)
-    }, [initialQuery]);
+        typed.current = null;
+        void performSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search for each address, and no other reason
+    }, [address]);
+
+    /** Goes to the address of a search. False when it is the one already shown. */
+    const goTo = (q: string, f: SearchFilterState, page: number) => {
+        const next = buildSearchParams(q, f, page).toString();
+        if (next === buildSearchParams(query, filters, currentPage).toString()) return false;
+        window.history.pushState(null, '', `/busqueda?${next}`);
+        return true;
+    };
 
     const handleSubmitQuery = (q: string) => {
         if (q.trim()) {
-            setQuery(q);
-            setCurrentPage(1);
-            router.push(`/busqueda?${buildSearchParams(q, filters, 1)}`);
-            performSearch(q, filters, 1);
+            if (!goTo(q, filters, 1)) void performSearch();
             trackEvent('search.submitted', { query: q, filters });
         }
     };
 
     const handleFiltersChange = (newFilters: SearchFilterState) => {
-        setFilters(newFilters);
-        setCurrentPage(1);
-        if (query.trim()) {
-            router.push(`/busqueda?${buildSearchParams(query, newFilters, 1)}`);
-            performSearch(query, newFilters, 1);
+        if (goTo(query, newFilters, 1) && query.trim()) {
             trackEvent('search.filtered', { query, changed_filter: Object.keys(newFilters).find(k => newFilters[k as keyof SearchFilterState] !== filters[k as keyof SearchFilterState]) });
         }
     };
 
     const handlePageChange = (page: number) => {
-        setCurrentPage(page);
-        router.push(`/busqueda?${buildSearchParams(query, filters, page)}`);
-        performSearch(query, filters, page);
+        goTo(query, filters, page);
         trackEvent('search.paginated', { page, query });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -287,16 +286,14 @@ function SearchContent() {
                         <div className="relative flex-1">
                             <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 sm:h-5 sm:w-5 -translate-y-1/2 text-muted-foreground z-10" />
                             <SearchAutocomplete
-                                onSearch={(q) => {
-                                    setQuery(q);
-                                    handleSubmitQuery(q);
-                                }}
+                                onSearch={handleSubmitQuery}
+                                onQueryChange={(q) => { typed.current = q; }}
                                 placeholder={t.searchPlaceholder}
                                 className="pl-10 bg-background text-sm sm:text-base"
-                                defaultValue={initialQuery}
+                                defaultValue={query}
                             />
                         </div>
-                        <Button disabled={loading} className="w-full sm:w-auto" onClick={() => handleSubmitQuery(query)}>
+                        <Button disabled={loading} className="w-full sm:w-auto" onClick={() => handleSubmitQuery(typed.current ?? query)}>
                             {loading ? (
                                 <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
                             ) : (
@@ -320,7 +317,7 @@ function SearchContent() {
                     >
                         <FilterIcon className="h-4 w-4" />
                         {showFilters ? t.hideFilters : t.showFilters}
-                        {!showFilters && total > 0 && (
+                        {!showFilters && searched && total > 0 && (
                             <Badge variant="secondary" className="ml-auto">
                                 {total} {t.results}
                             </Badge>
@@ -335,25 +332,29 @@ function SearchContent() {
                         <SearchFilters
                             filters={filters}
                             onFiltersChange={handleFiltersChange}
-                            resultCount={total}
-                            facets={facets}
+                            resultCount={searched ? total : undefined}
+                            facets={searched ? facets : undefined}
                         />
                     </aside>
 
                     {/* Results */}
                     <main className="flex-1 min-w-0" aria-live="polite" role="region">
-                        {error && (
+                        {(outcome === 'failed' || warning) && (
                             <div className="mb-6 rounded-lg bg-destructive/10 p-4 text-destructive">
-                                {error}
+                                {warning ?? t.searchError}
                             </div>
                         )}
 
                         {loading && <SearchResultsSkeleton />}
 
-                        {!loading && results.length === 0 && initialQuery && (
+                        {outcome === 'limited' && rateLimitRetry != null && (
+                            <SearchLimitNotice seconds={rateLimitRetry} onSearch={() => void performSearch()} />
+                        )}
+
+                        {searched && results.length === 0 && (
                             <div className="py-16 text-center">
                                 <p className="text-lg text-muted-foreground">
-                                    {t.noResultsFor} &quot;{initialQuery}&quot;
+                                    {t.noResultsFor} &quot;{query}&quot;
                                 </p>
                                 <p className="mt-2 text-sm text-muted-foreground">
                                     {t.tryDifferent}
@@ -407,7 +408,7 @@ function SearchContent() {
                             </div>
                         )}
 
-                        {!loading && results.length === 0 && !initialQuery && (
+                        {!query && (
                             <div className="py-16 text-center">
                                 <p className="text-lg text-muted-foreground">
                                     {t.enterSearchTerm}
@@ -415,7 +416,7 @@ function SearchContent() {
                             </div>
                         )}
 
-                        {!loading && results.length > 0 && (
+                        {searched && results.length > 0 && (
                             <>
                                 <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                     <div className="flex items-center gap-3">
@@ -574,7 +575,6 @@ function SearchContent() {
                     requiredTier={tier === 'anon' ? 'community' : 'academic'}
                     showCountdown
                     retryAfterSeconds={rateLimitRetry}
-                    onDismiss={() => setRateLimitRetry(null)}
                 />
             )}
         </div>

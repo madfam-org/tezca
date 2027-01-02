@@ -490,6 +490,14 @@ describe('api — error handling', () => {
         await expect(api.getLaw('x')).rejects.toMatchObject({ status: 500 });
     });
 
+    it('429 tells the wait that the API sends in its header', async () => {
+        global.fetch = vi.fn().mockResolvedValue(
+            mockResponse({ detail: 'throttled' }, { status: 429, headers: { 'Retry-After': '42' } }),
+        ) as unknown as typeof fetch;
+
+        await expect(api.search('agua')).rejects.toMatchObject({ status: 429, retryAfter: 42 });
+    });
+
     it('429 retry_after defaults to 300 when body unparseable', async () => {
         global.fetch = vi.fn().mockResolvedValue({
             ok: false,

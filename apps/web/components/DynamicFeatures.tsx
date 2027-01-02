@@ -72,7 +72,6 @@ export function DynamicFeatures() {
     }
 
     const coverage = stats?.coverage?.leyes_vigentes;
-    const totalArticles = stats?.total_articles ?? 0;
 
     const clampedPct = coverage ? Math.min(coverage.percentage ?? 0, 100) : 0;
     const displayUniverse = coverage
@@ -85,7 +84,7 @@ export function DynamicFeatures() {
             displayUniverse.toLocaleString(locale),
             clampedPct
           )
-        : t.coverageDescFallback((stats?.total_laws ?? 0).toLocaleString(locale));
+        : stats && t.coverageDescFallback(stats.total_laws.toLocaleString(locale));
 
     return (
         <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8 md:p-12">
@@ -98,7 +97,7 @@ export function DynamicFeatures() {
                 <Feature
                     icon="🔍"
                     title={t.searchTitle}
-                    description={t.searchDesc(totalArticles.toLocaleString(locale))}
+                    description={stats && t.searchDesc(stats.total_articles.toLocaleString(locale))}
                 />
                 <Feature
                     icon="🏛️"
@@ -110,12 +109,13 @@ export function DynamicFeatures() {
     );
 }
 
-function Feature({ icon, title, description }: { icon: string; title: string; description: string }) {
+/** Without a description when its figure could not be read: a zero would be false. */
+function Feature({ icon, title, description }: { icon: string; title: string; description: string | null }) {
     return (
         <div className="text-center">
             <div className="mb-3 sm:mb-4 text-3xl sm:text-4xl">{icon}</div>
             <h3 className="font-display text-base sm:text-lg font-bold text-foreground mb-1 sm:mb-2">{title}</h3>
-            <p className="text-sm text-muted-foreground">{description}</p>
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
     );
 }

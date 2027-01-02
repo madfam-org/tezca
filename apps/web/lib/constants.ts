@@ -15,6 +15,9 @@ export const COPY_FEEDBACK_DURATION_MS = 2000;
 // Search input → API debounce window. Used by autocomplete + article search.
 export const SEARCH_DEBOUNCE_MS = 300;
 
+/** Pause in the typing of a search filter before it searches (each search counts toward the limit). */
+export const FILTER_TYPING_PAUSE_MS = 800;
+
 // Polling intervals — keep generous; the admin dashboards trigger backend
 // queries on every tick.
 export const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
