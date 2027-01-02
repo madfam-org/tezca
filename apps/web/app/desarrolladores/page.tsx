@@ -534,11 +534,11 @@ export default async function DesarrolladoresPage({
           </div>
           <div className="space-y-2">
             {t.endpoints.items.map((ep) => (
-              <div key={ep.path} className="flex items-start gap-3 py-2">
+              <div key={ep.path} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 sm:flex-nowrap">
                 <span className="shrink-0 rounded bg-primary/10 px-2 py-0.5 text-xs font-mono font-semibold text-primary">
                   {ep.method}
                 </span>
-                <code className="shrink-0 text-sm font-mono text-foreground">{ep.path}</code>
+                <code className="min-w-0 break-words text-sm font-mono text-foreground sm:shrink-0">{ep.path}</code>
                 <span className="text-sm text-muted-foreground">{ep.desc}</span>
               </div>
             ))}

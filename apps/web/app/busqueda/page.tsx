@@ -457,9 +457,9 @@ function SearchContent() {
                                                 <CardContent className="p-4 sm:p-6">
                                                     <div className="flex items-start justify-between gap-4">
                                                         {/* Content */}
-                                                        <div className="flex-1">
+                                                        <div className="min-w-0 flex-1">
                                                             <div className="mb-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                                                <Badge variant="secondary" className="font-mono text-xs truncate max-w-[200px] sm:max-w-[300px]">
+                                                                <Badge variant="secondary" className="max-w-full justify-start rounded-md whitespace-normal font-mono text-xs">
                                                                     {result.law_name}
                                                                 </Badge>
                                                                 {result.tier && (
@@ -493,7 +493,7 @@ function SearchContent() {
                                                             )}
 
                                                             <div
-                                                                className="text-sm text-foreground line-clamp-3"
+                                                                className="text-sm text-foreground line-clamp-3 break-words"
                                                                 dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(result.snippet, { ALLOWED_TAGS: ['em', 'mark', 'b', 'strong'] }) }}
                                                             />
 
