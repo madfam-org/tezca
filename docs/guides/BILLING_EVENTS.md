@@ -33,6 +33,19 @@ The header `X-Dhanam-Signature` carries the HMAC-SHA256 of the raw body in hexad
 
 Other fields are ignored. An organization, a customer number or an email never stands in for the buyer.
 
+## Who buys each plan
+
+| Plan | Bought by | How it reaches the website | How it reaches API keys |
+| --- | --- | --- | --- |
+| Essentials | The person who pays | Janua writes it on that person, and their token carries it | This event raises their keys. It needs no organization |
+| Academic, Institutional | An organization | Janua writes it on the organization, and the token of every member carries it | This event raises the keys of the person who paid. Another member's new key takes the plan from their token; a key they already had does not change |
+
+The website reads only the `tezca_tier` of the token, so it does not matter to it whether a person or an organization holds the plan. What the third column does not cover yet: a key another member made under an organization's plan keeps that tier when the plan ends, until an operator lowers it, because no event names that member.
+
+## Another product's notice
+
+It changes nothing and nothing of it is kept, whatever the sender sends and although its signature is good. The plan must be one of Tezca's (`tezca_…`), or the purchase one recorded here. The answer is 200 `ignored`, so the sender does not repeat it, and the log has the type and the plan and nothing about the buyer. The same holds for `trial.cc_provided`.
+
 ## What each event does
 
 | Event | Effect |
@@ -95,7 +108,7 @@ Put the secret in place before the address, or the first events wait for a retry
 
 ## Bodies that no longer change a tier
 
-The older `{event, plan, user_id}` body has no message id, no time and no purchase reference, so a repeat looks the same as a new purchase. A subscription in that body is answered 422. It is read only for `trial.cc_provided`. Events on the billing stream are logged and change no key.
+The older `{event, plan, user_id}` body has no message id, no time and no purchase reference, so a repeat looks the same as a new purchase. A subscription in that body is answered 422. It is read only for `trial.cc_provided` of a Tezca plan. Events on the billing stream are logged and change no key.
 
 ## Going back to an earlier build
 
