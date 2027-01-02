@@ -84,7 +84,7 @@ export function DynamicFeatures() {
             displayUniverse.toLocaleString(locale),
             clampedPct
           )
-        : stats && t.coverageDescFallback(stats.total_laws.toLocaleString(locale));
+        : stats?.total_laws != null ? t.coverageDescFallback(stats.total_laws.toLocaleString(locale)) : null;
 
     return (
         <div className="rounded-2xl border border-border bg-muted/30 p-6 sm:p-8 md:p-12">
@@ -97,7 +97,7 @@ export function DynamicFeatures() {
                 <Feature
                     icon="🔍"
                     title={t.searchTitle}
-                    description={stats && t.searchDesc(stats.total_articles.toLocaleString(locale))}
+                    description={stats?.total_articles != null ? t.searchDesc(stats.total_articles.toLocaleString(locale)) : null}
                 />
                 <Feature
                     icon="🏛️"

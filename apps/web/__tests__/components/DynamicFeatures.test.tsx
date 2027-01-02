@@ -82,6 +82,16 @@ describe('DynamicFeatures', () => {
         });
     });
 
+    it('stands without a figure that the API does not send, and states no zero', async () => {
+        const { total_articles, coverage, ...rest } = MOCK_STATS;
+        expect([total_articles, coverage]).toBeDefined();
+        mockGetStats.mockResolvedValue(rest);
+        render(<DynamicFeatures />);
+
+        expect(await screen.findByText('Búsqueda Completa')).toBeInTheDocument();
+        expect(screen.queryByText(/artículos indexados/)).not.toBeInTheDocument();
+    });
+
     // ---------------------------------------------------------------
     // 4. Renders states feature
     // ---------------------------------------------------------------
