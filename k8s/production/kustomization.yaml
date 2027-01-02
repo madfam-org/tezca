@@ -38,6 +38,6 @@ images:
 - digest: sha256:bff479b6da281b713aa535ad46a722f25e027f161fb77f3f842aa9e92df1c52c
   name: ghcr.io/madfam-org/tezca/api
   newName: ghcr.io/madfam-org/tezca-api
-- digest: sha256:9cf948921d438109e7d1543affe2e882ca7edec90460c489612ef68083cdf3dc
+- digest: sha256:48470ca09cc4fe61cd3086018553f2555c5a43c481913aa751f08441ccc7273d
   name: ghcr.io/madfam-org/tezca/web
   newName: ghcr.io/madfam-org/tezca-web
