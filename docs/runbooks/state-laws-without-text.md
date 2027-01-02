@@ -5,19 +5,28 @@ only their transitorios) and #376 (the 25 with incomplete articles). The steps m
 **write** change Postgres, Elasticsearch or storage. Run them only on the owner's explicit
 word. None of them is a side effect of a merge.
 
-## Where this stands (2027-01-01, 21:35 UTC)
+## Where this stands (2027-01-02, 02:00 UTC)
 
-**Nothing is loaded yet: every record below still serves what it served before.** Bring this
-table up to date after each load.
+**All three groups are loaded**, each on the owner's word. Every loaded law was compared with
+its file in the archive, in production: all of them show it, and none shows a person's
+identifier.
 
-| Group | Records | Texts | Load |
-| --- | ---: | --- | --- |
-| A name and no text | 10,266, and 12 with file bytes | being collected since 20:10 UTC, about 3,500 read | not started |
-| Only transitorios or clauses | 646 | 36 read | after the first group |
-| Incomplete articles | 25 | all 25 read | after #376 is live, last |
+| Group | Records | Texts collected | Loaded | Left as they were |
+| --- | ---: | ---: | --- | --- |
+| A name and no text, or file bytes | 10,278 | 8,709 | 8,707 on 2027-01-02, 00:22 to 01:37 UTC: 8,672 as whole text, 35 with articles | 1,569 without a text in the source; 2 that show another text |
+| Only transitorios or clauses | 646 | 644 | 641 on 2027-01-02, 01:39 to 01:51 UTC: 615 as whole text, 26 with articles | 2 without a text in the source; 3 that show another text |
+| Incomplete articles | 25 | 25 | 25 on 2027-01-02, 01:52 to 01:55 UTC: 22 with articles, 3 as whole text | none |
 
-Load nothing before #376 is live. With the parser before it, a law whose last chapter is
-called «Transitorios» gets all its articles as transitorios.
+The index has 28,237 state laws now, and had 19,533 (both are estimates of Elasticsearch, off by
+a few). 56 texts had 599 identifiers of persons; notes stand in their place.
+
+Of the 1,569: 1,488 files hold a title and nothing else, most of them from Querétaro, where the
+file is a title and a link to the gazette; 79 hold no text, and 2 pages have no file.
+
+**The load of the 646 passed one limit of step 4**: 26 of 641 come out with articles, 4.0 %, and the
+limit is 3 %. All 26 were read: regulations, and one set of guidelines, whose articles start
+at 1, run in order and hold 89 % or more of the text. The owner said to load them. The
+limit was set on the first group, which has few regulations.
 
 The records, one per row, are in
 [`state-laws-without-text.csv`](./state-laws-without-text.csv), as they were on
@@ -234,8 +243,8 @@ tezca_job tezca-texts-loaded 'python manage.py shell -c "from apps.api.models im
 ```
 
 Open `https://tezca.mx/leyes/<law_id>` for three. The page must show «Texto completo» with the
-document from its first line to its signatures. Note how long the job took: nobody has
-timed this, and a job stops after two hours.
+document from its first line to its signatures. One law takes about 2 seconds, nearly all of
+it in two writes to storage, and a job stops after two hours.
 
 Go on only if the job ended with 50 loaded and 0 `failed`; the indexed text of all 50 is the
 text in the archive, or their articles cover it; the three pages are right; a search that finds one
@@ -246,6 +255,9 @@ of them answers 200; and the API's pods log no new errors. If not, load nothing 
 ```bash
 tezca_job tezca-texts-all 'LOCAL_LEGAL_DATA_OPS=yes python manage.py load_law_texts --archive ops-staging/state-texts.zip --apply'
 ```
+
+8,700 laws do not fit in one job. They were loaded by four jobs at once, each with an archive of
+its own and no law in common, in 68 minutes. Do not run two jobs over the same laws.
 
 If the job stops or ends with `failed`, run it again: what is loaded is skipped
 (`already loaded`), and a law that failed has been left as it was.
@@ -322,8 +334,9 @@ parser before #376, 22 of them come out with all their articles as transitorios 
 
 All 25 originals were read and compared on 2027-01-01. 22 load with their articles, and 3 as
 whole text (`13_nl_79910`, `14_nl_81470`, `14_nl_81471`: agreements and a decree whose
-recitals are a third of the document). Everything they show today is in the new articles, but
-for the reform notes of `19_6307`.
+recitals are a third of the document). What they showed is in the new articles, but for the
+reform notes of `19_6307`. In that code the articles 157, 174 and 175 have no number of their own:
+the source writes «Artículo175» without a space, and their text is at the end of the article before.
 
 Steps 1, 3, 4 and 5 repair them, with these differences:
 
@@ -332,13 +345,15 @@ Steps 1, 3, 4 and 5 repair them, with these differences:
 2. The command needs `--replace-articles`. Without it, it leaves them as they are. Never use
    the flag with another archive: it skips the check that protects laws with good articles.
 3. **Save what they show first.** `--undo` points each law to its previous file and indexes it
-   again, and that is not what they show today (see above). Keep a copy of their search documents.
+   again, and that is not what they showed before (see above). The copy of their 5,502 search
+   documents is in storage, `ops-staging/state-incomplete-before.json.gz`.
 
 ## Going back
 
 Nothing is overwritten. The texts are under `state_laws/full_text/`, and next to each one
-`<law_id>.previous` keeps the path its version had. With the archive in storage (step
-3), this lists what would be put back (read-only):
+`<law_id>.previous` keeps the path its version had. The archives were removed from storage after
+the loads; build and upload them again (steps 2 and 3). Then this lists what would be put back
+(read-only):
 
 ```bash
 tezca_job tezca-texts-undo-dry 'python manage.py load_law_texts --archive ops-staging/state-texts.zip --undo'
@@ -358,10 +373,8 @@ Both commands take `--law-id` for a single law.
 - **Title and chapter of state and municipal laws already in the index** are those of the last
   heading. #376 corrects the parser; each law needs to be parsed and indexed again. The same is
   true of the federal laws: see [`suffixed-articles-reindex.md`](suffixed-articles-reindex.md).
+- **Headings written without a space** («Artículo175») are not read as headings.
 - **Ten records serve file bytes** and the loader has no text for them (see above). The new indexer no
   longer writes such a document, but the old one stays in the index until somebody
   deletes it.
-- **Dates and status.** Every one of these records says 2023-01-01 and «unknown». The
-  page of each law on the site prints both: all 352 read had a date, and 10 of them say
-  «Abrogado». The collector keeps them in `manifest.jsonl` (`publication_date`,
-  `law_status`). Nothing uses them yet, so an abrogated law is not shown as one.
+- **Dates and status.** See [`state-law-dates.md`](./state-law-dates.md).
