@@ -4,11 +4,11 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, Menu, X, LogIn, User } from 'lucide-react';
-import { UserButton, SignedIn, SignedOut } from '@janua/nextjs';
+import { useAuth } from '@/components/providers/AuthContext';
 import { ModeToggle } from '@/components/mode-toggle';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { CommandSearchTrigger } from '@/components/CommandSearch';
-import { AuthModal } from '@/components/AuthModal';
+import { signInUrl } from '@/lib/return-path';
 import { NotificationBell } from '@/components/NotificationBell';
 import { TrialBadge } from '@/components/TrialBadge';
 import { useLang } from '@/components/providers/LanguageContext';
@@ -84,6 +84,8 @@ export function Navbar() {
     const t = content[lang];
     const wide = lang === 'nah' ? STAYS_FOLDED : OPENS_OUT;
     const pathname = usePathname();
+    const { isAuthenticated } = useAuth();
+    const signInHref = pathname === '/login' ? '/login' : signInUrl(pathname);
     const isHome = pathname === '/';
     // Key mobile menu state to pathname — resets to false on navigation
     const [mobileState, setMobileState] = useState<{ path: string; open: boolean }>({ path: pathname, open: false });
@@ -91,7 +93,6 @@ export function Navbar() {
     const setMobileOpen = (open: boolean) => setMobileState({ path: pathname, open });
 
     const [scrolled, setScrolled] = useState(false);
-    const [authModalOpen, setAuthModalOpen] = useState(false);
 
     useEffect(() => {
         const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -146,34 +147,33 @@ export function Navbar() {
                             </div>
                             <NotificationBell />
                             <TrialBadge />
-                            <SignedIn>
-                                <div className="flex items-center gap-1">
+                            {isAuthenticated ? (
+                                <Link
+                                    href="/cuenta"
+                                    aria-label={t.account}
+                                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                >
+                                    <User className="h-4 w-4" aria-hidden="true" />
+                                    <span className="hidden sm:inline">{t.account}</span>
+                                </Link>
+                            ) : (
+                                <>
                                     <Link
-                                        href="/cuenta"
+                                        href="/precios"
                                         className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                                     >
-                                        <User className="h-4 w-4" aria-hidden="true" />
-                                        <span>{t.account}</span>
+                                        {t.plans}
                                     </Link>
-                                    <UserButton afterSignOut={() => window.location.assign('/')} />
-                                </div>
-                            </SignedIn>
-                            <SignedOut>
-                                <Link
-                                    href="/precios"
-                                    className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                                >
-                                    {t.plans}
-                                </Link>
-                                <button
-                                    onClick={() => setAuthModalOpen(true)}
-                                    className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                                    aria-label={t.signIn}
-                                >
-                                    <LogIn className="h-4 w-4" aria-hidden="true" />
-                                    <span>{t.signIn}</span>
-                                </button>
-                            </SignedOut>
+                                    <Link
+                                        href={signInHref}
+                                        className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                        aria-label={t.signIn}
+                                    >
+                                        <LogIn className="h-4 w-4" aria-hidden="true" />
+                                        <span>{t.signIn}</span>
+                                    </Link>
+                                </>
+                            )}
                             <ModeToggle />
                             {/* Mobile hamburger */}
                             <button
@@ -212,24 +212,23 @@ export function Navbar() {
                                     </Link>
                                 );
                             })}
-                            <SignedOut>
-                                <Link
-                                    href="/precios"
-                                    className="block px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                                >
-                                    {t.plans}
-                                </Link>
-                                <button
-                                    onClick={() => {
-                                        setMobileOpen(false);
-                                        setAuthModalOpen(true);
-                                    }}
-                                    className="flex items-center gap-2 w-full px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                                >
-                                    <LogIn className="h-4 w-4" aria-hidden="true" />
-                                    {t.signIn}
-                                </button>
-                            </SignedOut>
+                            {!isAuthenticated && (
+                                <>
+                                    <Link
+                                        href="/precios"
+                                        className="block px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                    >
+                                        {t.plans}
+                                    </Link>
+                                    <Link
+                                        href={signInHref}
+                                        className="flex items-center gap-2 w-full px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                    >
+                                        <LogIn className="h-4 w-4" aria-hidden="true" />
+                                        {t.signIn}
+                                    </Link>
+                                </>
+                            )}
                             <div className="pt-3 px-3 sm:hidden">
                                 <LanguageToggle />
                             </div>
@@ -237,8 +236,6 @@ export function Navbar() {
                     </div>
                 )}
             </nav>
-
-            <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
         </>
     );
 }

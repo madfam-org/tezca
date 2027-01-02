@@ -53,7 +53,6 @@ export const viewport: Viewport = {
   ],
 };
 
-import { JanuaProvider } from "@/lib/janua";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ComparisonProvider } from "@/components/providers/ComparisonContext";
 import { LanguageProvider } from "@/components/providers/LanguageContext";
@@ -69,11 +68,6 @@ import { PostHogProvider } from "@/components/PostHogProvider";
 import { PmfWidgetMount } from "@/components/pmf/PmfWidgetMount";
 import { EcosystemBannerClient } from "@/components/EcosystemBannerClient";
 import { Toaster } from "sonner";
-
-const januaConfig = {
-  baseURL: process.env.NEXT_PUBLIC_JANUA_ISSUER_URL || process.env.NEXT_PUBLIC_JANUA_BASE_URL || 'https://auth.madfam.io',
-  apiKey: process.env.NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY || '',
-};
 
 export default function RootLayout({
   children,
@@ -98,31 +92,29 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <ErrorBoundary>
-            <JanuaProvider config={januaConfig}>
-              <LanguageProvider>
-                <AuthProvider>
-                  <BookmarksProvider>
-                    <ComparisonProvider>
-                      <PostHogProvider>
-                        <ReadingProgressBar />
-                        <Navbar />
-                        {/* No <Suspense> and no `loading.tsx` around every page: React sends what
-                            is inside one as a hidden block that a script reveals, so the text
-                            would be there and not visible. A page that reads the query string
-                            sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
-                        <main id="main-content" className="flex-1">{children}</main>
-                        <Footer />
-                        <ComparisonFloatingBar />
-                        <BackToTop />
-                        <Toaster theme="system" position="top-right" richColors />
-                        <PmfWidgetMount />
-                        <EcosystemBannerClient />
-                      </PostHogProvider>
-                    </ComparisonProvider>
-                  </BookmarksProvider>
-                </AuthProvider>
-              </LanguageProvider>
-            </JanuaProvider>
+            <LanguageProvider>
+              <AuthProvider>
+                <BookmarksProvider>
+                  <ComparisonProvider>
+                    <PostHogProvider>
+                      <ReadingProgressBar />
+                      <Navbar />
+                      {/* No <Suspense> and no `loading.tsx` around every page: React sends what
+                          is inside one as a hidden block that a script reveals, so the text
+                          would be there and not visible. A page that reads the query string
+                          sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
+                      <main id="main-content" className="flex-1">{children}</main>
+                      <Footer />
+                      <ComparisonFloatingBar />
+                      <BackToTop />
+                      <Toaster theme="system" position="top-right" richColors />
+                      <PmfWidgetMount />
+                      <EcosystemBannerClient />
+                    </PostHogProvider>
+                  </ComparisonProvider>
+                </BookmarksProvider>
+              </AuthProvider>
+            </LanguageProvider>
           </ErrorBoundary>
         </ThemeProvider>
       </body>

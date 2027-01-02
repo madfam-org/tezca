@@ -1,40 +1,15 @@
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Mock @janua/nextjs — control auth state per test.
-// `user` is typed as the claims bag AuthContext actually consumes (it reads
-// it as `Record<string, unknown>` and pulls sub/user_id/email/name/tier out),
-// so per-test claim shapes stay assignable instead of narrowing to `null`.
-interface MockJanuaAuth {
-    isAuthenticated: boolean;
-    user: Record<string, unknown> | null;
-    isLoading: boolean;
-}
-const mockJanuaAuth = vi.fn(
-    (): MockJanuaAuth => ({
-        isAuthenticated: false,
-        user: null,
-        isLoading: false,
-    }),
-);
-const mockSignOut = vi.fn();
-const mockJanuaClient = { signOut: mockSignOut };
-
-vi.mock('@janua/nextjs', () => ({
-    useAuth: () => mockJanuaAuth(),
-    useJanua: () => ({ client: mockJanuaClient }),
-    JanuaProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    SignedIn: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    SignedOut: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 import { AuthProvider, useAuth } from '@/components/providers/AuthContext';
+import { renewSession } from '@/lib/session';
 
 /** Helper component that displays auth state for test assertions. */
 function AuthDisplay() {
     const auth = useAuth();
     return (
         <div>
+            <span data-testid="checking">{String(auth.isChecking)}</span>
             <span data-testid="authenticated">{String(auth.isAuthenticated)}</span>
             <span data-testid="tier">{auth.tier}</span>
             <span data-testid="userId">{auth.userId ?? 'null'}</span>
@@ -54,6 +29,11 @@ function makeJwt(payload: Record<string, unknown>): string {
     return `${header}.${body}.fakesig`;
 }
 
+/** What `lib/session.ts` keeps for a person signed in (synthetic). */
+function signIn(claims: Record<string, unknown>) {
+    localStorage.setItem('janua_token', makeJwt(claims));
+}
+
 describe('AuthContext', () => {
     const originalLocation = window.location;
 
@@ -61,14 +41,11 @@ describe('AuthContext', () => {
         vi.clearAllMocks();
         document.cookie = 'janua_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
         localStorage.removeItem('janua_token');
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: false,
-            user: null,
-            isLoading: false,
-        });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
     });
 
     afterEach(() => {
+        vi.unstubAllGlobals();
         Object.defineProperty(window, 'location', {
             writable: true,
             value: originalLocation,
@@ -106,16 +83,12 @@ describe('AuthContext', () => {
     // ---------------------------------------------------------------
     // 3. Authenticated via Janua
     // ---------------------------------------------------------------
-    it('reads authenticated state from Janua SDK', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: {
-                sub: 'user-123',
-                email: 'user@tezca.mx',
-                name: 'Test User',
-                tezca_tier: 'academic',
-            },
-            isLoading: false,
+    it('reads the person from the access token', () => {
+        signIn({
+            sub: 'user-123',
+            email: 'user@tezca.mx',
+            name: 'Test User',
+            tezca_tier: 'academic',
         });
 
         render(
@@ -135,11 +108,7 @@ describe('AuthContext', () => {
     // 4. Catalog 'free' is the signed-in free tier
     // ---------------------------------------------------------------
     it('maps tezca_tier "free" to "free_member"', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u1', tezca_tier: 'free' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u1', tezca_tier: 'free' });
 
         render(
             <AuthProvider>
@@ -154,11 +123,7 @@ describe('AuthContext', () => {
     // 5. Tier normalization: 'premium' -> 'academic'
     // ---------------------------------------------------------------
     it('normalizes "premium" tier to "academic"', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u2', tezca_tier: 'premium' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u2', tezca_tier: 'premium' });
 
         render(
             <AuthProvider>
@@ -173,11 +138,7 @@ describe('AuthContext', () => {
     // 6. Tier normalization: 'enterprise' -> 'academic'
     // ---------------------------------------------------------------
     it('normalizes "enterprise" tier to "academic"', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u3', tezca_tier: 'enterprise' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u3', tezca_tier: 'enterprise' });
 
         render(
             <AuthProvider>
@@ -192,11 +153,7 @@ describe('AuthContext', () => {
     // 7. Tier normalization: 'internal' -> 'madfam'
     // ---------------------------------------------------------------
     it('normalizes "internal" tier to "madfam"', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u4', tezca_tier: 'internal' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u4', tezca_tier: 'internal' });
 
         render(
             <AuthProvider>
@@ -211,11 +168,7 @@ describe('AuthContext', () => {
     // 8. Unknown tier defaults to 'free_member'
     // ---------------------------------------------------------------
     it('defaults unknown tier to "free_member"', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u5', tezca_tier: 'garbage_value' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u5', tezca_tier: 'garbage_value' });
 
         render(
             <AuthProvider>
@@ -290,11 +243,7 @@ describe('AuthContext', () => {
     // 12. User ID from user_id claim (fallback)
     // ---------------------------------------------------------------
     it('reads user_id claim when sub is not present', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { user_id: 'alt-id', tezca_tier: 'essentials' },
-            isLoading: false,
-        });
+        signIn({ user_id: 'alt-id', tezca_tier: 'essentials' });
 
         render(
             <AuthProvider>
@@ -309,11 +258,7 @@ describe('AuthContext', () => {
     // 13. Name from full_name claim (fallback)
     // ---------------------------------------------------------------
     it('reads full_name claim when name is not present', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u6', full_name: 'Full Name User', tezca_tier: 'academic' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u6', full_name: 'Full Name User', tezca_tier: 'academic' });
 
         render(
             <AuthProvider>
@@ -339,11 +284,7 @@ describe('AuthContext', () => {
     // 15. Ignores the generic plan claim
     // ---------------------------------------------------------------
     it('ignores the generic plan claim', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u7', plan: 'community' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u7', plan: 'community' });
 
         render(
             <AuthProvider>
@@ -358,11 +299,7 @@ describe('AuthContext', () => {
     // 16. Another product's paid tier never reads as a Tezca tier
     // ---------------------------------------------------------------
     it('reads another product\'s paid generic tier as free', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'u8', tier: 'pro', karafiel_tier: 'pro' },
-            isLoading: false,
-        });
+        signIn({ sub: 'u8', tier: 'pro', karafiel_tier: 'pro' });
 
         render(
             <AuthProvider>
@@ -394,11 +331,7 @@ describe('AuthContext', () => {
     // 18. MADFAM operators keep the madfam tier
     // ---------------------------------------------------------------
     it('keeps tezca_tier "madfam" at the madfam tier', () => {
-        mockJanuaAuth.mockReturnValue({
-            isAuthenticated: true,
-            user: { sub: 'svc', tezca_tier: 'madfam', tier: 'community' },
-            isLoading: false,
-        });
+        signIn({ sub: 'svc', tezca_tier: 'madfam', tier: 'community' });
 
         render(
             <AuthProvider>
@@ -407,5 +340,47 @@ describe('AuthContext', () => {
         );
 
         expect(screen.getByTestId('tier').textContent).toBe('madfam');
+    });
+
+    // ---------------------------------------------------------------
+    // 19. The plan changes without a new sign-in
+    // ---------------------------------------------------------------
+    it('shows the new plan as soon as the session is renewed', async () => {
+        signIn({ sub: 'buyer', tezca_tier: 'free' });
+        render(<AuthProvider><AuthDisplay /></AuthProvider>);
+        expect(screen.getByTestId('tier').textContent).toBe('free_member');
+
+        const renewed = makeJwt({ sub: 'buyer', tezca_tier: 'academic' });
+        vi.mocked(fetch).mockImplementation(async (input) =>
+            String(input) === '/api/auth/token'
+                ? new Response(JSON.stringify({ access_token: renewed }), { status: 200 })
+                : new Response('{}', { status: 200 }),
+        );
+        await act(async () => { await renewSession(); });
+        expect(screen.getByTestId('tier').textContent).toBe('academic');
+    });
+
+    // ---------------------------------------------------------------
+    // 20. An expired session is being checked, not signed out
+    // ---------------------------------------------------------------
+    it('is checking while an expired token is renewed, then signed out if refused', async () => {
+        let answer!: (r: Response) => void;
+        vi.mocked(fetch).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+        signIn({ sub: 'late', exp: 1 });
+        render(<AuthProvider><AuthDisplay /></AuthProvider>);
+        expect(screen.getByTestId('checking').textContent).toBe('true');
+        expect(screen.getByTestId('authenticated').textContent).toBe('false');
+
+        await act(async () => { answer(new Response('{}', { status: 401 })); });
+        expect(screen.getByTestId('checking').textContent).toBe('false');
+        expect(screen.getByTestId('authenticated').textContent).toBe('false');
+        expect(localStorage.getItem('janua_token')).toBeNull();
+    });
+
+    it('asks nobody anything for a reader who is not signed in', async () => {
+        render(<AuthProvider><AuthDisplay /></AuthProvider>);
+        await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+        expect(screen.getByTestId('checking').textContent).toBe('false');
+        expect(fetch).not.toHaveBeenCalled();
     });
 });

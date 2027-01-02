@@ -14,11 +14,9 @@ vi.mock('@janua/nextjs', async () => {
 });
 
 const SDK_REFRESH_INTERVAL_MS = 60 * 1000;
-// The same shape app/layout.tsx passes (synthetic values).
-const LAYOUT_CONFIG = { baseURL: 'https://auth.example.test', apiKey: 'pk_test_synthetic' };
 
-// Server-render the provider the root layout renders on every page view and
-// assert it leaves no SDK refresh interval behind. Before the fix each render
+// Server-render the provider around the sign-up form and assert it leaves no
+// SDK refresh interval behind. Before the fix each render
 // started a 60 s setInterval that pinned the request until the pod OOM'd.
 describe('JanuaProvider server render', () => {
   afterEach(() => {
@@ -27,7 +25,7 @@ describe('JanuaProvider server render', () => {
 
   it('renders its children with the real @janua/nextjs provider', () => {
     const html = renderToString(
-      <JanuaProvider config={LAYOUT_CONFIG}>
+      <JanuaProvider>
         <p>child</p>
       </JanuaProvider>,
     );
@@ -38,19 +36,7 @@ describe('JanuaProvider server render', () => {
     const spy = vi.spyOn(globalThis, 'setInterval');
     for (let i = 0; i < 20; i++) {
       renderToString(
-        <JanuaProvider config={LAYOUT_CONFIG}>
-          <p>page {i}</p>
-        </JanuaProvider>,
-      );
-    }
-    expect(spy.mock.calls.filter(([, ms]) => ms === SDK_REFRESH_INTERVAL_MS)).toHaveLength(0);
-  });
-
-  it('starts no refresh interval even when the layout asks for auto-refresh', () => {
-    const spy = vi.spyOn(globalThis, 'setInterval');
-    for (let i = 0; i < 5; i++) {
-      renderToString(
-        <JanuaProvider config={{ ...LAYOUT_CONFIG, autoRefreshTokens: true }}>
+        <JanuaProvider>
           <p>page {i}</p>
         </JanuaProvider>,
       );
@@ -59,14 +45,16 @@ describe('JanuaProvider server render', () => {
   });
 });
 
-// The guard only works if the root layout renders this wrapper, not the
-// package's provider directly.
-describe('root layout', () => {
-  it('renders JanuaProvider from @/lib/janua, never from @janua/nextjs', async () => {
+// It asks Janua for a session wherever it is, which an anonymous reader does
+// not have. So only the sign-up form has it, and always through this wrapper.
+describe('where the provider is', () => {
+  it('is around the sign-up form and not around every page', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
-    const layout = readFileSync(resolve(__dirname, '../../app/layout.tsx'), 'utf8');
-    expect(layout).toMatch(/import\s*\{\s*JanuaProvider\s*\}\s*from\s*["']@\/lib\/janua["']/);
-    expect(layout).not.toMatch(/from\s*["']@janua\/nextjs["']/);
+    const read = (file: string) => readFileSync(resolve(__dirname, '../..', file), 'utf8');
+    expect(read('app/layout.tsx')).not.toMatch(/JanuaProvider|@janua\/nextjs/);
+    const login = read('app/login/page.tsx');
+    expect(login).toMatch(/import\s*\{\s*JanuaProvider\s*\}\s*from\s*["']@\/lib\/janua["']/);
+    expect(login).toMatch(/<JanuaProvider>\s*<SignUp/);
   });
 });

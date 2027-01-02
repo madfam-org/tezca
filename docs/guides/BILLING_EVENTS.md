@@ -83,6 +83,16 @@ A restore is a plan that ended and is active again under the same reference, for
 | 403 | Wrong signature | Check the secret |
 | 500 | No secret configured, or a failure | Retry later |
 
+## Turning it on
+
+A purchase has two halves. Janua writes the plan into the buyer's token, which opens the website. This event raises the buyer's API keys. Three settings are needed, none of them in this repository except the name of the third:
+
+1. Dhanam's checkout sells Tezca's plans (`HOSTED_CHECKOUT_PRODUCTS` names `tezca`). To read it without buying: `GET https://api.dhan.am/v1/billing/hosted-checkout/plan?plan=tezca_essentials&product=tezca` answers `purchasable` and not `not_sellable`.
+2. Dhanam sends the event (`PRODUCT_WEBHOOK_URLS` names `https://api.tezca.mx/api/v1/billing/webhook/`).
+3. Both sides hold the same secret. Tezca reads `DHANAM_WEBHOOK_SECRET` from `tezca-secrets`. Without it the API answers 500 and the sender retries.
+
+Put the secret in place before the address, or the first events wait for a retry.
+
 ## Bodies that no longer change a tier
 
 The older `{event, plan, user_id}` body has no message id, no time and no purchase reference, so a repeat looks the same as a new purchase. A subscription in that body is answered 422. It is read only for `trial.cc_provided`. Events on the billing stream are logged and change no key.

@@ -18,11 +18,17 @@ describe('billing', () => {
         expect(url).toContain('product=tezca');
     });
 
-    it('getCheckoutUrl includes user_id and return_url when provided', async () => {
+    it('brings the buyer back to the page that shows their plan', async () => {
+        delete process.env.NEXT_PUBLIC_SITE_URL;
         const { getCheckoutUrl } = await import('@/lib/billing');
-        const url = getCheckoutUrl('essentials', 'user-123', 'https://tezca.mx/done');
-        expect(url).toContain('user_id=user-123');
-        expect(url).toContain('return_url=');
+        const url = new URL(getCheckoutUrl('essentials'));
+        expect(url.searchParams.get('return_url')).toBe('https://tezca.mx/cuenta/billing');
+    });
+
+    it('says nothing about the person: checkout knows the buyer from their sign-in', async () => {
+        const { getCheckoutUrl } = await import('@/lib/billing');
+        const url = new URL(getCheckoutUrl('essentials'));
+        expect([...url.searchParams.keys()].sort()).toEqual(['plan', 'product', 'return_url']);
     });
 
     it('hasPaidAccess returns true for paid tiers', async () => {
@@ -53,19 +59,5 @@ describe('billing', () => {
         process.env.NEXT_PUBLIC_DHANAM_CHECKOUT_URL = 'https://example.test/co';
         const { getCheckoutUrl } = await import('@/lib/billing');
         expect(getCheckoutUrl('essentials')).toContain('https://example.test/co?');
-    });
-
-    it('getTrialCheckoutUrl includes mode=trial_cc', async () => {
-        const { getTrialCheckoutUrl } = await import('@/lib/billing');
-        const url = getTrialCheckoutUrl('academic');
-        expect(url).toContain('mode=trial_cc');
-        expect(url).toContain('plan=tezca_academic');
-    });
-
-    it('getPromoCheckoutUrl includes _promo suffix in plan', async () => {
-        const { getPromoCheckoutUrl } = await import('@/lib/billing');
-        const url = getPromoCheckoutUrl('institutional', 'u1');
-        expect(url).toContain('plan=tezca_institutional_promo');
-        expect(url).toContain('user_id=u1');
     });
 });

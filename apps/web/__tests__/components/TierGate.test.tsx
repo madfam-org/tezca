@@ -26,8 +26,7 @@ vi.mock('@/components/providers/AuthContext', () => ({
 // Mock billing
 vi.mock('@/lib/billing', () => ({
     getCheckoutUrl: vi.fn(
-        (plan: string, userId?: string) =>
-            `https://app.dhan.am/checkout?plan=tezca_${plan}&product=tezca${userId ? `&user_id=${userId}` : ''}`,
+        (plan: string) => `https://app.dhan.am/checkout?plan=tezca_${plan}&product=tezca`,
     ),
 }));
 
@@ -262,7 +261,6 @@ describe('TierGate', () => {
 
         const ctaLink = screen.getByText('Mejora a Academic').closest('a');
         expect(ctaLink).toBeDefined();
-        // getCheckoutUrl is called with ('academic', 'user-abc', window.location.href)
         expect(ctaLink?.getAttribute('href')).toContain('app.dhan.am/checkout');
         expect(ctaLink?.getAttribute('href')).toContain('tezca_academic');
     });
@@ -344,11 +342,7 @@ describe('TierGate', () => {
 
         // When requiredTier is essentials and user is authenticated,
         // getCheckoutUrl receives 'essentials'
-        expect(getCheckoutUrl).toHaveBeenCalledWith(
-            'essentials',
-            'user-ess',
-            expect.any(String),
-        );
+        expect(getCheckoutUrl).toHaveBeenCalledWith('essentials');
     });
 
     it('countdown reaches zero and stops', () => {

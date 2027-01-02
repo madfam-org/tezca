@@ -159,6 +159,25 @@ Use `get_tier_limits(tier)` to retrieve the full limits dict for rate limiter co
 
 ---
 
+## Web App
+
+Signing in happens on Janua's own page, with the authorization code flow and PKCE. That is what gives a token for `tezca-api`. Janua's password endpoint (`/api/v1/auth/login`, which `<SignIn>` of `@janua/nextjs` uses) gives one for another audience, and Tezca's API refuses it.
+
+| Step | Where |
+|------|-------|
+| The button goes to `/api/auth/sso`, which sends the browser to Janua | `app/api/auth/sso/route.ts` |
+| Janua returns to `/api/auth/callback`, the address registered for the client. The server exchanges the code and keeps the refresh token in an `HttpOnly` cookie | `app/api/auth/callback/route.ts` |
+| `/auth/callback` gets the access token and goes on to where the person was going | `app/auth/callback/page.tsx` |
+| The page asks `/api/auth/token` for a new access token before the old one expires. Janua reads the person's plan again each time | `app/api/auth/token/route.ts`, `lib/session.ts` |
+| Signing out ends the session here and in Janua | `app/api/auth/[...janua]/route.ts` |
+
+- `/api/auth/token` answers 401 when the session is over and 503 when Janua did not say. Only 401 signs the person out.
+- A reader who is not signed in causes no request to any of these addresses.
+- The server needs `NEXT_PUBLIC_JANUA_PUBLISHABLE_KEY` (the client id) and `JANUA_SECRET_KEY` (that client's secret).
+- New accounts are made with Janua's sign-up form on `/login`, because Janua's page has no link to make one. The person then signs in like everyone else.
+
+---
+
 ## Admin App
 
 The admin interface uses the same Janua authentication mechanism but with a separate OAuth client configuration. This separation allows:

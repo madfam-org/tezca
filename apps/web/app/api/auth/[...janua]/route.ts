@@ -1,49 +1,41 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
+import { NextResponse, type NextRequest } from 'next/server';
+import {
+    askJanua,
+    CLIENT_ID,
+    JANUA_URL,
+    noStore,
+    REFRESH_COOKIE,
+    setRefreshCookie,
+    siteOrigin,
+} from '@/lib/janua-oauth';
 
-const JWT_SECRET = process.env.JANUA_SECRET_KEY || '';
-
-export async function GET(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  // GET /api/auth/session — return current session from cookie
-  if (pathname.endsWith('/session')) {
-    try {
-      const cookieStore = await cookies();
-      const token = cookieStore.get('janua-session')?.value;
-      if (!token || !JWT_SECRET) {
-        return NextResponse.json({ user: null });
-      }
-      const { payload } = await jwtVerify(
-        token,
-        new TextEncoder().encode(JWT_SECRET),
-      );
-      return NextResponse.json({
-        user: {
-          id: payload.sub,
-          email: payload.email,
-          name: payload.name,
-          tier: payload.tier ?? 'free',
-        },
-      });
-    } catch {
-      return NextResponse.json({ user: null });
-    }
-  }
-
-  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+/** Any other address under /api/auth. */
+export async function GET() {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
 }
 
+/**
+ * POST /api/auth/signout — ends the session here and says where to go to end it
+ * in Janua too. Without that, the next person on a shared computer who presses
+ * «Iniciar sesión» would enter as the one who left.
+ */
 export async function POST(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+    if (!request.nextUrl.pathname.endsWith('/signout')) return GET();
 
-  // POST /api/auth/signout — clear session cookie
-  if (pathname.endsWith('/signout')) {
-    const cookieStore = await cookies();
-    cookieStore.delete('janua-session');
-    return NextResponse.json({ success: true });
-  }
+    const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+    if (refreshToken) {
+        try {
+            await askJanua('revoke', { token: refreshToken, token_type_hint: 'refresh_token' });
+        } catch (err) {
+            console.error('Sign-out: Janua did not confirm the revocation', (err as Error).name);
+        }
+    }
 
-  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const params = new URLSearchParams({
+        client_id: CLIENT_ID,
+        post_logout_redirect_uri: `${siteOrigin(request)}/`,
+    });
+    const response = NextResponse.json({ next: refreshToken && CLIENT_ID ? `${JANUA_URL}/logout?${params}` : '/' });
+    setRefreshCookie(response, null);
+    return noStore(response);
 }
