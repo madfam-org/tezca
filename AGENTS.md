@@ -311,7 +311,7 @@ Tezca is a generic multi-tenant platform. The codebase must NEVER contain:
 - Organization-specific webhook filters or API key handling
 
 All integrations happen through standard, client-agnostic mechanisms:
-- **API Keys** (`tzk_*`) — provisioned via `provision_api_key` command, scoped by tier/domains/scopes
+- **API Keys** (`tzk_*`) — provisioned via `provision_api_key` command, scoped by tier/domains/scopes. `apps/api/key_subjects.py` holds what `allowed_domains` means. A route with `law_id` in its address is checked by the default permission, and lists `KeySubjects` if it has permissions of its own. A route that returns many laws or their text narrows its query with `article_filter` or `law_filter`
 - **Webhooks** — any subscriber can register via `/api/v1/webhooks/`, receives HMAC-signed events. Supports `domain_filter` (by category) and `law_id_filter` (by specific law official_id). SSRF-protected: URLs validated against private/reserved IPs at creation and delivery time. Payloads include `law_type` and `domains` for consumer-side routing. To subscribe one of our own services without anybody reading the secret, see [`docs/guides/WEBHOOK_SUBSCRIPTIONS.md`](docs/guides/WEBHOOK_SUBSCRIPTIONS.md)
 - **REST API** — standard endpoints, rate-limited by tier
 - **Django signals** — `post_save` on `Law`/`LawVersion` triggers generic `dispatch_webhook_event()`
@@ -330,6 +330,8 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | academic | `pro`, `premium` | 60 | 2,000 |
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
+
+A key is counted by itself, a signed-in person by their account, and everybody else by address. Every limit by address (this one, downloads, `law-index`, the public forms) takes it from `client_address()` in `apps/api/client_address.py`: the header named in `CLIENT_ADDRESS_HEADER` (default `CF-Connecting-IP`; set it empty where no edge sets one), else the last public address of `X-Forwarded-For`. An IPv6 connection counts as its /64 network. Never read those headers anywhere else.
 
 `GET /api/v1/law-index/` (every law id, one response) and `GET /api/v1/law-heads/` (every law's name, tier, category, state, status and source, one response) replace this throttle with their own, shared: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
 

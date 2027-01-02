@@ -9,18 +9,25 @@ import math
 import time
 
 from django.core.cache import cache
-from rest_framework.throttling import BaseThrottle
+from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
+from .client_address import client_address
 from .tier_permissions import RATE_LIMITS as TIER_RATE_LIMITS
 
 logger = logging.getLogger(__name__)
 
 
-def _get_client_ip(request) -> str:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "127.0.0.1")
+class AddressRateThrottle(SimpleRateThrottle):
+    """A rate for each address, whoever the caller is.
+
+    A subclass sets its `scope` and its `rate`.
+    """
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": client_address(request),
+        }
 
 
 class TieredRateThrottle(BaseThrottle):
@@ -67,7 +74,7 @@ class TieredRateThrottle(BaseThrottle):
             if prefix:
                 return f"key:{prefix}"
             return f"user:{getattr(user, 'id', '')}"
-        return f"ip:{_get_client_ip(request)}"
+        return f"ip:{client_address(request)}"
 
     MAX_RATE_LIMIT_PER_HOUR = 100_000
 

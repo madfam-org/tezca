@@ -46,6 +46,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.api.key_subjects import article_filter
 from apps.api.middleware.tier_permissions import RequireFeature, get_tier_limits
 from apps.api.models import APIUsageLog
 from apps.api.tier_permissions import get_effective_tier
@@ -201,7 +202,10 @@ def preguntar(request: Request) -> Response:
 
     # RAG retrieval (failure-tolerant — empty context is acceptable)
     snippets = retrieve(
-        question, top_k=_RETRIEVAL_TOP_K, snippet_max_chars=_SNIPPET_MAX_CHARS
+        question,
+        top_k=_RETRIEVAL_TOP_K,
+        snippet_max_chars=_SNIPPET_MAX_CHARS,
+        key_filter=article_filter(request),
     )
 
     system_prompt = build_system_prompt(snippets)
