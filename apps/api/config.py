@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 ES_HOST = os.getenv("ES_HOST", "http://elasticsearch:9200")
 INDEX_NAME = "articles"
+INDEX_LAWS = "laws"
 
 # Alias-based index versioning (INDEX_NAME still works — ES resolves aliases on reads)
 INDEX_ALIAS = "articles"

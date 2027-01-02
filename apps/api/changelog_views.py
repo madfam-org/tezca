@@ -14,6 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .constants import DOMAIN_MAP
+from .law_dates import known_publication_date
 from .models import Law, LawVersion
 from .signals import _resolve_domains
 
@@ -131,12 +132,14 @@ def changelog(request):
                 "status": v.law.status,
                 "change_type": "new_version",
                 "publication_date": (
-                    str(v.publication_date) if v.publication_date else None
+                    str(v.publication_date)
+                    if known_publication_date(v.publication_date)
+                    else None
                 ),
                 "change_summary": v.change_summary,
                 "previous_version_date": (
                     str(prev.publication_date)
-                    if prev and prev.publication_date
+                    if prev and known_publication_date(prev.publication_date)
                     else None
                 ),
                 "updated_at": v.created_at.isoformat(),

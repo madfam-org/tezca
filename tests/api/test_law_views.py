@@ -329,7 +329,7 @@ class TestLawDetailEdgeCases:
     def test_law_detail_versions_sorted_desc(self, mock_es):
         """Versions are returned in descending publication_date order."""
         law = _create_law(official_id=f"ver_{_uid()}", name="Versioned Law")
-        LawVersion.objects.create(law=law, publication_date=date(2023, 1, 1))
+        LawVersion.objects.create(law=law, publication_date=date(2023, 2, 1))
         LawVersion.objects.create(law=law, publication_date=date(2025, 6, 1))
         LawVersion.objects.create(law=law, publication_date=date(2024, 3, 15))
 
