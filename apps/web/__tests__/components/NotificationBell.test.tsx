@@ -273,4 +273,23 @@ describe('NotificationBell', () => {
 
         expect(mockGetNotifications).not.toHaveBeenCalled();
     });
+
+    it('shows the message in the language of the page, and Spanish when it has no other', async () => {
+        mockUseAuth.mockReturnValue(mockAuth({ isAuthenticated: true }));
+        vi.mocked(useLang).mockReturnValue({ lang: 'en', setLang: vi.fn() } as any);
+        const row = { body: '', link: '/leyes/lisr', is_read: false, created_at: '2027-01-02T00:00:00Z' };
+        mockGetNotifications.mockResolvedValue({
+            total: 2,
+            unread: 2,
+            notifications: [
+                { ...row, id: 1, title: 'LISR: hay una nueva versión.', title_en: 'LISR: there is a new version.' },
+                { ...row, id: 2, title: 'Un aviso de antes', title_en: '' },
+            ],
+        });
+        render(<NotificationBell />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+        expect(await screen.findByText('LISR: there is a new version.')).toBeDefined();
+        expect(screen.queryByText('LISR: hay una nueva versión.')).toBeNull();
+        expect(screen.getByText('Un aviso de antes')).toBeDefined();
+    });
 });

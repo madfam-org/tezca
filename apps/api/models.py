@@ -515,6 +515,8 @@ class Notification(models.Model):
 
     janua_user_id = models.CharField(max_length=255, db_index=True)
     title = models.CharField(max_length=200)
+    # The same message in English. Empty on rows written before it existed.
+    title_en = models.CharField(max_length=200, blank=True, default="", db_default="")
     body = models.TextField()
     link = models.CharField(max_length=500, blank=True, default="")
     is_read = models.BooleanField(default=False)

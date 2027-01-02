@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
     getAlerts: vi.fn(),
     createAlert: vi.fn(),
     deleteAlert: vi.fn(),
+    getStates: vi.fn(),
     getUserApiKeys: vi.fn(),
     revokeUserApiKey: vi.fn(),
 }));
@@ -98,8 +99,26 @@ describe('an alert', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
         expect((await screen.findByRole('alert')).textContent).toBe('No se pudo eliminar la alerta. Intenta de nuevo.');
         fireEvent.click(screen.getByRole('button', { name: 'Agregar alerta' }));
+        fireEvent.change(screen.getByLabelText('ID de ley'), { target: { value: 'cpeum' } });
         fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
         expect(await screen.findByText('No se pudo guardar la alerta. Intenta de nuevo.')).toBeDefined();
+    });
+
+    it('of a new law follows a subject or a state, and asks for one of them', async () => {
+        api.getStates.mockResolvedValue({ states: ['Jalisco', 'Oaxaca'] });
+        api.createAlert.mockResolvedValue({ ...ALERT, id: 10, law_id: '', category: 'labor', state: 'Jalisco', alert_type: 'new_law' });
+        render(<AlertasPage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Agregar alerta' }));
+        const save = screen.getByRole('button', { name: 'Guardar' }) as HTMLButtonElement;
+        expect(save.disabled).toBe(true);
+        fireEvent.change(screen.getByLabelText('Tipo de alerta'), { target: { value: 'new_law' } });
+        expect(screen.queryByLabelText('ID de ley')).toBeNull();
+        await screen.findByRole('option', { name: 'Jalisco' });
+        fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'Jalisco' } });
+        fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'labor' } });
+        fireEvent.click(save);
+        await screen.findByText('Categoría: Laboral');
+        expect(api.createAlert).toHaveBeenCalledWith('a-token', { alert_type: 'new_law', category: 'labor', state: 'Jalisco' });
     });
 
     it('says it beside the law too', async () => {

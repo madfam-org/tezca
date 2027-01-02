@@ -44,6 +44,7 @@ export interface AnnotationData {
 export interface NotificationData {
     id: number;
     title: string;
+    title_en: string;
     body: string;
     link: string;
     is_read: boolean;

@@ -93,6 +93,24 @@ def law_category_filter(value):
     return _CATEGORY_ALIASES.get(value.lower(), value)
 
 
+# The same words as the site's filter (`SearchFilters.tsx`).
+_CATEGORY_NAMES = {
+    "administrative": ("Administrativo", "Administrative"),
+    "commercial": ("Mercantil", "Commercial"),
+    "constitutional": ("Constitucional", "Constitutional"),
+    "criminal": ("Penal", "Criminal"),
+    "fiscal": ("Fiscal", "Tax"),
+    "labor": ("Laboral", "Labor"),
+}
+
+
+def law_category_name(value):
+    """How a person reads a category, in Spanish and in English."""
+    stored = law_category_filter(value)
+    plain = stored.replace("_", " ").capitalize()
+    return _CATEGORY_NAMES.get(stored, (plain, plain))
+
+
 def _fold_state(value):
     """A state's name without accents, capitals or the separators of a slug."""
     decomposed = unicodedata.normalize("NFKD", value.replace("_", " "))
