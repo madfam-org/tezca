@@ -331,13 +331,15 @@ Consuming services configure themselves to connect to Tezca, not the other way a
 | institutional | `enterprise` | 200 | 50,000 |
 | madfam | `internal` | 200 | 50,000 |
 
+What the website's own pages ask is counted apart (`SITE_RATE_LIMIT`, 30 a minute and 500 an hour for each reader; a plan that allows more keeps its own): a request with no API key whose `Origin` is in `CORS_ALLOWED_ORIGINS`. The table is for everything else.
+
 A key is counted by itself, a signed-in person by their account, and everybody else by address. Every limit by address (this one, downloads, `law-index`, the public forms) takes it from `client_address()` in `apps/api/client_address.py`: the header named in `CLIENT_ADDRESS_HEADER` (default `CF-Connecting-IP`; set it empty where no edge sets one), else the last public address of `X-Forwarded-For`. An IPv6 connection counts as its /64 network. Never read those headers anywhere else.
 
 `GET /api/v1/law-index/` (every law id, one response) and `GET /api/v1/law-heads/` (every law's name, tier, category, state, status and source, one response) replace this throttle with their own, shared: 30 requests an hour per client IP, whatever the tier (`apps/api/law_index_views.py`).
 
 The web server is one anonymous client for every visitor and crawler at once, so a server-side read of `/laws/<id>/` per rendered page is throttled within seconds. A page that must render for every law reads an inventory instead: `/law-index/` for the sitemap, `/law-heads/` for the law page's head (`apps/web/lib/law-heads.ts`).
 
-A law's text is too large for an inventory. The law page reads `/laws/<id>/articles/` on the visitor's behalf: the web server passes the visitor's address in `X-Forwarded-For`, which is what this throttle counts by, so the read spends the visitor's own allowance, as the same request from their browser did, and raises nobody's limit. What it reads is kept in memory, so a law already read costs no request (`apps/web/lib/law-text.ts`). A server-side read that passes no visitor address is counted against the web server itself and is refused within seconds.
+A law's text is too large for an inventory. The law page reads `/laws/<id>/articles/` on the visitor's behalf: the web server passes the visitor's address in `X-Forwarded-For`, which is what this throttle counts by, and the site's `Origin`, so the read spends the visitor's allowance for the site, as the same request from their browser did, and raises nobody's limit. What it reads is kept in memory, so a law already read costs no request (`apps/web/lib/law-text.ts`). A server-side read that passes no visitor address is counted against the web server itself and is refused within seconds.
 
 ### Tier-Based Access Control
 
