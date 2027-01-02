@@ -58,16 +58,19 @@ def article_filter(request) -> dict | None:
     }
 
 
+def laws_in(categories, prefix: str = "") -> Q:
+    """The laws of these categories, by category or by any of their domains."""
+    found = Q(**{f"{prefix}category__in": categories})
+    if connection.vendor == "postgresql":
+        for category in categories:
+            found |= Q(**{f"{prefix}domains__contains": [category]})
+    return found
+
+
 def law_filter(request, prefix: str = "") -> Q:
     """The database's filter for this request. `prefix` is the path to the law."""
     allowed = allowed_categories(request)
-    if allowed is None:
-        return Q()
-    found = Q(**{f"{prefix}category__in": sorted(allowed)})
-    if connection.vendor == "postgresql":
-        for category in sorted(allowed):
-            found |= Q(**{f"{prefix}domains__contains": [category]})
-    return found
+    return Q() if allowed is None else laws_in(sorted(allowed), prefix)
 
 
 class KeySubjects(BasePermission):

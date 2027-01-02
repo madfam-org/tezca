@@ -23,7 +23,7 @@ from .article_order import (
 )
 from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP, law_status_filter
-from .key_subjects import law_filter
+from .key_subjects import law_filter, laws_in
 from .law_dates import known_publication_date, laws_by_publication_date
 from .models import Law, LawVersion
 from .schema import (
@@ -167,14 +167,7 @@ class LawListView(APIView):
         # Domain filter (checks Law.domains JSONField + category fallback)
         domain = request.query_params.get("domain")
         if domain:
-            target_domains = DOMAIN_MAP.get(domain, [domain])
-            from django.db import connection
-
-            domain_q = Q(category__in=target_domains)
-            if connection.vendor == "postgresql":
-                for sub in target_domains:
-                    domain_q |= Q(domains__contains=[sub])
-            qs = qs.filter(domain_q)
+            qs = qs.filter(laws_in(DOMAIN_MAP.get(domain, [domain])))
 
         category = request.query_params.get("category")
         if category:
