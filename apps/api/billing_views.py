@@ -17,6 +17,7 @@ from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.response import Response
 
@@ -131,6 +132,7 @@ def _handle_product_event(envelope: dict) -> Response:
 @api_view(["POST"])
 @authentication_classes([])  # Server-to-server, no auth
 @permission_classes([])  # No DRF permissions
+@throttle_classes([])  # The signature is the gate; a purchase must not meet a limit
 def billing_webhook(request):
     """
     Receive billing events from Dhanam and update API key tiers.

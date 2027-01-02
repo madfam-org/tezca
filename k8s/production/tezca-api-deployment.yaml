@@ -162,6 +162,19 @@ spec:
               value: "https://auth.madfam.io"
             - name: JANUA_AUDIENCE
               value: "tezca-api"
+            # This is the managed platform. Unset, the API takes itself for a
+            # self-hosted copy and gives an Institutional plan the Academic
+            # limits (tier_permissions.get_effective_tier).
+            - name: TEZCA_DEPLOYMENT
+              value: "managed"
+            # Signs Dhanam's purchase notices (docs/guides/BILLING_EVENTS.md).
+            # Without the value the API answers them 500 and the sender retries.
+            - name: DHANAM_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tezca-secrets
+                  key: DHANAM_WEBHOOK_SECRET
+                  optional: true
             - name: TEZCA_ADMIN_USER_IDS
               value: "1cf3ecc0-b6f3-47d7-9575-5c88beab22c0"
             - name: SENTRY_DSN

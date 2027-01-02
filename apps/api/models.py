@@ -342,8 +342,9 @@ class KeyHolder(models.Model):
 class KeySubscription(models.Model):
     """A paid subscription recorded against the one person whose keys it raises.
 
-    The row outlives the subscription: an ended reference does not open again, so
-    a late or repeated event cannot give back what an exit removed.
+    The row outlives the subscription: only an event that says the plan was
+    restored opens an ended reference again, so a late or repeated event cannot
+    give back what an exit removed.
     """
 
     reference = models.CharField(max_length=255, unique=True)
@@ -363,6 +364,8 @@ class KeySubscription(models.Model):
         db_default="",
     )
     ended_at = models.DateTimeField(null=True, blank=True)
+    # When the plan was last restored: an end dated before this changes nothing.
+    restored_at = models.DateTimeField(null=True, blank=True)
     last_event_id = models.CharField(max_length=255)
     last_event_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)

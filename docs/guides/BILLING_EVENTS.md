@@ -24,12 +24,12 @@ The header `X-Dhanam-Signature` carries the HMAC-SHA256 of the raw body in hexad
 
 | Field | Meaning |
 | --- | --- |
-| `type` | `subscription.created`, `subscription.updated` or `subscription.cancelled` |
+| `type` | `subscription.created`, `subscription.updated`, `subscription.cancelled` or `subscription.restored` |
 | `id`, `timestamp` | The message and when it was written, with a time zone. A time more than five minutes ahead of Tezca's clock is refused |
 | `data.plan_id` | A Tezca plan. An ending of `_monthly`, `_yearly` or `_annual` is accepted. The end of a subscription already recorded is understood without it |
 | `data.subscription_id` | The purchase. It stays the same until the plan ends, and buying again brings a new one |
 | `data.buyer_janua_user_id` | The `sub` of the buyer in Janua, exactly as in their token. Required, except to end a subscription already recorded |
-| `data.status` | `active`, or the event's own name (`created`, `updated`). Any other value is not a paid plan |
+| `data.status` | `active`, or the event's own name (`created`, `updated`, `restored`). Any other value is not a paid plan |
 
 Other fields are ignored. An organization, a customer number or an email never stands in for the buyer.
 
@@ -39,9 +39,10 @@ Other fields are ignored. An organization, a customer number or an email never s
 | --- | --- |
 | `created` | Records the subscription for the buyer and raises their keys. A repeat changes nothing. If it is newer than the recorded end of the same reference, it is refused |
 | `updated` | Changes the plan of an open subscription, if it is newer than the last event applied |
-| `cancelled` | Ends the subscription for good, whatever order it arrives in, and returns the keys it raised to their own tier. If no purchase was recorded, it records the end and touches no key |
+| `cancelled` | Ends the subscription, whatever order it arrives in, unless a later restore undid that end, and returns the keys it raised to their own tier. If no purchase was recorded, it records the end and touches no key |
+| `restored` | Opens an ended subscription again and raises the keys. See «Restoring a plan» |
 
-- An ended reference does not open again with `created`. A repeat can carry a new `id` and a later time, so a `created` written after the end may be a repeat or a plan the sender restored. It is answered 422 and stays with the sender. See «Restoring a plan».
+- An ended reference does not open again with `created`. A repeat can carry a new `id` and a later time, so a `created` written after the end proves nothing. It is answered 422 and stays with the sender. A restore has its own event.
 - An event older than what was already applied does not change the plan. It does show a tier the plan once gave, so a key still at that tier comes down to what the person has now, unless an operator set it. The result is the same as if the events had arrived in order.
 - For a plan that was already active before Tezca received its events, send `created` first. An end alone does not say which keys the plan had raised.
 - With two open subscriptions, the better plan counts.
@@ -67,7 +68,10 @@ A key may carry a tier from an access token, and a token does not say whether a 
 
 ## Restoring a plan
 
-A restore is a plan that ended and is active again under the same reference, for example after a payment dispute is settled. It needs its own event type, `subscription.restored`, with the same fields as `created` and the time of the restore in `timestamp`, the same on every repeat. Tezca does not apply it yet and answers 422 to it, so nothing is lost while the sender adds it. Until then, an operator raises the key by hand.
+A restore is a plan that ended and is active again under the same reference, for example after a payment dispute is settled. It has its own event type, `subscription.restored`, with the same fields as `created` and the time of the restore in `timestamp`, the same on every repeat.
+
+- It opens the recorded subscription again, with the plan it names. For a purchase Tezca never heard of, it is answered 422, like `updated`.
+- The end it undid changes nothing when it is repeated or arrives after the restore. A later end closes the plan as usual.
 
 ## Answers
 
@@ -85,4 +89,4 @@ The older `{event, plan, user_id}` body has no message id, no time and no purcha
 
 ## Going back to an earlier build
 
-Leave migrations `api.0040`, `api.0041` and `api.0042` applied. An exit is written on the key itself, so an earlier build finds it already lowered, and it ignores the new tables and columns. It does not return a key to its own tier: a plan that ends there leaves the key at `free_member`. Reversing the migrations is refused while they hold a subscription or a key's own tier.
+Leave migrations `api.0040` to `api.0043` applied. An exit is written on the key itself, so an earlier build finds it already lowered, and it ignores the new tables and columns. It does not return a key to its own tier: a plan that ends there leaves the key at `free_member`. Reversing the migrations is refused while they hold a subscription or a key's own tier.
