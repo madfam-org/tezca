@@ -56,6 +56,7 @@ export const viewport: Viewport = {
 import { ThemeProvider } from "@/components/theme-provider";
 import { ComparisonProvider } from "@/components/providers/ComparisonContext";
 import { LanguageProvider } from "@/components/providers/LanguageContext";
+import { LanguageSync } from "@/components/LanguageSync";
 import { BookmarksProvider } from "@/components/providers/BookmarksContext";
 import { AuthProvider } from "@/components/providers/AuthContext";
 import ComparisonFloatingBar from "@/components/ComparisonFloatingBar";
@@ -92,6 +93,7 @@ export default function RootLayout({
         >
           <ErrorBoundary>
             <LanguageProvider>
+              <LanguageSync />
               <AuthProvider>
                 <BookmarksProvider>
                   <ComparisonProvider>

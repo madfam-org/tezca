@@ -19,7 +19,9 @@ vi.mock('@tezca/ui', () => ({
     ),
 }));
 
+const chosen = vi.hoisted(() => ({ lang: undefined as string | undefined }));
 vi.mock('next/headers', () => ({
+    cookies: async () => ({ get: () => (chosen.lang ? { value: chosen.lang } : undefined) }),
     headers: async () => new Headers({ 'x-forwarded-for': '203.0.113.7' }),
 }));
 
@@ -229,6 +231,15 @@ describe('CategoryDetailPage (/categorias/<area>)', () => {
         expect(mockFetch).toHaveBeenCalledTimes(2);
         expect(screen.getByText('Ley Federal del Trabajo')).toBeInTheDocument();
         vi.useRealTimers();
+    });
+
+    it('speaks the language the reader chose', async () => {
+        mockFetch.mockResolvedValue({ ok: true, json: async () => laws });
+        chosen.lang = 'en';
+        render(await open('laboral'));
+        chosen.lang = undefined;
+        expect(screen.getByRole('heading', { level: 1, name: 'Labor' })).toBeInTheDocument();
+        expect(screen.queryByText('Laboral')).not.toBeInTheDocument();
     });
 
     it('says that it failed when nothing was ever read', async () => {

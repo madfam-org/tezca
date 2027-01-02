@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { apiCategoryNames } from '@/lib/categories';
 import { OG_CARD } from '@/lib/og-card';
 import { readShared } from '@/lib/shared-read';
+import { pageLang } from '@/lib/page-lang';
 
 export function generateMetadata(): Metadata {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
@@ -211,8 +212,7 @@ export default async function CategoriesIndexPage({
 }: {
   searchParams: Promise<{ lang?: string }>;
 }) {
-  const params = await searchParams;
-  const lang = (['es', 'en', 'nah'].includes(params.lang ?? '') ? params.lang : 'es') as 'es' | 'en' | 'nah';
+  const lang = await pageLang(searchParams);
   const t = content[lang];
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 

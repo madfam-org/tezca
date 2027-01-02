@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft, Scale } from 'lucide-react';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import type { Metadata } from 'next';
+import { pageLang } from '@/lib/page-lang';
 
 export const metadata: Metadata = {
   title: 'Términos y Condiciones — Tezca',
@@ -166,8 +167,7 @@ export default async function TerminosPage({
 }: {
   searchParams: Promise<{ lang?: string }>;
 }) {
-  const params = await searchParams;
-  const lang = (['es', 'en', 'nah'].includes(params.lang ?? '') ? params.lang : 'es') as 'es' | 'en' | 'nah';
+  const lang = await pageLang(searchParams);
   const t = content[lang];
 
   return (
