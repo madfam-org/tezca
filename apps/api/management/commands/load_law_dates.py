@@ -30,9 +30,8 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
-from apps.api.config import es_client
+from apps.api.config import INDEX_LAWS, INDEX_NAME, es_client
 from apps.api.law_dates import UNKNOWN_PUBLICATION_DATE
-from apps.api.management.commands.index_laws import INDEX_ARTICLES, INDEX_LAWS
 from apps.api.models import Law, LawVersion
 from apps.api.storage import get_storage_backend
 
@@ -136,7 +135,7 @@ class Command(BaseCommand):
         # The index first: if it refuses, the rows still hold the filler and
         # the next run does the batch again. No save(): it would send one
         # webhook for each law.
-        self._update_index(INDEX_ARTICLES, "ctx._source.law_id", "law_id", changes)
+        self._update_index(INDEX_NAME, "ctx._source.law_id", "law_id", changes)
         self._update_index(INDEX_LAWS, "ctx._id", "_id", changes)
         with transaction.atomic():
             LawVersion.objects.bulk_update(dated, ["publication_date"])

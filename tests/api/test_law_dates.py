@@ -9,7 +9,6 @@ from rest_framework.test import APIClient
 
 from apps.api import law_dates
 from apps.api.export_views import _law_context
-from apps.api.management.commands.index_laws import _published
 from apps.api.middleware.janua_auth import JanuaUser
 from apps.api.models import Law, LawVersion
 
@@ -104,6 +103,9 @@ class TestWhatTheApiSends:
         assert "1960" in dated["publication_date"]
 
     def test_index(self):
+        # Not at the top: test_index_laws.py must be the first to import it.
+        from apps.api.management.commands.index_laws import _published
+
         undated, dated = make_law("11_1", FILLER), make_law("11_2", "1960-01-24")
         assert _published(undated.versions.get()) is None
         assert _published(dated.versions.get()) == "1960-01-24"
