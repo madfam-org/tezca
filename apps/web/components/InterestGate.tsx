@@ -373,7 +373,7 @@ export function InterestGate({
     if (variant === 'inline') {
         return (
             <div className={`rounded-lg border border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 p-4 ${className}`}>
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
                     <Bell className="h-4 w-4 text-primary shrink-0" />
                     <Badge variant="outline" className="text-xs">{t.comingSoon}</Badge>
                     <span className="text-sm font-medium">{label}</span>
@@ -384,7 +384,7 @@ export function InterestGate({
                         {successMessage}
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
+                    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 [&>input]:min-w-[min(100%,11rem)] [&>input]:flex-1">
                         {emailInput}
                         {submitButton}
                     </form>
@@ -398,7 +398,7 @@ export function InterestGate({
 
     if (variant === 'card') {
         return (
-            <Card className={`border-primary/20 overflow-hidden ${className}`}>
+            <Card className={`relative border-primary/20 overflow-hidden ${className}`}>
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 pointer-events-none" />
                 <CardContent className="relative p-6 sm:p-8 text-center">
                     <div className="mx-auto rounded-full bg-primary/10 p-3 w-fit mb-4">

@@ -54,9 +54,11 @@ const tierVariantMap: Record<string, 'default' | 'secondary' | 'outline'> = {
 
 interface LawCardProps {
     law: Law | LawListItem;
+    /** Explains the box that compares. In a list, only the first card says it. */
+    showHint?: boolean;
 }
 
-export default function LawCard({ law }: LawCardProps) {
+export default function LawCard({ law, showHint = false }: LawCardProps) {
     const { lang } = useLang();
     const t = content[lang];
 
@@ -97,7 +99,7 @@ export default function LawCard({ law }: LawCardProps) {
                     aria-label={t.selectCompare}
                     tabIndex={0}
                 >
-                    <ComparisonHint />
+                    {showHint && <ComparisonHint />}
                     <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${isSelected ? 'bg-primary border-primary' : 'border-input bg-background/50'}`}>
                         {isSelected && <span className="text-primary-foreground text-xs">✓</span>}
                     </div>

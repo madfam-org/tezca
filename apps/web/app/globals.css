@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The shared components live outside this app, where Tailwind does not look by
+   itself: without this line their classes have no rule. */
+@source "../../../packages/ui/src";
+
 @custom-variant dark (&:is(.dark *));
 
 /* ==========================================
@@ -20,6 +24,14 @@
   --border: 90% 0.00 250;
   --input: 90% 0.00 250;
   --ring: 58% 0.18 250;
+  --primary: 47% 0.16 250;
+  --primary-foreground: 100% 0.00 250;
+  --secondary: 93% 0.00 250;
+  --secondary-foreground: 26% 0.00 250;
+  --accent: 93% 0.00 250;
+  --accent-foreground: 16% 0.00 250;
+  --destructive: 50% 0.18 25;
+  --destructive-foreground: 100% 0.00 250;
 }
 
 .dark {
@@ -35,6 +47,21 @@
   --border: 26% 0.00 250;
   --input: 26% 0.00 250;
   --ring: 68% 0.15 250;
+  --primary: 72% 0.13 250;
+  --primary-foreground: 14% 0.03 250;
+  --secondary: 26% 0.00 250;
+  --secondary-foreground: 96% 0.00 250;
+  --accent: 28% 0.00 250;
+  --accent-foreground: 96% 0.00 250;
+  --destructive: 72% 0.15 25;
+  --destructive-foreground: 14% 0.03 25;
+}
+
+/* The title band of a page. In dark mode the button blue is bright, and across
+   the whole width it glares. */
+.dark .title-band {
+  --primary: 32% 0.10 250;
+  --primary-foreground: 98% 0.00 250;
 }
 
 @theme inline {
@@ -128,6 +155,14 @@
   --color-border: oklch(var(--border));
   --color-input: oklch(var(--input));
   --color-ring: oklch(var(--ring));
+  --color-primary: oklch(var(--primary));
+  --color-primary-foreground: oklch(var(--primary-foreground));
+  --color-secondary: oklch(var(--secondary));
+  --color-secondary-foreground: oklch(var(--secondary-foreground));
+  --color-accent: oklch(var(--accent));
+  --color-accent-foreground: oklch(var(--accent-foreground));
+  --color-destructive: oklch(var(--destructive));
+  --color-destructive-foreground: oklch(var(--destructive-foreground));
 
   /* TYPOGRAPHY */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
