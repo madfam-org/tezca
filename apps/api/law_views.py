@@ -22,7 +22,7 @@ from .article_order import (
     page_query,
 )
 from .config import ES_HOST, INDEX_NAME, es_client
-from .constants import DOMAIN_MAP
+from .constants import DOMAIN_MAP, law_status_filter
 from .models import Law, LawVersion
 from .schema import (
     ErrorSchema,
@@ -183,7 +183,7 @@ class LawListView(APIView):
 
         law_status = request.query_params.get("status")
         if law_status:
-            qs = qs.filter(status=law_status)
+            qs = qs.filter(status=law_status_filter(law_status))
 
         law_type = request.query_params.get("law_type")
         if law_type and law_type != "all":

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { Button, Card, CardContent, Badge } from "@tezca/ui";
 import { SearchFilters, type SearchFilterState } from '@/components/SearchFilters';
 import { SearchAutocomplete } from '@/components/SearchAutocomplete';
+import { LawStatusBadge } from '@/components/laws/LawStatusBadge';
 import { Pagination } from '@/components/Pagination';
 import { api, APIError } from '@/lib/api';
 import { trackEvent } from '@/lib/analytics/posthog';
@@ -465,6 +466,7 @@ function SearchContent() {
                                                                         {result.tier}
                                                                     </Badge>
                                                                 )}
+                                                                <LawStatusBadge status={result.status} />
                                                                 {result.law_type === 'non_legislative' && (
                                                                     <Badge variant="secondary" className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
                                                                         {t.nonLegislative}

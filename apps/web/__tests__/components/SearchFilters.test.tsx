@@ -105,13 +105,28 @@ describe('SearchFilters', () => {
             ],
             by_status: [
                 { key: 'vigente', count: 400 },
-                { key: 'abrogado', count: 15 },
+                { key: 'abrogada', count: 15 },
             ],
             by_law_type: [
                 { key: 'legislative', count: 250 },
                 { key: 'non_legislative', count: 150 },
             ],
         };
+
+        it('offers repealed laws under the status that the index stores', async () => {
+            await act(async () => {
+                renderWithLang(
+                    <SearchFilters
+                        filters={{ ...mockFilters, status: 'abrogada' }}
+                        onFiltersChange={mockOnChange}
+                        resultCount={15}
+                        facets={facets}
+                    />
+                );
+            });
+
+            expect(screen.getByText(/^Abrogada/)).toBeInTheDocument();
+        });
 
         it('displays facet counts next to jurisdiction buttons', async () => {
             await act(async () => {
