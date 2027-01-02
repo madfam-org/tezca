@@ -1,22 +1,15 @@
 import Link from 'next/link';
 import { Card, CardContent, Badge } from '@tezca/ui';
 import type { Metadata } from 'next';
-import { API_BASE_URL } from '@/lib/config';
+import { apiCategoryNames, isCategorySlug, type CategorySlug } from '@/lib/categories';
+import { decodeName } from '@/lib/law-route';
+import { readShared } from '@/lib/shared-read';
 import { JsonLd } from '@/components/JsonLd';
 import { OG_CARD } from '@/lib/og-card';
 
 /* ------------------------------------------------------------------ */
 /*  Category metadata                                                  */
 /* ------------------------------------------------------------------ */
-
-type CategoryKey =
-  | 'civil'
-  | 'penal'
-  | 'mercantil'
-  | 'fiscal'
-  | 'laboral'
-  | 'administrativo'
-  | 'constitucional';
 
 interface CategoryMeta {
   es: string;
@@ -28,7 +21,7 @@ interface CategoryMeta {
   desc_nah: string;
 }
 
-const CATEGORIES: Record<CategoryKey, CategoryMeta> = {
+const CATEGORIES: Record<CategorySlug, CategoryMeta> = {
   civil: {
     es: 'Civil',
     en: 'Civil',
@@ -94,23 +87,19 @@ const CATEGORIES: Record<CategoryKey, CategoryMeta> = {
   },
 };
 
-function isKnownCategory(value: string): value is CategoryKey {
-  return value in CATEGORIES;
-}
-
 function getCategoryDisplay(slug: string, field: 'es' | 'en' | 'nah'): string {
-  if (isKnownCategory(slug)) return CATEGORIES[slug][field];
+  if (isCategorySlug(slug)) return CATEGORIES[slug][field];
   // Title-case unknown slugs: "ley" → "Ley", "derecho_agrario" → "Derecho agrario"
   return slug.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 }
 
 function getCategoryDesc(slug: string, field: 'desc_es' | 'desc_en' | 'desc_nah'): string {
-  if (isKnownCategory(slug)) return CATEGORIES[slug][field];
+  if (isCategorySlug(slug)) return CATEGORIES[slug][field];
   return getCategoryDisplay(slug, 'es');
 }
 
 function getCategoryIcon(slug: string): string {
-  if (isKnownCategory(slug)) return CATEGORIES[slug].icon;
+  if (isCategorySlug(slug)) return CATEGORIES[slug].icon;
   return '📂';
 }
 
@@ -199,21 +188,17 @@ interface LawsApiResponse {
 
 const PAGE_SIZE = 50;
 
-async function fetchLawsByCategory(
-  category: string,
-  page: number,
-): Promise<LawsApiResponse | null> {
-  try {
-    const res = await fetch(
-      `${API_BASE_URL}/laws/?category=${encodeURIComponent(category)}&page=${page}&page_size=${PAGE_SIZE}`,
-      { next: { revalidate: 3600 } },
-    );
+function fetchLawsByCategory(category: string, page: number): Promise<LawsApiResponse | null> {
+  const names = apiCategoryNames(category).map(encodeURIComponent).join(',');
+  return readShared<LawsApiResponse>(`/laws/?category=${names}&page=${page}&page_size=${PAGE_SIZE}`);
+}
 
-    if (!res.ok) return null;
-    return (await res.json()) as LawsApiResponse;
-  } catch {
-    return null;
-  }
+function categoryPath(category: string): string {
+  return `/categorias/${encodeURIComponent(category)}`;
+}
+
+function pageNumber(value: string | undefined): number {
+  return Math.max(1, parseInt(value || '1', 10) || 1);
 }
 
 /* ------------------------------------------------------------------ */
@@ -222,25 +207,31 @@ async function fetchLawsByCategory(
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string }>;
+  searchParams: Promise<{ page?: string }>;
 }): Promise<Metadata> {
-  const { category } = await params;
+  const category = decodeName((await params).category);
+  const page = pageNumber((await searchParams).page);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
   const displayName = getCategoryDisplay(category, 'es');
-  const description = isKnownCategory(category)
+  const description = isCategorySlug(category)
     ? `${CATEGORIES[category].desc_es}. Consulta todas las leyes de derecho ${displayName.toLowerCase()} en Tezca.`
     : `Leyes de la categoría ${displayName} en Tezca.`;
 
   return {
     title: `${displayName} — Categorías — Tezca`,
     description,
+    alternates: {
+      canonical: page > 1 ? `${categoryPath(category)}?page=${page}` : categoryPath(category),
+    },
     openGraph: {
       title: `${displayName} — Tezca`,
       description,
       type: 'website',
-      url: `${siteUrl}/categorias/${category}`,
+      url: `${siteUrl}${categoryPath(category)}`,
       siteName: 'Tezca',
       images: [OG_CARD],
     },
@@ -279,7 +270,7 @@ export default async function CategoryDetailPage({
   params: Promise<{ category: string }>;
   searchParams: Promise<{ page?: string }>;
 }) {
-  const { category } = await params;
+  const category = decodeName((await params).category);
   const { page: pageParam } = await searchParams;
 
   const lang = 'es' as const;
@@ -289,7 +280,7 @@ export default async function CategoryDetailPage({
   const displayDesc = getCategoryDesc(category, 'desc_es');
   const displayIcon = getCategoryIcon(category);
 
-  const currentPage = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+  const currentPage = pageNumber(pageParam);
   const data = await fetchLawsByCategory(category, currentPage);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
@@ -303,7 +294,7 @@ export default async function CategoryDetailPage({
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${siteUrl}/` },
           { '@type': 'ListItem', position: 2, name: 'Categorias', item: `${siteUrl}/categorias` },
-          { '@type': 'ListItem', position: 3, name: displayName, item: `${siteUrl}/categorias/${category}` },
+          { '@type': 'ListItem', position: 3, name: displayName, item: `${siteUrl}${categoryPath(category)}` },
         ],
       }} />
       {data && data.results.length > 0 && (
@@ -312,7 +303,7 @@ export default async function CategoryDetailPage({
           '@type': 'CollectionPage',
           name: `${displayName} — Tezca`,
           description: displayDesc,
-          url: `${siteUrl}/categorias/${category}`,
+          url: `${siteUrl}${categoryPath(category)}`,
           isPartOf: { '@type': 'WebSite', name: 'Tezca', url: siteUrl },
           mainEntity: {
             '@type': 'ItemList',
@@ -485,7 +476,7 @@ export default async function CategoryDetailPage({
               >
                 {currentPage > 1 && (
                   <Link
-                    href={`/categorias/${category}?page=${currentPage - 1}`}
+                    href={`${categoryPath(category)}?page=${currentPage - 1}`}
                     className="inline-flex items-center justify-center rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
                   >
                     &larr; {t.previous}
@@ -498,7 +489,7 @@ export default async function CategoryDetailPage({
 
                 {currentPage < totalPages && (
                   <Link
-                    href={`/categorias/${category}?page=${currentPage + 1}`}
+                    href={`${categoryPath(category)}?page=${currentPage + 1}`}
                     className="inline-flex items-center justify-center rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
                   >
                     {t.next} &rarr;

@@ -1,6 +1,6 @@
 /**
- * The 32 Mexican states: URL slugs (keys match the API's state slugs) and
- * display names with proper accents.
+ * The 32 Mexican states: the slug of each one's address, and its name as the API
+ * stores it, accents included (`/states/`, read 2027-01-02).
  *
  * Single source for the state pages (`app/estados/[state]`), their metadata
  * (`app/estados/[state]/layout.tsx`) and the sitemap (`app/sitemap.ts`), so a
@@ -43,7 +43,20 @@ export const STATE_DISPLAY_NAMES: Record<string, string> = {
 
 export const STATE_SLUGS: readonly string[] = Object.keys(STATE_DISPLAY_NAMES);
 
-export function getStateDisplayName(slug: string): string {
+const SLUG_BY_NAME = new Map(
+    Object.entries(STATE_DISPLAY_NAMES).flatMap(([slug, name]) => [[slug, slug], [name.toLowerCase(), slug]]),
+);
+
+/**
+ * The slug of a state named by its slug or by its name, or null when it is
+ * neither. `/estados/nuevo_leon` and `/estados/Nuevo%20León` are both in use.
+ */
+export function stateSlugOf(value: string): string | null {
+    return SLUG_BY_NAME.get(value.toLowerCase()) ?? null;
+}
+
+export function getStateDisplayName(value: string): string {
+    const slug = stateSlugOf(value) ?? value;
     return STATE_DISPLAY_NAMES[slug]
         ?? slug.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }

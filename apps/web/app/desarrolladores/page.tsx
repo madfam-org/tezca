@@ -9,6 +9,7 @@ import { DevApiCta } from '@/components/DevApiCta';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/desarrolladores' },
   title: 'Desarrolladores — Tezca API',
   description: 'Documentación para desarrolladores de la API de Tezca. Accede al universo legal mexicano de forma programática.',
 };

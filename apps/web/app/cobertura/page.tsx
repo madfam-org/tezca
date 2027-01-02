@@ -9,6 +9,7 @@ import { JsonLd } from '@/components/JsonLd';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/cobertura' },
   title: 'Cobertura de Datos — Tezca',
   description: 'Progreso de captura del universo jurídico mexicano. Consulta qué leyes tenemos y cuáles faltan.',
 };

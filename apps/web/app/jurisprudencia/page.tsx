@@ -35,6 +35,7 @@ const content = {
     noResults: 'No se encontraron resultados',
     noResultsHint: 'Intenta con otros términos de búsqueda o ajusta los filtros.',
     loading: 'Buscando...',
+    loadError: 'No se pudo cargar la jurisprudencia. Intenta de nuevo.',
     ponente: 'Ponente',
     epoca: 'Época',
     instancia: 'Instancia',
@@ -64,6 +65,7 @@ const content = {
     noResults: 'No results found',
     noResultsHint: 'Try different search terms or adjust your filters.',
     loading: 'Searching...',
+    loadError: 'Could not load case law. Please try again.',
     ponente: 'Reporting Justice',
     epoca: 'Epoch',
     instancia: 'Court',
@@ -93,6 +95,7 @@ const content = {
     noResults: 'Ahmo mottac',
     noResultsHint: 'Xicyēyeco occē tlahtōlli.',
     loading: 'Motēmoa...',
+    loadError: 'Ahmo hueliz motequihua tlanahuatilmachiyotl.',
     ponente: 'Tlahtōcāyōtl',
     epoca: 'Cāhuitl',
     instancia: 'Tēcpancalli',
@@ -141,11 +144,13 @@ export default function JurisprudenciaPage() {
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const handleSearch = async (page = 1) => {
     if (!query.trim()) return;
     setLoading(true);
     setHasSearched(true);
+    setFailed(false);
 
     const params = new URLSearchParams({ q: query, page: String(page), page_size: '20' });
     if (tipo) params.set('tipo', tipo);
@@ -153,11 +158,11 @@ export default function JurisprudenciaPage() {
 
     try {
       const res = await fetch(`${API_BASE_URL}/judicial/search/?${params}`);
-      if (res.ok) {
-        setResults(await res.json());
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setResults(await res.json());
     } catch {
-      // silent fail
+      setResults(null);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -246,6 +251,10 @@ export default function JurisprudenciaPage() {
             </select>
           </div>
         </div>
+
+        {failed && (
+          <p role="alert" className="py-8 text-center text-destructive">{t.loadError}</p>
+        )}
 
         {/* Results */}
         {hasSearched && results && (

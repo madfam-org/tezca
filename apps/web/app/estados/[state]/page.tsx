@@ -7,7 +7,7 @@ import { Card, CardContent, Badge } from '@tezca/ui';
 import { api } from '@/lib/api';
 import { useLang, type Lang } from '@/components/providers/LanguageContext';
 import type { LawListItem } from '@tezca/lib';
-import { getStateDisplayName } from '@/lib/states';
+import { getStateDisplayName, stateSlugOf } from '@/lib/states';
 
 const PAGE_SIZE = 50;
 
@@ -82,7 +82,8 @@ export default function StateLawsPage() {
     const { lang } = useLang();
     const t = content[lang];
 
-    const stateSlug = decodeURIComponent(params.state);
+    const named = decodeURIComponent(params.state);
+    const stateSlug = stateSlugOf(named) ?? named;
     const stateName = getStateDisplayName(stateSlug);
     const currentPage = Number(searchParams.get('page')) || 1;
 
@@ -98,7 +99,8 @@ export default function StateLawsPage() {
         setError(false);
         try {
             const data = await api.getLaws({
-                state: stateSlug,
+                // The API knows a state by its name: «nuevo_leon» finds nothing.
+                state: stateName,
                 page: currentPage,
                 page_size: PAGE_SIZE,
             });
@@ -109,7 +111,7 @@ export default function StateLawsPage() {
         } finally {
             setLoading(false);
         }
-    }, [stateSlug, currentPage]);
+    }, [stateName, currentPage]);
 
     useEffect(() => {
         fetchLaws();

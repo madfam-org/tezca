@@ -3,6 +3,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { OG_CARD } from '@/lib/og-card';
 
 export const metadata: Metadata = {
+    alternates: { canonical: '/busqueda' },
     title: 'Buscar Leyes — Tezca',
     description: 'Busca entre 11,900+ leyes mexicanas federales, estatales y municipales. Resultados con texto resaltado y filtros por jurisdiccion, categoria y estado.',
     openGraph: {

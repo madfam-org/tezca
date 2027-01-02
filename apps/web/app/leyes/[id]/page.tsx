@@ -107,6 +107,8 @@ export async function generateMetadata({
 
     if (lookup.kind === 'unknown') {
         return {
+            // Declared here, or the page would take the catalogue's title.
+            title: 'Tezca — El Espejo de la Ley',
             alternates,
             openGraph: {
                 title: 'Tezca — El Espejo de la Ley',

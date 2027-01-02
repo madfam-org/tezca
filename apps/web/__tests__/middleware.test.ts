@@ -19,6 +19,7 @@ vi.mock('@janua/nextjs/middleware', () => ({
 }));
 
 import middleware, { config } from '@/middleware';
+import { resetCategoryList } from '@/lib/categories';
 import { resetLawHeads } from '@/lib/law-heads';
 import { LAW_NOT_FOUND_PATH } from '@/lib/law-route';
 
@@ -111,5 +112,53 @@ describe('middleware: a law that does not exist', () => {
     expect(pattern.test('/leyes/cpeum')).toBe(true);
     expect(pattern.test('/_next/static/chunk.js')).toBe(false);
     expect(pattern.test('/favicon.ico')).toBe(false);
+  });
+});
+
+describe('middleware: a state or category that does not exist', () => {
+  const stubCategories = (answer: () => Response) => {
+    const fetchMock = vi.fn(async () => answer());
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+  const statusOf = async (path: string) => {
+    const response = await middleware(request(path));
+    return (response as unknown) === 'went-on' ? 'went-on' : (response as Response).status;
+  };
+
+  beforeEach(() => {
+    resetCategoryList();
+    janua.handler.mockReset();
+    janua.handler.mockResolvedValue('went-on');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('knows a state by its slug and by its name, and asks nobody', async () => {
+    const fetchMock = stubCategories(() => Response.json([]));
+    expect(await statusOf('/estados')).toBe('went-on');
+    expect(await statusOf('/estados/nuevo_leon')).toBe('went-on');
+    expect(await statusOf(`/estados/${encodeURIComponent('Nuevo León')}`)).toBe('went-on');
+    expect(await statusOf('/estados/atlantida')).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('lets through the seven areas and the categories of the API, and no other', async () => {
+    const fetchMock = stubCategories(() => Response.json([{ category: 'reglamento' }]));
+    expect(await statusOf('/categorias')).toBe('went-on');
+    expect(await statusOf('/categorias/laboral')).toBe('went-on');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await statusOf('/categorias/reglamento')).toBe('went-on');
+    expect(await statusOf(`/categorias/${encodeURIComponent('Leyes Generales')}`)).toBe(404);
+    expect(await statusOf('/categorias/constructor')).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('never answers 404 for a category when the list cannot be read', async () => {
+    const fetchMock = stubCategories(() => new Response('', { status: 429 }));
+    expect(await statusOf('/categorias/reglamento')).toBe('went-on');
+    expect(await statusOf('/categorias/otra')).toBe('went-on');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

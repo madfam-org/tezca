@@ -8,6 +8,7 @@ import { JsonLd } from '@/components/JsonLd';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/contribuir' },
   title: 'Contribuir — Tezca',
   description: 'Contribuye a Tezca: ayuda a completar el acervo legislativo mexicano con tu experiencia o datos.',
 };

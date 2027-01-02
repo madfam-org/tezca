@@ -126,17 +126,6 @@ export function LawHeader({ law, version, onlyVersion = false }: LawHeaderProps)
                             <span className="hidden sm:inline">{t.compare}</span>
                         </Link>
 
-                        {version.xml_file && (
-                            <a
-                                href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/media/xml/${version.xml_file}`}
-                                download
-                                className="inline-flex items-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
-                            >
-                                <span className="font-bold">XML</span>
-                                <span className="hidden sm:inline">Akoma Ntoso</span>
-                            </a>
-                        )}
-
                         {version.dof_url && (
                             <a
                                 href={version.dof_url}

@@ -8,6 +8,7 @@ import { JsonLd } from '@/components/JsonLd';
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tezca.mx';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/convocatoria' },
   title: 'Convocatoria Institucional — Tezca',
   description: 'Invitación a instituciones públicas, universidades y colegios de abogados para colaborar en la digitalización del marco jurídico mexicano.',
 };
