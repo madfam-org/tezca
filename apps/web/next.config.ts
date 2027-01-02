@@ -11,10 +11,18 @@ const SELVA_FRAME_ANCESTORS =
   "frame-ancestors 'self' https://selva.town https://*.selva.town https://*.madfam.io";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   output: process.env.NEXT_BUILD_STANDALONE === 'false' ? undefined : "standalone",
   transpilePackages: ['@tezca/ui', '@tezca/lib', '@janua/ui', '@janua/nextjs'],
   async redirects() {
     return [
+      // One address per page: www served a full copy of the site.
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.tezca.mx' }],
+        destination: 'https://tezca.mx/:path*',
+        permanent: true,
+      },
       { source: '/laws/:path*', destination: '/leyes/:path*', permanent: true },
       { source: '/search', destination: '/busqueda', permanent: true },
       { source: '/compare', destination: '/comparar', permanent: true },
@@ -27,6 +35,10 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: SELVA_FRAME_ANCESTORS },
+          // This host only: each subdomain sends its own.
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
     ];

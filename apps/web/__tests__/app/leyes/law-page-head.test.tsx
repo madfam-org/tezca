@@ -103,7 +103,8 @@ describe('app/leyes/[id] head', () => {
     const meta = await generateMetadata(params('cpeum'));
 
     expect(JSON.stringify(meta)).not.toMatch(/no encontrada/i);
-    expect(meta.title).toBeUndefined(); // the site's own title, from the root layout
+    // The site's own title. Undeclared, it would be the catalogue's, «Leyes — Tezca».
+    expect(meta.title).toBe('Tezca — El Espejo de la Ley');
     expect(meta.alternates?.canonical).toBe('https://tezca.mx/leyes/cpeum');
     expect(meta.openGraph).toMatchObject({ url: 'https://tezca.mx/leyes/cpeum' });
   });

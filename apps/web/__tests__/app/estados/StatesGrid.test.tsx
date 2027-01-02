@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeLangMock, langState } from '../../helpers/lang-mock';
 
@@ -62,6 +62,23 @@ describe('StatesGrid', () => {
         render(<StatesGrid />);
         await waitFor(() => screen.getByText(/No se pudieron cargar/i));
         expect(screen.getByText(/Reintentar/i)).toBeInTheDocument();
+    });
+
+    it('says so when the list takes too long, and not only when it fails', async () => {
+        vi.useFakeTimers();
+        mockGetStates.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }));
+        render(<StatesGrid />);
+        await act(() => vi.advanceTimersByTimeAsync(10_000));
+        expect(screen.getByText(/No se pudieron cargar/i)).toBeInTheDocument();
+    });
+
+    it('links each state to its one address', async () => {
+        mockGetStates.mockResolvedValue({ states: ['Nuevo León'] });
+        render(<StatesGrid />);
+        const name = await screen.findByText('Nuevo León');
+        expect(name.closest('a')).toHaveAttribute('href', '/estados/nuevo_leon');
     });
 
     it('Retry button re-invokes the API', async () => {

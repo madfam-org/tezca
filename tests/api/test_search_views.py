@@ -261,28 +261,48 @@ class TestSearchViewFilters:
         query_str = str(body)
         assert "federal" in query_str
 
+    @pytest.mark.parametrize(
+        ("asked", "stored"),
+        [
+            ("Jalisco", "Jalisco"),
+            ("jalisco", "Jalisco"),
+            ("Yucatán", "Yucatán"),
+            ("yucatan", "Yucatán"),
+            ("ciudad_de_mexico", "Ciudad de México"),
+            ("Atlantis", "Atlantis"),
+        ],
+    )
     @patch("apps.api.search_views.es_client")
-    def test_filter_by_state(self, mock_es):
-        """Passing state=colima adds prefix filter on law_id."""
+    def test_filter_by_state(self, mock_es, asked, stored):
+        """A state is looked for under the name that the index stores."""
         mock_es.ping.return_value = True
-        mock_es.search.return_value = _build_es_response(
-            [],
-            total=0,
-            aggregations={
-                "by_tier": {"buckets": []},
-                "by_category": {"buckets": []},
-                "by_status": {"buckets": []},
-                "by_law_type": {"buckets": []},
-                "by_state": {"buckets": []},
-            },
-        )
+        mock_es.search.return_value = _build_es_response([], total=0)
 
-        url = reverse("search")
-        self.client.get(url, {"q": "civil", "state": "Colima"})
+        self.client.get(reverse("search"), {"q": "agua", "state": asked})
 
-        body = _extract_es_kwargs(mock_es.search)
-        query_str = str(body)
-        assert "colima_" in query_str
+        query = str(_extract_es_kwargs(mock_es.search))
+        assert str({"term": {"state": stored}}) in query
+        assert "law_id" not in query
+
+    @pytest.mark.parametrize(
+        ("asked", "stored"),
+        [
+            ("laboral", "labor"),
+            ("Constitucional", "constitutional"),
+            ("labor", "labor"),
+            ("ley", "ley"),
+        ],
+    )
+    @patch("apps.api.search_views.es_client")
+    def test_filter_by_category_in_spanish(self, mock_es, asked, stored):
+        """The Spanish names that the site sent find the stored category."""
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response([], total=0)
+
+        self.client.get(reverse("search"), {"q": "agua", "category": asked})
+
+        query = str(_extract_es_kwargs(mock_es.search))
+        assert str({"term": {"category": stored}}) in query
 
     @patch("apps.api.search_views.es_client")
     def test_filter_by_category(self, mock_es):
@@ -522,6 +542,32 @@ class TestSearchViewPagination:
         data = response.json()
         assert data["page_size"] == 25
         assert data["max_page_size"] == 25
+
+    @patch("apps.api.search_views.es_client")
+    def test_a_page_past_the_window_is_refused_with_a_reason(self, mock_es):
+        """Elasticsearch reads 10,000 results. Past them the API answered 500."""
+        mock_es.ping.return_value = True
+
+        res = self.client.get(
+            reverse("search"), {"q": "ley", "page": 401, "page_size": 25}
+        )
+
+        assert res.status_code == 400
+        assert "10,000" in res.data["error"]
+        mock_es.search.assert_not_called()
+
+    @patch("apps.api.search_views.es_client")
+    def test_the_last_page_stops_at_the_window(self, mock_es):
+        mock_es.ping.return_value = True
+        mock_es.search.return_value = _build_es_response([], total=10_000)
+
+        res = self.client.get(
+            reverse("search"), {"q": "ley", "page": 417, "page_size": 24}
+        )
+
+        assert res.status_code == 200
+        body = _extract_es_kwargs(mock_es.search)
+        assert (body["from"], body["size"]) == (9_984, 16)
 
     @patch("apps.api.search_views.es_client")
     def test_negative_page_defaults_to_1(self, mock_es):

@@ -168,7 +168,11 @@ SEARCH_PARAMETERS = [
         "jurisdiction", str, description="Comma-separated: federal,state,municipal"
     ),
     OpenApiParameter("category", str, description="Law category filter"),
-    OpenApiParameter("state", str, description="State name filter"),
+    OpenApiParameter(
+        "state",
+        str,
+        description="State name filter. Municipal laws are stored without their state",
+    ),
     OpenApiParameter("municipality", str, description="Municipality name filter"),
     OpenApiParameter(
         "status",
@@ -196,7 +200,11 @@ SEARCH_PARAMETERS = [
         description="Filter by law type",
         enum=["all", "legislative", "non_legislative"],
     ),
-    OpenApiParameter("page", int, description="Page number (default: 1)"),
+    OpenApiParameter(
+        "page",
+        int,
+        description="Page number (default: 1). Only the first 10,000 results can be read",
+    ),
     OpenApiParameter("page_size", int, description="Results per page (default: 10)"),
 ]
 

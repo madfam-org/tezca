@@ -80,7 +80,7 @@ export function CommandSearchTrigger() {
                 aria-label={t.placeholder}
             >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{t.placeholder}</span>
+                <span className="hidden whitespace-nowrap lg:inline xl:hidden">{t.placeholder}</span>
                 <kbd className="hidden lg:inline-flex h-5 items-center gap-0.5 rounded border border-border bg-background px-1.5 font-mono text-xs font-medium text-muted-foreground">
                     <span className="text-xs">&#8984;</span>K
                 </kbd>

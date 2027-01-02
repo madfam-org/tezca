@@ -9,6 +9,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { getAuthToken } from '@/lib/auth-token';
 import { getFeatureLabel } from '@/lib/feature-labels';
 import { trackEvent } from '@/lib/analytics/posthog';
+import { FormNotice } from '@/components/privacy/FormNotice';
 
 type InterestGateVariant = 'inline' | 'overlay' | 'card' | 'toast';
 
@@ -302,6 +303,7 @@ export function InterestGate({
                         ) : null}
                         {t.tellMoreSubmit}
                     </Button>
+                    <FormNotice kind="interest" />
                 </form>
             ) : (
                 <button
@@ -352,6 +354,7 @@ export function InterestGate({
                                         {submitButton}
                                     </form>
                                 )}
+                                {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                                 {state === 'error' && (
                                     <p className="text-xs text-destructive mt-1">{t.error}</p>
                                 )}
@@ -373,7 +376,7 @@ export function InterestGate({
     if (variant === 'inline') {
         return (
             <div className={`rounded-lg border border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 p-4 ${className}`}>
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
                     <Bell className="h-4 w-4 text-primary shrink-0" />
                     <Badge variant="outline" className="text-xs">{t.comingSoon}</Badge>
                     <span className="text-sm font-medium">{label}</span>
@@ -384,11 +387,12 @@ export function InterestGate({
                         {successMessage}
                     </div>
                 ) : (
-                    <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
+                    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 [&>input]:min-w-[min(100%,11rem)] [&>input]:flex-1">
                         {emailInput}
                         {submitButton}
                     </form>
                 )}
+                {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                 {state === 'error' && (
                     <p className="text-xs text-destructive mt-1">{t.error}</p>
                 )}
@@ -398,7 +402,7 @@ export function InterestGate({
 
     if (variant === 'card') {
         return (
-            <Card className={`border-primary/20 overflow-hidden ${className}`}>
+            <Card className={`relative border-primary/20 overflow-hidden ${className}`}>
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 pointer-events-none" />
                 <CardContent className="relative p-6 sm:p-8 text-center">
                     <div className="mx-auto rounded-full bg-primary/10 p-3 w-fit mb-4">
@@ -437,6 +441,7 @@ export function InterestGate({
                             {submitButton}
                         </form>
                     )}
+                    {!isComplete && <FormNotice kind="interest" className="mx-auto mt-4 max-w-sm" />}
                     {state === 'error' && (
                         <p className="text-xs text-destructive mt-2">{t.error}</p>
                     )}
@@ -473,6 +478,7 @@ export function InterestGate({
                             {submitButton}
                         </form>
                     )}
+                    {!isComplete && <FormNotice kind="interest" className="mt-3" />}
                     {state === 'error' && (
                         <p className="text-xs text-destructive mt-1">{t.error}</p>
                     )}

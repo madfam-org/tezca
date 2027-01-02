@@ -1,13 +1,27 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createJanuaMiddleware } from '@janua/nextjs/middleware';
+import { categoryExists } from '@/lib/categories';
 import { INTERNAL_API_URL } from '@/lib/config';
 import { lookupLawHead } from '@/lib/law-heads';
-import { LAW_NOT_FOUND_PATH, lawIdOfPath } from '@/lib/law-route';
+import { LAW_NOT_FOUND_PATH, lawIdOfPath, nameUnder } from '@/lib/law-route';
+import { stateSlugOf } from '@/lib/states';
 
 const janua = createJanuaMiddleware({
   jwtSecret: process.env.JANUA_SECRET_KEY || '',
   publicRoutes: ['/*'], // Everything is public — Tezca is an open-access site
 });
+
+/** Whether a path names a law, state or category that is known not to exist. */
+async function namesNothing(pathname: string): Promise<boolean> {
+  const lawId = lawIdOfPath(pathname);
+  if (lawId !== null) return (await lookupLawHead(INTERNAL_API_URL, lawId)).kind === 'missing';
+
+  const state = nameUnder('/estados', pathname);
+  if (state !== null) return stateSlugOf(state) === null;
+
+  const category = nameUnder('/categorias', pathname);
+  return category !== null && (await categoryExists(INTERNAL_API_URL, category)) === false;
+}
 
 /**
  * A law that does not exist answers HTTP 404, decided HERE, before any page
@@ -31,15 +45,14 @@ const janua = createJanuaMiddleware({
  *
  * A law ingested after the inventory was read is not in it; `lookupLawHead`
  * then asks the API for that one law, so it is found and not answered 404.
+ *
+ * States and categories follow the same rule. The 32 states are known here; a
+ * category is looked up in the API's list, and passes when it cannot be read.
  */
 export default async function middleware(request: NextRequest) {
   if (request.method === 'GET' || request.method === 'HEAD') {
-    const lawId = lawIdOfPath(request.nextUrl.pathname);
-    if (lawId !== null) {
-      const lookup = await lookupLawHead(INTERNAL_API_URL, lawId);
-      if (lookup.kind === 'missing') {
-        return NextResponse.rewrite(new URL(LAW_NOT_FOUND_PATH, request.url), { status: 404 });
-      }
+    if (await namesNothing(request.nextUrl.pathname)) {
+      return NextResponse.rewrite(new URL(LAW_NOT_FOUND_PATH, request.url), { status: 404 });
     }
   }
   return janua(request);

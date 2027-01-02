@@ -10,9 +10,11 @@ Covers:
   - wait(): returns wait time
 """
 
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.cache.backends.locmem import LocMemCache
 from rest_framework.test import APIRequestFactory
 
 from apps.api.tier_throttles import TieredRateThrottle, _get_client_ip
@@ -238,7 +240,7 @@ class TestCheckAndIncrement:
         result = self.throttle._check_and_increment("test:key", 10, 60)
 
         assert result is True
-        mock_cache.set.assert_called_once_with("test:key", 1, 60)
+        mock_cache.set.assert_any_call("test:key", 1, 60)
 
     @patch("apps.api.tier_throttles.cache")
     def test_within_limit_allowed(self, mock_cache):
@@ -295,6 +297,75 @@ class TestWait:
         assert throttle.wait() == 0
 
 
+class TestWaitIsWhatIsLeft:
+    """The wait a limited reader is told, with a cache that keeps its keys.
+
+    The suite's own cache stores nothing, and a mocked one hid the fault: it had
+    a ``ttl`` that Django's does not.
+    """
+
+    ADDRESS = "192.0.2.77"
+
+    @pytest.fixture(autouse=True)
+    def _cache_that_keeps(self):
+        self.cache = LocMemCache("throttle-wait", {})
+        self.cache.clear()
+        self.throttle = TieredRateThrottle()
+        self.request = APIRequestFactory().get("/", REMOTE_ADDR=self.ADDRESS)
+        with patch("apps.api.tier_throttles.cache", self.cache):
+            yield
+        self.cache.clear()
+
+    def _use_the_minute(self, clock):
+        clock.time.return_value = 1_000.0
+        for _ in range(10):
+            assert self.throttle.allow_request(self.request, None) is True
+
+    @patch("apps.api.tier_throttles.time")
+    def test_the_wait_shrinks_as_the_minute_passes(self, clock):
+        self._use_the_minute(clock)
+
+        clock.time.return_value = 1_018.5
+        assert self.throttle.allow_request(self.request, None) is False
+        assert self.throttle.wait() == 42
+
+    @patch("apps.api.tier_throttles.time")
+    def test_the_wait_is_never_less_than_a_second(self, clock):
+        self._use_the_minute(clock)
+
+        clock.time.return_value = 1_060.0
+        assert self.throttle.allow_request(self.request, None) is False
+        assert self.throttle.wait() == 1
+
+    @patch("apps.api.tier_throttles.time")
+    def test_the_hour_has_its_own_wait(self, clock):
+        clock.time.return_value = 1_000.0
+        hour = f"tezca:throttle:ip:{self.ADDRESS}:hr"
+        self.cache.set(hour, 100, 3600)
+        self.cache.set(f"{hour}:until", 1_000.0 + 900, 3600)
+
+        assert self.throttle.allow_request(self.request, None) is False
+        assert self.throttle.wait() == 900
+
+    def test_a_window_with_no_end_stored_is_told_whole(self):
+        """Counters set before the end was stored."""
+        self.cache.set(f"tezca:throttle:ip:{self.ADDRESS}:min", 10, 60)
+
+        assert self.throttle.allow_request(self.request, None) is False
+        assert self.throttle.wait() == 60
+
+
+class TestTheSiteCanReadTheWait:
+    """A browser shows a page only the response headers that the API exposes."""
+
+    def test_retry_after_is_exposed(self, client, settings):
+        origin = settings.CORS_ALLOWED_ORIGINS[0]
+        response = client.get("/api/v1/search/", headers={"origin": origin})
+
+        assert response["Access-Control-Allow-Origin"] == origin
+        assert "Retry-After" in response["Access-Control-Expose-Headers"]
+
+
 class TestAllowRequestIntegration:
     """Integration tests for the full allow_request flow with mocked cache."""
 
@@ -335,7 +406,7 @@ class TestAllowRequestIntegration:
         """Request over per-minute limit returns False."""
         # First incr (minute check) returns over-limit
         mock_cache.incr.return_value = 11
-        mock_cache.ttl.return_value = 30  # mock TTL for _get_wait
+        mock_cache.get.return_value = time.time() + 30  # when the window ends
 
         request = self.factory.get("/")
         request.user = MagicMock(is_authenticated=False)
@@ -355,7 +426,7 @@ class TestAllowRequestIntegration:
             101,
         ]  # 5 < 10 (minute ok), 101 > 100 (hour denied)
 
-        mock_cache.ttl.return_value = 30  # mock TTL for _get_wait
+        mock_cache.get.return_value = time.time() + 30  # when the window ends
         request = self.factory.get("/")
         request.user = MagicMock(is_authenticated=False)
         request.META["REMOTE_ADDR"] = "192.0.2.201"

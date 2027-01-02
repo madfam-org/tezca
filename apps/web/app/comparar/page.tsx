@@ -6,6 +6,7 @@ import { OG_CARD } from '@/lib/og-card';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
+    alternates: { canonical: '/comparar' },
     title: 'Comparación Estructural — Tezca',
     description: 'Compara la estructura y artículos de dos leyes mexicanas lado a lado con resaltado de artículos en común.',
     openGraph: {

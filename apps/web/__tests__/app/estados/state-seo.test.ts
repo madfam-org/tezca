@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { STATE_SLUGS, getStateSeo } from '@/lib/states';
+import { STATE_SLUGS, getStateDisplayName, getStateSeo, stateSlugOf } from '@/lib/states';
 import { generateMetadata } from '@/app/estados/[state]/layout';
 
 const ROOT_TITLE = 'Tezca — El Espejo de la Ley';
@@ -27,6 +27,17 @@ describe('state page SEO', () => {
         expect(meta.title).toBe('Leyes de Ciudad de México — Legislación estatal — Tezca');
         expect(meta.description).toContain('Ciudad de México');
         expect(meta.alternates?.canonical).toBe('https://tezca.mx/estados/ciudad_de_mexico');
+    });
+});
+
+describe('a state named by its name', () => {
+    it('is the same state as its slug, with its accents', async () => {
+        expect(stateSlugOf('Nuevo León')).toBe('nuevo_leon');
+        expect(stateSlugOf('Jalisco')).toBe('jalisco');
+        expect(stateSlugOf('atlantida')).toBeNull();
+        expect(getStateDisplayName('Nuevo León')).toBe('Nuevo León');
+        const meta = await generateMetadata({ params: Promise.resolve({ state: encodeURIComponent('Nuevo León') }) });
+        expect(meta.alternates?.canonical).toBe('https://tezca.mx/estados/nuevo_leon');
     });
 });
 

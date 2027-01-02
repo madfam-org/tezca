@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Badge, Button, Input } from "@tezca/ui";
 import { X, Filter, BookOpen } from 'lucide-react';
 import { api } from '@/lib/api';
+import { FILTER_TYPING_PAUSE_MS } from '@/lib/constants';
 import { useLang, type Lang } from '@/components/providers/LanguageContext';
 
 export interface SearchFilterState {
@@ -151,20 +152,20 @@ function getJurisdictions(lang: Lang) {
 
 function getCategories(lang: Lang) {
     const labels: Record<Lang, Record<string, string>> = {
-        es: { all: 'Todas las categor\u00edas', penal: 'Penal', mercantil: 'Mercantil', fiscal: 'Fiscal', laboral: 'Laboral', administrativo: 'Administrativo', constitucional: 'Constitucional' },
-        en: { all: 'All categories', penal: 'Criminal', mercantil: 'Commercial', fiscal: 'Tax', laboral: 'Labor', administrativo: 'Administrative', constitucional: 'Constitutional' },
-        nah: { all: 'Mochi tlamantli', penal: 'Tēīxnāmiquiliztli', mercantil: 'Tlanāmacaliztli', fiscal: 'Tequitl', laboral: 'Tequipanōliztli', administrativo: 'Tēuctlahtoāni', constitucional: 'Tenahuatilli' },
+        es: { all: 'Todas las categor\u00edas', criminal: 'Penal', commercial: 'Mercantil', fiscal: 'Fiscal', labor: 'Laboral', administrative: 'Administrativo', constitutional: 'Constitucional' },
+        en: { all: 'All categories', criminal: 'Criminal', commercial: 'Commercial', fiscal: 'Tax', labor: 'Labor', administrative: 'Administrative', constitutional: 'Constitutional' },
+        nah: { all: 'Mochi tlamantli', criminal: 'Tēīxnāmiquiliztli', commercial: 'Tlanāmacaliztli', fiscal: 'Tequitl', labor: 'Tequipanōliztli', administrative: 'Tēuctlahtoāni', constitutional: 'Tenahuatilli' },
     };
     const l = labels[lang];
     return [
         { value: 'all', label: l.all },
         { value: 'civil', label: 'Civil' },
-        { value: 'penal', label: l.penal },
-        { value: 'mercantil', label: l.mercantil },
+        { value: 'criminal', label: l.criminal },
+        { value: 'commercial', label: l.commercial },
         { value: 'fiscal', label: l.fiscal },
-        { value: 'laboral', label: l.laboral },
-        { value: 'administrativo', label: l.administrativo },
-        { value: 'constitucional', label: l.constitucional },
+        { value: 'labor', label: l.labor },
+        { value: 'administrative', label: l.administrative },
+        { value: 'constitutional', label: l.constitutional },
     ];
 }
 
@@ -197,10 +198,54 @@ function getSortOptions(lang: Lang) {
     ];
 }
 
-function getFacetCount(facets: Record<string, FacetBucket[]> | undefined, facetKey: string, value: string): number | null {
+/**
+ * How many results a choice has, or null when the search did not look at it: with
+ * «Federal» chosen, the other levels have no count, which is not a count of zero.
+ */
+function getFacetCount(facets: Record<string, FacetBucket[]> | undefined, facetKey: string, value: string, chosen: string[]): number | null {
     if (!facets?.[facetKey]) return null;
+    if (chosen.length > 0 && !chosen.includes(value)) return null;
     const bucket = facets[facetKey].find(b => b.key === value);
     return bucket ? bucket.count : 0;
+}
+
+/** The one choice of a filter, or none when it is open. */
+function chosenIn(value?: string | null): string[] {
+    return value && value !== 'all' ? [value] : [];
+}
+
+interface TypedFilterProps {
+    id: string;
+    value: string;
+    placeholder: string;
+    onCommit: (value: string) => void;
+}
+
+/** A filter that is typed: it searches when the typing stops, not on every key. */
+function TypedFilter({ id, value, placeholder, onCommit }: TypedFilterProps) {
+    const [text, setText] = useState(value);
+    const [shownValue, setShownValue] = useState(value);
+    if (value !== shownValue) {
+        setShownValue(value);
+        setText(value);
+    }
+
+    useEffect(() => {
+        if (text === value) return;
+        const timer = setTimeout(() => onCommit(text), FILTER_TYPING_PAUSE_MS);
+        return () => clearTimeout(timer);
+    }, [text, value, onCommit]);
+
+    return (
+        <Input
+            id={id}
+            placeholder={placeholder}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && text !== value) onCommit(text); }}
+            className="h-8 text-sm"
+        />
+    );
 }
 
 export function SearchFilters({ filters, onFiltersChange, resultCount, facets }: SearchFiltersProps) {
@@ -215,9 +260,13 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
     const [states, setStates] = useState<string[]>([]);
     const [municipalities, setMunicipalities] = useState<{ municipality: string; state: string; count: number }[]>([]);
 
+    const showStateSelector = filters.jurisdiction.includes('state');
+
     useEffect(() => {
-        api.getStates().then(data => setStates(data.states)).catch(console.error);
-    }, []);
+        if (showStateSelector) {
+            api.getStates().then(data => setStates(data.states)).catch(console.error);
+        }
+    }, [showStateSelector]);
 
     const showMunicipalitySelector = filters.jurisdiction.includes('municipal');
 
@@ -269,7 +318,6 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
     };
 
     const activeCount = activeFilterCount();
-    const showStateSelector = filters.jurisdiction.includes('state');
 
     return (
         <Card className="mb-6" role="search" aria-label={t.filters}>
@@ -313,7 +361,10 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                     <Label className="mb-3 block text-sm font-medium">{t.jurisdiction}</Label>
                     <div className="flex flex-wrap gap-2">
                         {JURISDICTIONS.map((jurisdiction) => {
-                            const count = getFacetCount(facets, 'by_tier', jurisdiction.id);
+                            // Municipal laws are stored without their state, so a search by
+                            // state does not look at them.
+                            const unseen = jurisdiction.id === 'municipal' && chosenIn(filters.state).length > 0;
+                            const count = unseen ? null : getFacetCount(facets, 'by_tier', jurisdiction.id, filters.jurisdiction);
                             return (
                                 <Button
                                     key={jurisdiction.id}
@@ -326,7 +377,7 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                                     <span className="mr-1.5">{jurisdiction.icon}</span>
                                     {jurisdiction.name}
                                     {count !== null && (
-                                        <span className="ml-1.5 text-xs opacity-70">({count.toLocaleString()})</span>
+                                        <span className="ml-1.5 text-xs opacity-80">({count.toLocaleString()})</span>
                                     )}
                                 </Button>
                             );
@@ -404,7 +455,7 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                         </SelectTrigger>
                         <SelectContent>
                             {CATEGORIES.map((cat) => {
-                                const count = cat.value !== 'all' ? getFacetCount(facets, 'by_category', cat.value) : null;
+                                const count = cat.value !== 'all' ? getFacetCount(facets, 'by_category', cat.value, chosenIn(filters.category)) : null;
                                 return (
                                     <SelectItem key={cat.value} value={cat.value} className={count === 0 ? 'opacity-50' : ''}>
                                         {cat.label}{count !== null ? ` (${count.toLocaleString()})` : ''}
@@ -429,7 +480,7 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                         </SelectTrigger>
                         <SelectContent>
                             {STATUS_OPTIONS.map((opt) => {
-                                const count = opt.value !== 'all' ? getFacetCount(facets, 'by_status', opt.value) : null;
+                                const count = opt.value !== 'all' ? getFacetCount(facets, 'by_status', opt.value, chosenIn(filters.status)) : null;
                                 return (
                                     <SelectItem key={opt.value} value={opt.value} className={count === 0 ? 'opacity-50' : ''}>
                                         {opt.label}{count !== null ? ` (${count.toLocaleString()})` : ''}
@@ -455,7 +506,7 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                         <SelectContent>
                             <SelectItem value="all">{t.allTypes}</SelectItem>
                             {(['legislative', 'non_legislative'] as const).map((val) => {
-                                const count = getFacetCount(facets, 'by_law_type', val);
+                                const count = getFacetCount(facets, 'by_law_type', val, chosenIn(filters.law_type));
                                 const label = val === 'legislative' ? t.legislative : t.nonLegislative;
                                 return (
                                     <SelectItem key={val} value={val} className={count === 0 ? 'opacity-50' : ''}>
@@ -479,12 +530,11 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                             <Label htmlFor="title_filter" className="mb-2 block text-xs font-medium text-muted-foreground">
                                 {t.titleLabel}
                             </Label>
-                            <Input
+                            <TypedFilter
                                 id="title_filter"
                                 placeholder={t.titlePlaceholder}
                                 value={filters.title || ''}
-                                onChange={(e) => onFiltersChange({ ...filters, title: e.target.value })}
-                                className="h-8 text-sm"
+                                onCommit={(title) => onFiltersChange({ ...filters, title })}
                             />
                         </div>
 
@@ -492,12 +542,11 @@ export function SearchFilters({ filters, onFiltersChange, resultCount, facets }:
                             <Label htmlFor="chapter_filter" className="mb-2 block text-xs font-medium text-muted-foreground">
                                 {t.chapterLabel}
                             </Label>
-                            <Input
+                            <TypedFilter
                                 id="chapter_filter"
                                 placeholder={t.chapterPlaceholder}
                                 value={filters.chapter || ''}
-                                onChange={(e) => onFiltersChange({ ...filters, chapter: e.target.value })}
-                                className="h-8 text-sm"
+                                onCommit={(chapter) => onFiltersChange({ ...filters, chapter })}
                             />
                         </div>
                     </div>

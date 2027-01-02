@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { OG_CARD } from '@/lib/og-card';
 
 export const metadata: Metadata = {
+    alternates: { canonical: '/precios' },
     title: 'Planes y Precios — Tezca',
     description: 'Elige el plan ideal para acceder a la legislacion mexicana.',
     openGraph: {
