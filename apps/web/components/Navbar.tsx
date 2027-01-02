@@ -72,9 +72,17 @@ const NAV_LINKS = [
     { href: '/favoritos', key: 'favorites' as const },
 ];
 
+/**
+ * Where the menu opens out into one row. It needs about 1,200 pixels; the
+ * Náhuatl names need more than the row ever has, so there it stays folded.
+ */
+const OPENS_OUT = { flex: 'xl:flex', hidden: 'xl:hidden' };
+const STAYS_FOLDED = { flex: '', hidden: '' };
+
 export function Navbar() {
     const { lang } = useLang();
     const t = content[lang];
+    const wide = lang === 'nah' ? STAYS_FOLDED : OPENS_OUT;
     const pathname = usePathname();
     const isHome = pathname === '/';
     // Key mobile menu state to pathname — resets to false on navigation
@@ -111,14 +119,14 @@ export function Navbar() {
                         </Link>
 
                         {/* Desktop nav links */}
-                        <div className="hidden md:flex items-center gap-1">
+                        <div className={`hidden ${wide.flex} items-center`}>
                             {NAV_LINKS.map((link) => {
                                 const isActive = pathname === link.href;
                                 return (
                                     <Link
                                         key={link.href}
                                         href={link.href}
-                                        className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                                        className={`px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
                                             isActive
                                                 ? 'bg-primary/10 text-primary'
                                                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -142,7 +150,7 @@ export function Navbar() {
                                 <div className="flex items-center gap-1">
                                     <Link
                                         href="/cuenta"
-                                        className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                        className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                                     >
                                         <User className="h-4 w-4" aria-hidden="true" />
                                         <span>{t.account}</span>
@@ -153,13 +161,13 @@ export function Navbar() {
                             <SignedOut>
                                 <Link
                                     href="/precios"
-                                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                    className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                                 >
                                     {t.plans}
                                 </Link>
                                 <button
                                     onClick={() => setAuthModalOpen(true)}
-                                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                    className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                                     aria-label={t.signIn}
                                 >
                                     <LogIn className="h-4 w-4" aria-hidden="true" />
@@ -169,7 +177,7 @@ export function Navbar() {
                             <ModeToggle />
                             {/* Mobile hamburger */}
                             <button
-                                className="md:hidden p-2 rounded-md hover:bg-muted/50 transition-colors"
+                                className={`${wide.hidden} p-2 rounded-md hover:bg-muted/50 transition-colors`}
                                 onClick={() => setMobileOpen(!mobileOpen)}
                                 aria-label={mobileOpen ? t.closeMenu : t.openMenu}
                                 aria-expanded={mobileOpen}
@@ -186,7 +194,7 @@ export function Navbar() {
 
                 {/* Mobile slide panel */}
                 {mobileOpen && (
-                    <div className="md:hidden border-t border-border bg-background/95 backdrop-blur-lg animate-slide-down">
+                    <div className={`${wide.hidden} max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-border bg-background/95 backdrop-blur-lg animate-slide-down`}>
                         <div className="px-4 py-4 space-y-1">
                             {NAV_LINKS.map((link) => {
                                 const isActive = pathname === link.href;

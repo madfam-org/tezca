@@ -13,7 +13,7 @@ test.describe('Mobile experience', () => {
         await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
 
         // Nav links visible in mobile panel
-        const navPanel = page.locator('.md\\:hidden.border-t');
+        const navPanel = page.locator('.xl\\:hidden.border-t');
         await expect(navPanel).toBeVisible();
 
         // Close menu

@@ -257,14 +257,14 @@ export default async function CategoriesIndexPage({
       />
 
       {/* Hero */}
-      <div className="bg-primary text-primary-foreground">
+      <div className="title-band bg-primary text-primary-foreground">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
           <nav className="mb-6 text-sm" aria-label="Breadcrumb">
             <ol className="flex items-center gap-1.5">
               <li>
                 <Link
                   href="/"
-                  className="text-primary-foreground/70 hover:text-primary-foreground transition-colors"
+                  className="text-primary-foreground/80 hover:text-primary-foreground transition-colors"
                 >
                   {t.home}
                 </Link>
