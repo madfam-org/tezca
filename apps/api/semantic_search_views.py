@@ -13,6 +13,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .config import es_client
+from .key_subjects import article_filter
 from .law_dates import known_publication_date
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,10 @@ def semantic_search(request):
                 "status",
             ],
         }
+
+        key_filter = article_filter(request)
+        if key_filter:
+            body["knn"]["filter"] = key_filter
 
         response = es_client.search(index=INDEX_ARTICLES, body=body)
 

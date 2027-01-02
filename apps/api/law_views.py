@@ -23,6 +23,7 @@ from .article_order import (
 )
 from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP, law_status_filter
+from .key_subjects import law_filter
 from .law_dates import known_publication_date, laws_by_publication_date
 from .models import Law, LawVersion
 from .schema import (
@@ -153,6 +154,8 @@ class LawListView(APIView):
         qs = qs.order_by(ordering)
 
         # Filtering
+        qs = qs.filter(law_filter(request))
+
         tier = request.query_params.get("tier")
         if tier:
             qs = qs.filter(tier=tier)

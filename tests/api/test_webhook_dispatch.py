@@ -28,6 +28,7 @@ class TestSignalDispatch:
             hashed_key=hashed,
             name="Signal Test",
             owner_email="signal@example.com",
+            tier="institutional",
         )
         self.sub = WebhookSubscription.objects.create(
             api_key=self.api_key,
@@ -137,6 +138,7 @@ class TestDispatchFiltering:
             hashed_key=hashed,
             name="Filter Test",
             owner_email="filter@example.com",
+            tier="institutional",
         )
 
     @patch("apps.api.tasks.deliver_webhook.delay")
