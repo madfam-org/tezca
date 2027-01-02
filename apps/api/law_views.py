@@ -54,10 +54,8 @@ class LawDetailView(APIView):
         # 2. Get Versions
         versions = law.versions.all().order_by("-publication_date")
 
-        # 3. Extract state from official_id (for state laws)
-        state = None
-        if law.tier == "state" and "_" in law_id:
-            state = law_id.split("_")[0].replace("_", " ").title()
+        # 3. The state of a state law
+        state = law.state_name
 
         # 4. Get article count from Elasticsearch
         article_count = 0

@@ -29,14 +29,13 @@
 {\large \VAR{tier_label|latex_escape}
 \BLOCK{ if category } | \VAR{category|latex_escape}\BLOCK{ endif }
 \BLOCK{ if state } | \VAR{state|latex_escape}\BLOCK{ endif }}\\[0.3cm]
-\BLOCK{ if publication_date }
-{\normalsize Publicado: \VAR{publication_date|latex_escape}}\\[0.2cm]
-\BLOCK{ endif }
-\BLOCK{ if status and status != "vigente" }
+\BLOCK{ if status in ("abrogada", "derogada") }
 {\normalsize\color{red} Estado: \VAR{status|latex_escape|upper}}\\[0.2cm]
 \BLOCK{ endif }
 {\normalsize \VAR{article_count} artículos}
 \end{center}
+
+{\sloppy\noindent \VAR{notice|latex_escape}\par}
 
 \vspace{1cm}
 \noindent\rule{\textwidth}{0.4pt}
