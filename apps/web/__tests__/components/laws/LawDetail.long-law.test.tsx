@@ -1,5 +1,5 @@
 import type React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LawDetail } from '@/components/laws/LawDetail';
 import { LanguageProvider } from '@/components/providers/LanguageContext';
@@ -211,6 +211,20 @@ describe('a law of more than one page', { timeout: 20_000 }, () => {
         // At once and again on the next frame: on landing, and when it holds.
         expect(scrolled).toEqual(Array(scrolls).fill({ id: `article-${FAR}`, behavior: 'instant' }));
         vi.unstubAllGlobals();
+    });
+
+    it('scrolls nothing once the reader has left the page', async () => {
+        const frames: FrameRequestCallback[] = [];
+        const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+        await open(`#article-${FAR}`, <LawDetail lawId="lft" served={served()} />);
+        expect(scrolled).toHaveLength(1);
+
+        cleanup();
+        frames.forEach((run) => run(0));
+        frame.mockRestore();
+
+        expect(frames).not.toHaveLength(0);
+        expect(scrolled).toHaveLength(1);
     });
 
     it('leaves the first page\'s cross-references until the reader gets there', async () => {

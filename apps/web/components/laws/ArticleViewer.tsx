@@ -149,6 +149,7 @@ export function ArticleViewer({
         const growth = new ResizeObserver(() => { if (landedRef.current) holdLanding(); });
         growth.observe(document.body);
         return () => {
+            letGo();
             growth.disconnect();
             READER_MOVES.forEach((move) => window.removeEventListener(move, letGo, { capture: true }));
         };
