@@ -1,7 +1,8 @@
 // TypeScript types for API responses
 
 export interface LawVersion {
-    publication_date: string;
+    /** Null when the date is not known. */
+    publication_date: string | null;
     valid_from: string | null;
     valid_to?: string | null;
     dof_url: string | null;
@@ -50,7 +51,7 @@ export interface SearchResult {
     article: string;
     snippet: string;
     score: number;
-    date?: string;
+    date?: string | null;
     tier?: string | null;
     law_type?: string | null;
     status?: string | null;

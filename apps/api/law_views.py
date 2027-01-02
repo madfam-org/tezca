@@ -2,7 +2,8 @@ import json
 import logging
 import os
 
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q, Value
+from django.db.models.functions import NullIf
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import cache_page
 from drf_spectacular.utils import extend_schema
@@ -23,6 +24,7 @@ from .article_order import (
 )
 from .config import ES_HOST, INDEX_NAME, es_client
 from .constants import DOMAIN_MAP, law_status_filter
+from .law_dates import UNKNOWN_PUBLICATION_DATE, known_publication_date
 from .models import Law, LawVersion
 from .schema import (
     ErrorSchema,
@@ -96,7 +98,7 @@ class LawDetailView(APIView):
             "source_url": law.source_url,
             "versions": [
                 {
-                    "publication_date": v.publication_date,
+                    "publication_date": known_publication_date(v.publication_date),
                     "valid_from": v.valid_from,
                     "valid_to": v.valid_to,
                     "dof_url": v.dof_url,
@@ -141,11 +143,14 @@ class LawListView(APIView):
 
         # Sort param
         sort = request.query_params.get("sort", "name_asc")
+        published = NullIf(
+            F("versions__publication_date"), Value(UNKNOWN_PUBLICATION_DATE)
+        )
         sort_map = {
             "name_asc": "official_id",
             "name_desc": "-official_id",
-            "date_desc": "-versions__publication_date",
-            "date_asc": "versions__publication_date",
+            "date_desc": published.desc(nulls_last=True),
+            "date_asc": published.asc(nulls_last=True),
             "article_count": "-version_count",
         }
         ordering = sort_map.get(sort, "official_id")

@@ -20,6 +20,7 @@ from django.core.management.base import BaseCommand
 from django.db.models import Count
 from django.db.models.functions import Length
 
+from apps.api.law_dates import UNKNOWN_PUBLICATION_DATE as SENTINEL_DATE
 from apps.api.models import CrossReference, Law, LawVersion
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,6 @@ NAME_MAX = 500
 NAME_WARN_THRESHOLD = 490
 
 # Sentinel date used by ingestion scripts when no real date is available
-SENTINEL_DATE = datetime.date(2023, 1, 1)
 
 
 PASS = "pass"
