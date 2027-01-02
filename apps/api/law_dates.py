@@ -11,6 +11,9 @@ show it: pass the date through ``known_publication_date``.
 
 from datetime import date, datetime, timezone
 
+from django.db.models import F, Value
+from django.db.models.functions import NullIf
+
 UNKNOWN_PUBLICATION_DATE = date(2023, 1, 1)
 
 
@@ -48,6 +51,12 @@ def get_or_create_version(law, publication_date, defaults):
     return law.versions.get_or_create(
         publication_date=known or UNKNOWN_PUBLICATION_DATE, defaults=defaults
     )
+
+
+def laws_by_publication_date(order):
+    """``order_by`` of a ``Law`` query, ``asc`` or ``desc``, undated laws last."""
+    published = NullIf(F("versions__publication_date"), Value(UNKNOWN_PUBLICATION_DATE))
+    return getattr(published, order)(nulls_last=True)
 
 
 # ── Elasticsearch ────────────────────────────────────────────────────────
