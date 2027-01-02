@@ -7,9 +7,9 @@ them only on the owner's explicit word. None of them is a side effect of a merge
 The laws, one per row, are in
 [`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
 before any step. **All of them were repaired on 2027-01-01**, in two runs (see «Run of
-2027-01-01» below). **5,689 state laws were repaired on 2027-01-02** (see «Scan of
+2027-01-01» below). **5,694 state laws were repaired on 2027-01-02**, 5,689 and then 5 more (see «Scan of
 2027-01-02»); 642 more have the fault and were left alone, because their real numbers are
-right, and 44 are held. The municipal laws are **not repaired yet**: 181 have the fault (see
+right, and 39 are held. The municipal laws are **not repaired yet**: 181 have the fault (see
 «Measurement of 2027-01-01»); their repair is not decided.
 
 ## What is wrong
@@ -602,12 +602,15 @@ No deploy of the API began between the first write and the last.
 | Check of all | `tezca-sib-v0` to `v3` | 5,689 of 5,689 «same as the file»; identifiers 0; old runs not found 22,817 of 8,393,780 (0.27 %) |
 | Scan again, `KEEP=0` | `tezca-sib-rescan-0` to `5` | 29,802 laws: right 18,246 (12,557 before, plus the 5,689); left alone 642; whole text or no file 9,317; nothing to compare 1,549; not indexed 4; held 37 and 2; **repair 5** |
 
-**The 5 that the new scan lists as «repair»** were expected to be 0. The count of held laws
-went from 42 to 37, so they are read as five of the held laws that the rules now class as safe
-to repair. That reading is not proved, and their ids are not known, because a scan with
-`KEEP=0` prints no list. They were not in the repair's lists and were not touched, and the
-owner's approval did not cover the held laws. To name them, run the scan into a new folder
-and compare its list with `ops-staging/state-siblings-before/list-*.json`.
+**The 5 that the new scan listed as «repair»** were expected to be 0. They are read as five of
+the held laws, whose count went from 42 to 37, that the rules now class as safe to repair; why
+the rules changed their mind was not looked into. They were not in the first lists and the
+owner's first approval did not cover them. On his word of the same day («Repair them too») a
+scan with `KEEP=1` named them and saved its list and its copy in a new folder,
+`ops-staging/state-siblings-before-2/`, and the same tools repaired and checked them:
+`17_665`, `19_6137`, `19_6266`, `21_nl_11327` and `8_78158`. 5 written, 5 «same as the file»,
+identifiers 0, old runs not found 280 of 6,553 (4.3 %, against 0.27 % for the 5,689). Keep
+that folder too. 37 laws stay held for their text and 2 for ID numbers.
 
 **Not done:** the comparison of about 50 repaired laws with fresh originals, and the count of
 API errors with `tools/traffic.py`.
