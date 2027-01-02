@@ -11,11 +11,6 @@ vi.mock('@/lib/config', () => ({ MONETIZATION_ENABLED: true, API_BASE_URL: 'http
 vi.mock('@/components/providers/LanguageContext', () => ({
     useLang: () => ({ lang: 'es' as const, setLang: vi.fn() }),
 }));
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: vi.fn(),
-    identifyUser: vi.fn(),
-    resetUser: vi.fn(),
-}));
 
 import { AuthProvider } from '@/components/providers/AuthContext';
 import { renewSession } from '@/lib/session';

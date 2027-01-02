@@ -31,7 +31,7 @@ redirect and should not become the source of truth again.
 Legal/compliance data and side-effect rules:
 - Treat legal texts, legal analysis, annotations, search/index data, scraper/source catalogs, official-source URLs, API keys/scopes, admin user IDs, CRM webhook payloads, billing/checkout handoffs, Selva chat prompts, Elasticsearch indexes, MCP queries, and generated exports as sensitive legal/compliance data where applicable.
 - Treat scrapers/downloaders/ingestion/RMF/DOF jobs, quality backfills, cross-reference/domain classification, index rebuilds, exports, API key admin, webhook delivery, chat/LLM calls, DB migrations/seeds/resets, local docker stacks, MCP/SDK publish, and GitOps deploys as side-effectful. Run them only after an explicit operator request and the matching local guard environment variable.
-- Placeholder-only secrets belong in examples and docs: Janua, Dhanam, Selva, CRM webhook, Elasticsearch, database/Redis, npm/GitHub, Sentry/PostHog, R2/S3, and Tezca API keys/tokens.
+- Placeholder-only secrets belong in examples and docs: Janua, Dhanam, Selva, CRM webhook, Elasticsearch, database/Redis, npm/GitHub, Sentry, R2/S3, and Tezca API keys/tokens.
 - Local guard variables: `LOCAL_SERVICES=yes` for service stacks/dev servers, `LOCAL_DB=yes` for migrations/seeds, `LOCAL_DESTRUCTIVE=yes` for cleanup/reset flows, and `LOCAL_LEGAL_DATA_OPS=yes` for legal ingestion/indexing/export/webhook/chat/package-publish operations.
   access in docs or runbooks.
 
@@ -577,8 +577,6 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/api/middleware/tier_permissions.py` | `RequireTier` (rank-based), `RequireFeature` (feature-flag-based), `get_effective_tier()` (self-hosted cap) |
 | `apps/api/tiers.json` | Feature flags and limits per tier (loaded by tier_permissions) |
 | `apps/api/tier_throttles.py` | Rate limiting by tier (imports from tier_permissions) |
-| `apps/api/posthog_analytics.py` | PostHog telemetry — `init_posthog()`, `track()`, `identify()`, `get_distinct_id(request)`. No-op when `POSTHOG_API_KEY` is unset |
-| `apps/web/lib/analytics/posthog.ts` | Frontend PostHog — `initPostHog()`, `trackEvent()`, `identifyUser()`, `resetUser()`. No-op when `NEXT_PUBLIC_POSTHOG_KEY` is unset |
 | `apps/api/billing_views.py` | Dhanam billing webhook receiver: signature, response codes |
 | `apps/api/subscriptions.py` | What a paid plan does to a person's keys: proof, order, exits, the tier of a new key |
 | `apps/api/trial_views.py` | Trial start/status endpoints, duration constants from settings |
@@ -612,7 +610,7 @@ type Lang = 'es' | 'en' | 'nah';
 | `apps/web/components/providers/AuthContext.tsx` | Janua JWT auth state |
 | `apps/web/components/TierGate.tsx` | Tier-gating upgrade prompts (4 variants, i18n, countdown) |
 | `apps/web/components/InterestGate.tsx` | Pre-monetization interest-capture component (4 variants, email form, wishlist, i18n). Shown when `MONETIZATION_ENABLED=false`. Fires `funnel.premium_interest` for `early_access` feature |
-| `apps/web/app/bienvenida/page.tsx` | UTM-aware landing page for social media traffic. Reads `utm_source/medium/campaign` params. Newsletter signup → CRM dispatch. Account CTA after subscription. PostHog `funnel.landing_viewed` + `funnel.newsletter_subscribed` are coded but not sent: no build passes `NEXT_PUBLIC_POSTHOG_KEY` (2026-11-26) |
+| `apps/web/app/bienvenida/page.tsx` | UTM-aware landing page for social media traffic. Reads `utm_campaign`. Newsletter signup → CRM dispatch. Account CTA after subscription. |
 | `apps/web/app/login/page.tsx` | Login/signup page — renders Janua SignIn/SignUp with redirect support |
 | `apps/web/app/cuenta/page.tsx` | Account page — profile card, quick links (bookmarks, notes, alerts, API keys), tier comparison |
 | `apps/web/app/cuenta/apikeys/page.tsx` | Self-serve API key management — list, create, copy secret, revoke. InterestGate for anon |
@@ -781,9 +779,8 @@ repository:
   `apps/web/app/sitemap.ts` fails silently ([README → Features](README.md#features),
   [`apps/web/README.md`](apps/web/README.md)). *Update 2026-11-27:* the
   sitemap now renders per request and reads the law list in-cluster (Key
-  Files → `apps/web/lib/sitemap-laws.ts`). No visitor analytics runs: the
-  PostHog client is a no-op because no build passes its key (Key Files →
-  `apps/web/app/bienvenida/page.tsx`).
+  Files → `apps/web/lib/sitemap-laws.ts`). The code
+  counts no visits.
 - **Prospecting.** Interest and newsletter events go to the CRM through
   `apps/api/crm_sync.py`, which no-ops while its webhook URL is unset.
 - **Conversion and sales.** Tier names and prices come from Dhanam's catalogue

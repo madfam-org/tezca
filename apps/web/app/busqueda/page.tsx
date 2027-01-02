@@ -13,7 +13,6 @@ import { SearchLimitNotice } from '@/components/SearchLimitNotice';
 import { LawStatusBadge } from '@/components/laws/LawStatusBadge';
 import { Pagination } from '@/components/Pagination';
 import { api, APIError } from '@/lib/api';
-import { trackEvent } from '@/lib/analytics/posthog';
 import { formatCalendarDate } from '@/lib/calendar-date';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -232,7 +231,6 @@ function SearchContent() {
             if (err instanceof APIError && err.status === 429) {
                 setRateLimitRetry(err.retryAfter ?? 300);
                 setOutcome('limited');
-                trackEvent('search.rate_limited', { tier, retry_after: err.retryAfter ?? 300 });
             } else {
                 setOutcome('failed');
             }
@@ -257,19 +255,15 @@ function SearchContent() {
     const handleSubmitQuery = (q: string) => {
         if (q.trim()) {
             if (!goTo(q, filters, 1)) void performSearch();
-            trackEvent('search.submitted', { query: q, filters });
         }
     };
 
     const handleFiltersChange = (newFilters: SearchFilterState) => {
-        if (goTo(query, newFilters, 1) && query.trim()) {
-            trackEvent('search.filtered', { query, changed_filter: Object.keys(newFilters).find(k => newFilters[k as keyof SearchFilterState] !== filters[k as keyof SearchFilterState]) });
-        }
+        goTo(query, newFilters, 1);
     };
 
     const handlePageChange = (page: number) => {
         goTo(query, filters, page);
-        trackEvent('search.paginated', { page, query });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 

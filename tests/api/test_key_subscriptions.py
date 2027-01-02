@@ -241,27 +241,6 @@ def test_a_purchase_ends_a_running_trial():
     assert key.trial_started_at == now  # still counts as used
 
 
-def test_only_an_event_that_changed_something_is_counted(two_people):
-    with patch("apps.api.billing_views.track") as track:
-        send(event("created", at=1))
-        send(event("created", at=1))
-        send(event("cancelled", at=2))
-        send(event("created", at=3))
-        send(event("created", at=4, ref="sub_2", buyer=None))
-    assert [call.args for call in track.call_args_list] == [
-        (
-            BUYER,
-            "tier.upgraded",
-            {"plan": "tezca_essentials", "new_tier": "essentials", "keys_updated": 1},
-        ),
-        (
-            BUYER,
-            "tier.downgraded",
-            {"previous_tier": "tezca_essentials", "keys_updated": 1},
-        ),
-    ]
-
-
 # ── Order, repetition, repurchase ───────────────────────────────────────
 
 

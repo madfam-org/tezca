@@ -6,12 +6,10 @@ import {
     useContext,
     useEffect,
     useMemo,
-    useRef,
     useState,
     useSyncExternalStore,
     type ReactNode,
 } from 'react';
-import { identifyUser, resetUser, trackEvent } from '@/lib/analytics/posthog';
 import { getAuthToken, readClaims } from '@/lib/auth-token';
 import { API_BASE_URL } from '@/lib/config';
 import { endSession, keepSessionFresh, onSessionChange, sessionStatus } from '@/lib/session';
@@ -71,8 +69,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => keepSessionFresh(), []);
 
     const handleSignOut = useCallback(() => {
-        trackEvent('auth.signed_out', {});
-        resetUser();
         void endSession().then((next) => window.location.assign(next));
     }, []);
 
@@ -118,14 +114,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             signOut: handleSignOut,
         };
     }, [token, status, trialState, handleSignOut]);
-
-    const prevAuthRef = useRef(false);
-    useEffect(() => {
-        if (state.isAuthenticated && !prevAuthRef.current && state.userId) {
-            identifyUser(state.userId, { email: state.email, name: state.name, tier: state.tier });
-        }
-        prevAuthRef.current = state.isAuthenticated;
-    }, [state.isAuthenticated, state.userId, state.email, state.name, state.tier]);
 
     return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

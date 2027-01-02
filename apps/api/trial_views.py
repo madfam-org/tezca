@@ -16,7 +16,6 @@ from rest_framework.response import Response
 
 from .middleware.tier_permissions import check_feature
 from .models import APIKey
-from .posthog_analytics import get_distinct_id, track
 
 logger = logging.getLogger(__name__)
 
@@ -80,8 +79,6 @@ def trial_start(request):
             "trial_cc_provided",
         ]
     )
-
-    track(get_distinct_id(request), "trial.started", {"plan": plan, "duration_days": 3})
 
     logger.info("Trial started: user=%s plan=%s", janua_user_id, plan)
     return Response(

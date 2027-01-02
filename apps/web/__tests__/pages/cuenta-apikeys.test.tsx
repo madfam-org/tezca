@@ -41,11 +41,6 @@ vi.mock('@/lib/auth-token', () => ({
     getAuthToken: () => 'fake-token',
 }));
 
-// Mock PostHog
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: vi.fn(),
-}));
-
 // Mock InterestGate
 vi.mock('@/components/InterestGate', () => ({
     InterestGate: ({ featureKey }: { featureKey: string }) => (

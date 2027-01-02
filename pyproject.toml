@@ -59,8 +59,6 @@ pytesseract = {version = "^0.3.10", optional = true}
 pdf2image = {version = "^1.16", optional = true}
 # Excel parsing for QR state scraper
 openpyxl = {version = "^3.1", optional = true}
-# Analytics
-posthog = {version = ">=3,<8", optional = true}
 idna = ">=3.15,<4"
 urllib3 = ">=2.8,<3"
 
@@ -71,8 +69,7 @@ pdf = ["weasyprint"]
 export = ["weasyprint", "python-docx", "ebooklib", "jinja2"]
 ocr = ["pytesseract", "pdf2image"]
 scraping = ["openpyxl"]
-analytics = ["posthog"]
-production = ["boto3", "sentry-sdk", "weasyprint", "python-docx", "ebooklib", "jinja2", "pytesseract", "pdf2image", "openpyxl", "posthog"]
+production = ["boto3", "sentry-sdk", "weasyprint", "python-docx", "ebooklib", "jinja2", "pytesseract", "pdf2image", "openpyxl"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0"  # ^8 had CVE-2025-71176; 9.0+ patched

@@ -31,12 +31,6 @@ vi.mock('@/components/providers/AuthContext', () => ({
     useAuth: () => mockUseAuth(),
 }));
 
-// Mock PostHog
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
-}));
-
 import LoginPage from '@/app/login/page';
 
 describe('LoginPage', () => {
@@ -106,17 +100,4 @@ describe('LoginPage', () => {
         expect(screen.getByRole('link', { name: 'Xicalaqui' })).toBeDefined();
     });
 
-    it('tracks login page viewed event', () => {
-        render(<LoginPage />);
-        expect(mockTrackEvent).toHaveBeenCalledWith('auth.login_page_viewed', { mode: 'signin' });
-    });
-
-    it('tracks auth.mode_switched when toggling to signup', () => {
-        render(<LoginPage />);
-        fireEvent.click(screen.getByText('\u00bfNo tienes cuenta? Reg\u00edstrate'));
-        expect(mockTrackEvent).toHaveBeenCalledWith('auth.mode_switched', {
-            from: 'signin',
-            to: 'signup',
-        });
-    });
 });

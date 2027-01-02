@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockAuth } from '../helpers/auth-mock';
 import { makeLangMock, langState } from '../helpers/lang-mock';
@@ -21,12 +21,6 @@ vi.mock('@/lib/billing', () => ({
 // Default: monetization enabled (tests original behavior)
 vi.mock('@/lib/config', () => ({
     MONETIZATION_ENABLED: true,
-}));
-
-// Mock PostHog
-const mockTrackEvent = vi.fn();
-vi.mock('@/lib/analytics/posthog', () => ({
-    trackEvent: (...args: any[]) => mockTrackEvent(...args),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -120,22 +114,4 @@ describe('ConversionBanner', () => {
         expect(screen.getByText('Tlaxtlahuilli ihuan patiyotl')).toBeDefined();
     });
 
-    it('tracks CTA click event', () => {
-        mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
-        render(<ConversionBanner />);
-        fireEvent.click(screen.getByText('Ver planes'));
-        expect(mockTrackEvent).toHaveBeenCalledWith('conversion_banner.cta_clicked', {
-            mode: 'pricing',
-            href: '/precios',
-        });
-    });
-
-    it('tracks conversion_banner.viewed on mount', () => {
-        mockUseAuth.mockReturnValue(mockAuth({ tier: 'anon' }));
-        render(<ConversionBanner />);
-        expect(mockTrackEvent).toHaveBeenCalledWith('conversion_banner.viewed', {
-            page: '/test-page',
-            mode: 'pricing',
-        });
-    });
 });

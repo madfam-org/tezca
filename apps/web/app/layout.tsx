@@ -64,7 +64,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Navbar } from "@/components/Navbar";
 import { ReadingProgressBar } from "@/components/ReadingProgressBar";
 import { BackToTop } from "@/components/BackToTop";
-import { PostHogProvider } from "@/components/PostHogProvider";
 import { PmfWidgetMount } from "@/components/pmf/PmfWidgetMount";
 import { EcosystemBannerClient } from "@/components/EcosystemBannerClient";
 import { Toaster } from "sonner";
@@ -96,21 +95,19 @@ export default function RootLayout({
               <AuthProvider>
                 <BookmarksProvider>
                   <ComparisonProvider>
-                    <PostHogProvider>
-                      <ReadingProgressBar />
-                      <Navbar />
-                      {/* No <Suspense> and no `loading.tsx` around every page: React sends what
-                          is inside one as a hidden block that a script reveals, so the text
-                          would be there and not visible. A page that reads the query string
-                          sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
-                      <main id="main-content" className="flex-1">{children}</main>
-                      <Footer />
-                      <ComparisonFloatingBar />
-                      <BackToTop />
-                      <Toaster theme="system" position="top-right" richColors />
-                      <PmfWidgetMount />
-                      <EcosystemBannerClient />
-                    </PostHogProvider>
+                    <ReadingProgressBar />
+                    <Navbar />
+                    {/* No <Suspense> and no `loading.tsx` around every page: React sends what
+                        is inside one as a hidden block that a script reveals, so the text
+                        would be there and not visible. A page that reads the query string
+                        sets its own boundary; CI checks both (`web-image-smoke.sh`). */}
+                    <main id="main-content" className="flex-1">{children}</main>
+                    <Footer />
+                    <ComparisonFloatingBar />
+                    <BackToTop />
+                    <Toaster theme="system" position="top-right" richColors />
+                    <PmfWidgetMount />
+                    <EcosystemBannerClient />
                   </ComparisonProvider>
                 </BookmarksProvider>
               </AuthProvider>

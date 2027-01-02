@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Scale, ArrowRight, Mail, BookOpen } from 'lucide-react';
@@ -8,7 +8,6 @@ import { Card, CardContent, Button } from '@tezca/ui';
 import { useLang } from '@/components/providers/LanguageContext';
 import { useAuth } from '@/components/providers/AuthContext';
 import { InterestGate } from '@/components/InterestGate';
-import { trackEvent } from '@/lib/analytics/posthog';
 import { FormNotice } from '@/components/privacy/FormNotice';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
@@ -109,8 +108,6 @@ function Bienvenida() {
     const searchParams = useSearchParams();
     const t = content[lang];
 
-    const utmSource = searchParams.get('utm_source') ?? '';
-    const utmMedium = searchParams.get('utm_medium') ?? '';
     const utmCampaign = searchParams.get('utm_campaign') ?? '';
 
     const domainLabel = utmCampaign ? DOMAIN_CONTENT[utmCampaign.toLowerCase()]?.[lang] : null;
@@ -118,15 +115,6 @@ function Bienvenida() {
     const [email, setEmail] = useState('');
     const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'already' | 'error'>('idle');
     const [showAccountCta, setShowAccountCta] = useState(false);
-
-    useEffect(() => {
-        trackEvent('funnel.landing_viewed', {
-            utm_source: utmSource,
-            utm_medium: utmMedium,
-            utm_campaign: utmCampaign,
-        });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- track once on mount
-    }, []);
 
     const handleNewsletterSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -150,10 +138,6 @@ function Bienvenida() {
                 setNewsletterStatus('success');
                 setShowAccountCta(true);
                 setEmail('');
-                trackEvent('funnel.newsletter_subscribed', {
-                    utm_source: utmSource,
-                    utm_campaign: utmCampaign,
-                });
             } else {
                 setNewsletterStatus('error');
             }

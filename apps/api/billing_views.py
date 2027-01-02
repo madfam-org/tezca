@@ -22,13 +22,7 @@ from rest_framework.decorators import (
 from rest_framework.response import Response
 
 from .models import APIKey
-from .posthog_analytics import track
-from .subscriptions import (
-    CANCELLED,
-    EventRefused,
-    apply_subscription_event,
-    concerns_tezca,
-)
+from .subscriptions import EventRefused, apply_subscription_event, concerns_tezca
 
 logger = logging.getLogger(__name__)
 
@@ -108,22 +102,6 @@ def _handle_product_event(envelope: dict) -> Response:
             {"status": "ignored", "event": event, "reason": outcome.ignored}
         )
 
-    if event == CANCELLED:
-        track(
-            outcome.person,
-            "tier.downgraded",
-            {"previous_tier": plan, "keys_updated": outcome.keys_updated},
-        )
-    else:
-        track(
-            outcome.person,
-            "tier.upgraded",
-            {
-                "plan": plan,
-                "new_tier": outcome.tier,
-                "keys_updated": outcome.keys_updated,
-            },
-        )
     return Response(
         {"status": "ok", "tier": outcome.tier, "keys_updated": outcome.keys_updated}
     )
@@ -197,7 +175,6 @@ def billing_webhook(request):
                 key.save(update_fields=["trial_cc_provided", "trial_ends_at"])
                 updated += 1
         logger.info("Trial CC provided: user=%s keys_updated=%d", user_id, updated)
-        track(user_id, "trial.cc_provided", {"keys_updated": updated})
         return Response({"status": "ok", "event": event, "keys_updated": updated})
 
     if not str(event).startswith("subscription."):

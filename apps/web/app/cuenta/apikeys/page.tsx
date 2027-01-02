@@ -8,7 +8,6 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { useLang } from '@/components/providers/LanguageContext';
 import { getAuthToken } from '@/lib/auth-token';
 import { InterestGate } from '@/components/InterestGate';
-import { trackEvent } from '@/lib/analytics/posthog';
 
 const content = {
     es: {
@@ -160,7 +159,6 @@ export default function ApiKeysPage() {
             const { key: _key, ...keyData } = res;
             setKeys((prev) => [keyData, ...prev]);
             setNewName('');
-            trackEvent('api_key.self_serve_created', { prefix: res.prefix });
         } catch (e: unknown) {
             const msg = e instanceof Error ? e.message : t.errorCreate;
             setError(msg);
@@ -175,7 +173,6 @@ export default function ApiKeysPage() {
             setKeys((prev) =>
                 prev.map((k) => (k.prefix === prefix ? { ...k, is_active: false } : k))
             );
-            trackEvent('api_key.self_serve_revoked', { prefix });
         } catch {
             // silent
         }
