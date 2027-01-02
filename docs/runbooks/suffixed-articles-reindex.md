@@ -7,10 +7,10 @@ them only on the owner's explicit word. None of them is a side effect of a merge
 The laws, one per row, are in
 [`suffixed-articles-reindex.csv`](./suffixed-articles-reindex.csv), as they were
 before any step. **All of them were repaired on 2027-01-01**, in two runs (see «Run of
-2027-01-01» below). The state and municipal laws are **not repaired yet**. 6,375 state laws
-have the fault: the list and the copy of 2027-01-02 are ready, and the owner approved the
-repair (see «Scan of 2027-01-02»). 181 municipal laws have it too (see «Measurement of
-2027-01-01»); their repair is not decided.
+2027-01-01» below). **5,689 state laws were repaired on 2027-01-02** (see «Scan of
+2027-01-02»); 642 more have the fault and were left alone, because their real numbers are
+right, and 44 are held. The municipal laws are **not repaired yet**: 181 have the fault (see
+«Measurement of 2027-01-01»); their repair is not decided.
 
 ## What is wrong
 
@@ -574,7 +574,7 @@ first, then index them.
 **The 2 with ID numbers** are `17_97054` (56) and `22_53063` (1). Today nobody sees them. Hide
 them in the stored file first, as was done with the seven laws of Morelos.
 
-### The repair (approved by the owner on 2027-01-02, not run yet)
+### The repair (approved by the owner on 2027-01-02, run the same day)
 
 No other load or indexing job may be running, and no deploy of the API may start meanwhile.
 
@@ -589,6 +589,28 @@ No other load or indexing job may be running, and no deploy of the API may start
 
 To go back, delete the documents of the law (`term` on `law_id`) and index those of the copy
 with their `_id`.
+
+### What the repair did (2027-01-02, 04:32 to 05:00 UTC)
+
+Run on the owner's «All three» and «Run all three», by the session that took the work over.
+No deploy of the API began between the first write and the last.
+
+| Step | Jobs | Result |
+|---|---|---|
+| First 50 | `tezca-sib-50`, then `tezca-sib-v50` | 50 written in 19 s, no failure; 50 «same as the file», identifiers 0; three opened on the site |
+| The rest | `tezca-sib-a0` to `a3` | 1,410, 1,410, 1,410 and 1,409 written, no failure, about 500 s each |
+| Check of all | `tezca-sib-v0` to `v3` | 5,689 of 5,689 «same as the file»; identifiers 0; old runs not found 22,817 of 8,393,780 (0.27 %) |
+| Scan again, `KEEP=0` | `tezca-sib-rescan-0` to `5` | 29,802 laws: right 18,246 (12,557 before, plus the 5,689); left alone 642; whole text or no file 9,317; nothing to compare 1,549; not indexed 4; held 37 and 2; **repair 5** |
+
+**The 5 that the new scan lists as «repair»** were expected to be 0. The count of held laws
+went from 42 to 37, so they are read as five of the held laws that the rules now class as safe
+to repair. That reading is not proved, and their ids are not known, because a scan with
+`KEEP=0` prints no list. They were not in the repair's lists and were not touched, and the
+owner's approval did not cover the held laws. To name them, run the scan into a new folder
+and compare its list with `ops-staging/state-siblings-before/list-*.json`.
+
+**Not done:** the comparison of about 50 repaired laws with fresh originals, and the count of
+API errors with `tools/traffic.py`.
 
 ## Going back
 
