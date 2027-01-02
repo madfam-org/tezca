@@ -12,7 +12,7 @@ const content = {
     es: {
         headline: 'Planes y precios',
         cta: 'Ver planes',
-        pills: ['Busqueda completa', '6 formatos de descarga', 'Acceso API'],
+        pills: ['Búsqueda completa', '6 formatos de descarga', 'Acceso API'],
     },
     en: {
         headline: 'Plans and pricing',

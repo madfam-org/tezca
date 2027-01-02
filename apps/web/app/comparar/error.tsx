@@ -8,7 +8,7 @@ export default function CompararError({ error, reset }: { error: Error & { diges
       error={error}
       reset={reset}
       messages={{
-        es: { title: 'Error al comparar leyes', message: 'No se pudo completar la comparacion. Intenta de nuevo.' },
+        es: { title: 'Error al comparar leyes', message: 'No se pudo completar la comparación. Intenta de nuevo.' },
         en: { title: 'Error comparing laws', message: 'Could not complete the comparison. Please try again.' },
         nah: { title: 'Tlahtlacolli tlanenehuiliztli', message: 'Ahmo hueliz motequihua tlanenehuiliztli.' },
       }}

@@ -8,12 +8,12 @@ export default function CategoryError({ error, reset }: { error: Error & { diges
       error={error}
       reset={reset}
       messages={{
-        es: { title: 'Error al cargar la categoria', message: 'No se pudo cargar esta categoria. Intenta de nuevo.' },
+        es: { title: 'Error al cargar la categoría', message: 'No se pudo cargar esta categoría. Intenta de nuevo.' },
         en: { title: 'Error loading category', message: 'Could not load this category. Please try again.' },
         nah: { title: 'Tlahtlacolli tlapepenilistli', message: 'Ahmo hueliz motequihua tlapepenilistli.' },
       }}
       fallbackHref="/categorias"
-      fallbackLabel={{ es: 'Ver categorias', en: 'View categories', nah: 'Xiquitta tlapepenilistli' }}
+      fallbackLabel={{ es: 'Ver categorías', en: 'View categories', nah: 'Xiquitta tlapepenilistli' }}
     />
   );
 }

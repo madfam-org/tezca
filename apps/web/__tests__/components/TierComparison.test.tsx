@@ -129,13 +129,13 @@ describe('TierComparison', () => {
         expect(rows.length).toBe(10);
         // Verify specific feature labels are present (using getAllByText since
         // they also appear in the mobile card section)
-        expect(screen.getAllByText('Resultados por pagina').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Resultados por página').length).toBeGreaterThanOrEqual(1);
         expect(screen.getAllByText('Descargar TXT').length).toBeGreaterThanOrEqual(1);
         expect(screen.getAllByText('Descargar PDF/JSON').length).toBeGreaterThanOrEqual(1);
         expect(screen.getAllByText('Acceso API').length).toBeGreaterThanOrEqual(1);
         expect(screen.getAllByText('Descarga masiva').length).toBeGreaterThanOrEqual(1);
         expect(screen.getAllByText('Webhooks').length).toBeGreaterThanOrEqual(1);
-        expect(screen.getAllByText('Analisis de busqueda').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText('Análisis de búsqueda').length).toBeGreaterThanOrEqual(1);
     });
 
     it('renders mobile stacked cards in full mode', () => {

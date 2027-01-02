@@ -30,7 +30,7 @@ const content = {
         ctaUpgrade: 'Mejora tu plan',
         perMonth: '/mes',
         features: {
-            search_results: 'Resultados por pagina',
+            search_results: 'Resultados por página',
             export_txt: 'Descargar TXT',
             export_pdf: 'Descargar PDF/JSON',
             export_latex: 'Descargar LaTeX',
@@ -38,7 +38,7 @@ const content = {
             api_access: 'Acceso API',
             bulk_download: 'Descarga masiva',
             webhooks: 'Webhooks',
-            analytics: 'Analisis de busqueda',
+            analytics: 'Análisis de búsqueda',
             graph_api: 'API de grafo',
         },
     },

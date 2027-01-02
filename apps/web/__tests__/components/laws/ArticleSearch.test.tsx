@@ -205,7 +205,7 @@ describe('ArticleSearch', () => {
         });
 
         // Click clear button
-        const clearBtn = screen.getByLabelText('Limpiar busqueda');
+        const clearBtn = screen.getByLabelText('Limpiar búsqueda');
         await act(async () => {
             await userEvent.click(clearBtn);
         });

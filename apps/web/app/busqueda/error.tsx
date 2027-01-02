@@ -8,7 +8,7 @@ export default function SearchError({ error, reset }: { error: Error & { digest?
       error={error}
       reset={reset}
       messages={{
-        es: { title: 'Error en la busqueda', message: 'No se pudo completar la busqueda. Intenta de nuevo.' },
+        es: { title: 'Error en la búsqueda', message: 'No se pudo completar la búsqueda. Intenta de nuevo.' },
         en: { title: 'Search error', message: 'Could not complete the search. Please try again.' },
         nah: { title: 'Tlahtlacolli tlatemoliztli', message: 'Ahmo hueliz motequihua tlatemoliztli.' },
       }}

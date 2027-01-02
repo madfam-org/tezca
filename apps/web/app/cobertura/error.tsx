@@ -8,7 +8,7 @@ export default function CoberturaError({ error, reset }: { error: Error & { dige
       error={error}
       reset={reset}
       messages={{
-        es: { title: 'Error al cargar cobertura', message: 'No se pudo cargar la informacion de cobertura. Intenta de nuevo.' },
+        es: { title: 'Error al cargar cobertura', message: 'No se pudo cargar la información de cobertura. Intenta de nuevo.' },
         en: { title: 'Error loading coverage', message: 'Could not load coverage data. Please try again.' },
         nah: { title: 'Tlahtlacolli tlanextiliztli', message: 'Ahmo hueliz motequihua tlanextiliztli.' },
       }}

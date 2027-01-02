@@ -135,8 +135,8 @@ export default async function CoberturaPage({
       <JsonLd data={{
         '@context': 'https://schema.org',
         '@type': 'Dataset',
-        name: 'Tezca — Legislacion Mexicana',
-        description: 'Mas de 30,000 leyes y 3.5 millones de articulos del marco juridico mexicano.',
+        name: 'Tezca — Legislación Mexicana',
+        description: 'Más de 30,000 leyes y 3.5 millones de artículos del marco jurídico mexicano.',
         url: `${siteUrl}/cobertura`,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         creator: { '@type': 'Organization', name: 'Tezca', url: siteUrl },
