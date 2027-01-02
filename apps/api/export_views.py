@@ -26,6 +26,7 @@ from rest_framework.response import Response
 from .article_order import article_sort_key
 from .client_address import client_address
 from .config import INDEX_NAME, es_client
+from .export_notice import unofficial_notice
 from .export_throttles import check_export_quota, log_export
 from .law_dates import latest_publication_date
 from .models import Law
@@ -185,21 +186,14 @@ def _safe_filename(law_id: str) -> str:
 
 def _law_context(law: Law, articles: list[dict]) -> dict:
     """Build common context dict for templates."""
-    published = latest_publication_date(law)
-    pub_date = published.strftime("%d de %B de %Y") if published else None
-
-    state = None
-    if law.tier == "state" and "_" in law.official_id:
-        state = law.official_id.split("_")[0].replace("_", " ").title()
-
     return {
         "law_name": law.name,
         "official_id": law.official_id,
         "tier_label": _tier_label(law.tier),
         "category": law.category,
-        "state": state,
+        "state": law.state_name,
         "status": law.status,
-        "publication_date": pub_date,
+        "notice": unofficial_notice(law),
         "article_count": len(articles),
         "articles": articles,
         "generation_date": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -237,13 +231,9 @@ def export_txt(request, law_id):
     lines.append(f"Tipo: {tier_label}")
     if law.category:
         lines.append(f"Categoría: {law.category}")
-    if law.status:
-        lines.append(f"Estado: {law.status}")
-
-    if published := latest_publication_date(law):
-        lines.append(f"Publicado: {published}")
-
     lines.append(f"Artículos: {len(articles)}")
+    lines.append("")
+    lines.append(unofficial_notice(law))
     lines.append("")
     lines.append("-" * 72)
     lines.append("")
@@ -419,15 +409,11 @@ def export_docx(request, law_id):
     meta_parts = [f"Tipo: {tier_label}"]
     if law.category:
         meta_parts.append(f"Categoría: {law.category}")
-    if law.status:
-        meta_parts.append(f"Estado: {law.status}")
     meta_parts.append(f"Artículos: {len(articles)}")
-
-    if published := latest_publication_date(law):
-        meta_parts.append(f"Publicado: {published}")
 
     meta_para = doc.add_paragraph(" | ".join(meta_parts))
     meta_para.alignment = 1
+    doc.add_paragraph(unofficial_notice(law))
 
     doc.add_paragraph("")  # spacer
 
@@ -510,6 +496,7 @@ def export_epub(request, law_id):
     if law.category:
         cover_html += f" | Categoría: {_epub_escape(law.category)}"
     cover_html += f" | {len(articles)} artículos</p>"
+    cover_html += f"<p>{_epub_escape(unofficial_notice(law))}</p>"
 
     cover = epub.EpubHtml(title="Portada", file_name="cover.xhtml", lang="es")
     cover.content = cover_html
@@ -609,6 +596,7 @@ def export_json(request, law_id):
             "article_count": len(articles),
             "exported_at": datetime.now().isoformat(),
             "source": "Tezca — El Espejo de la Ley | tezca.mx",
+            "notice": unofficial_notice(law),
         },
         "articles": articles,
     }

@@ -98,9 +98,10 @@ class TestWhatTheApiSends:
         assert [c["publication_date"] for c in found["changes"]] == [None]
 
     def test_exports(self):
-        assert _law_context(make_law("11_1", FILLER), [])["publication_date"] is None
+        undated = _law_context(make_law("11_1", FILLER), [])
+        assert "Fecha: sin dato." in undated["notice"]
         dated = _law_context(make_law("11_2", "1960-01-24"), [])
-        assert "1960" in dated["publication_date"]
+        assert "Publicación: 24 de enero de 1960." in dated["notice"]
 
     def test_index(self):
         # Not at the top: test_index_laws.py must be the first to import it.

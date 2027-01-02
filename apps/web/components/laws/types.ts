@@ -6,6 +6,8 @@ export interface Law {
     state: string | null;
     status?: string;
     last_verified?: string | null;
+    law_type?: string;
+    source_url?: string | null;
 }
 
 export interface LawVersion {

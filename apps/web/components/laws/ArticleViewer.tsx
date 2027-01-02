@@ -8,12 +8,12 @@ import { cn } from "@tezca/lib";
 import { useInView } from 'react-intersection-observer';
 import { FoldedArticles } from './FoldedArticles';
 import { LinkifiedArticle } from './LinkifiedArticle';
-import { useLang, LOCALE_MAP, type Lang } from '@/components/providers/LanguageContext';
+import { useLang, type Lang } from '@/components/providers/LanguageContext';
 import { useBatchCrossRefs, type BatchCrossRefs } from '@/hooks/useBatchCrossRefs';
 import type { CrossReferenceData } from '@/lib/api';
 import type { LaterPage } from '@/lib/law-pages';
 import { COPY_FEEDBACK_DURATION_MS, SCROLL_INTO_VIEW_DEBOUNCE_MS } from '@/lib/constants';
-import { calendarYear, formatCalendarDate } from '@/lib/calendar-date';
+import { buildBibtexCitation, buildCitationText, type CitedLaw } from '@/lib/legal-citation';
 import { ARTICLE_WORDS, articleLabel as labelOf } from './article-label';
 
 const content = {
@@ -53,6 +53,7 @@ const content = {
 };
 
 const NO_PAGES: LaterPage[] = [];
+const NOT_TOLD: CitedLaw = {};
 
 /** What a reader does to move about the page. */
 const READER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'popstate'] as const;
@@ -66,8 +67,8 @@ interface ArticleViewerProps {
     activeArticle: string | null;
     lawId: string;
     lawName?: string;
-    publicationDate?: string | null;
-    tier?: string;
+    /** What a citation says of the law: the same object between renders. */
+    cited?: CitedLaw;
 }
 
 export function ArticleViewer({
@@ -77,8 +78,7 @@ export function ArticleViewer({
     activeArticle,
     lawId,
     lawName,
-    publicationDate,
-    tier,
+    cited = NOT_TOLD,
 }: ArticleViewerProps) {
     const { lang } = useLang();
     const t = content[lang];
@@ -155,7 +155,7 @@ export function ArticleViewer({
         };
     }, [holdLanding]);
 
-    const shared = { lawId, lawName, publicationDate, tier, setArticleRef };
+    const shared = { lawId, lawName, cited, setArticleRef };
 
     return (
         <div className="space-y-6 pb-20">
@@ -218,8 +218,7 @@ const ArticleGroup = memo(function ArticleGroup({
     activeArticle,
     lawId,
     lawName,
-    publicationDate,
-    tier,
+    cited = NOT_TOLD,
     setArticleRef,
     refsWhenSeen = false,
     takesFocus = false,
@@ -253,8 +252,7 @@ const ArticleGroup = memo(function ArticleGroup({
                     article={article}
                     lawId={lawId}
                     lawName={lawName}
-                    publicationDate={publicationDate}
-                    tier={tier}
+                    cited={cited}
                     isActive={activeArticle === article.article_id}
                     setRef={(el) => setArticleRef(article.article_id, el)}
                     lang={lang}
@@ -265,51 +263,11 @@ const ArticleGroup = memo(function ArticleGroup({
     );
 });
 
-function formatDofDate(dateStr: string | null | undefined, locale: string): string {
-    const date = formatCalendarDate(dateStr, locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return date ? `DOF ${date}` : '';
-}
-
-function buildCitationText(
-    articleId: string,
-    lawName: string,
-    publicationDate: string | null | undefined,
-    locale: string,
-): string {
-    const artNum = articleId.replace(/^Art[ií]culo\s*/i, '');
-    const parts = [`Art. ${artNum}`, lawName];
-    const dofDate = formatDofDate(publicationDate, locale);
-    if (dofDate) parts.push(dofDate);
-    return parts.join(', ');
-}
-
-function buildBibtexCitation(
-    articleId: string,
-    lawId: string,
-    lawName: string,
-    publicationDate: string | null | undefined,
-    tier: string | undefined,
-): string {
-    const artNum = articleId.replace(/^Art[ií]culo\s*/i, '');
-    const year = calendarYear(publicationDate) ?? new Date().getFullYear();
-    const key = `${lawId.replace(/[^a-zA-Z0-9]/g, '_')}_art${artNum}`;
-    const jurisdiction = tier === 'state' ? 'Estatal' : tier === 'municipal' ? 'Municipal' : 'Federal';
-
-    return `@misc{${key},
-  title = {Art. ${artNum}, ${lawName}},
-  author = {{Congreso de la Unión}},
-  year = {${year}},
-  howpublished = {${jurisdiction}},
-  note = {Disponible en https://tezca.mx/leyes/${encodeURIComponent(lawId)}},
-}`;
-}
-
 function SingleArticle({
     article,
     lawId,
     lawName,
-    publicationDate,
-    tier,
+    cited,
     isActive,
     setRef,
     lang,
@@ -318,15 +276,13 @@ function SingleArticle({
     article: Article;
     lawId: string;
     lawName?: string;
-    publicationDate?: string | null;
-    tier?: string;
+    cited: CitedLaw;
     isActive: boolean;
     setRef: (el: HTMLElement | null) => void;
     lang: Lang;
     batchRefs: Map<string, BatchCrossRefs>;
 }) {
     const t = content[lang];
-    const locale = LOCALE_MAP[lang];
     const [copiedState, setCopiedState] = useState<'none' | 'citation' | 'bibtex' | 'link'>('none');
     const { ref } = useInView({
         threshold: 0.5,
@@ -344,7 +300,7 @@ function SingleArticle({
 
     const copyCitation = () => {
         const name = lawName || lawId;
-        const citation = buildCitationText(article.article_id, name, publicationDate, locale);
+        const citation = buildCitationText(article.article_id, lawId, name, cited);
         navigator.clipboard.writeText(citation);
         setCopiedState('citation');
         clearCopied();
@@ -352,7 +308,7 @@ function SingleArticle({
 
     const copyBibtex = () => {
         const name = lawName || lawId;
-        const bibtex = buildBibtexCitation(article.article_id, lawId, name, publicationDate, tier);
+        const bibtex = buildBibtexCitation(article.article_id, lawId, name, cited);
         navigator.clipboard.writeText(bibtex);
         setCopiedState('bibtex');
         clearCopied();

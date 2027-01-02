@@ -13,8 +13,7 @@ import { formatCalendarDate, isDatedByReform } from '@/lib/calendar-date';
 
 const content = {
     es: {
-        tierState: 'Estatal',
-        tierFederal: 'Federal',
+        tiers: { federal: 'Federal', state: 'Estatal', municipal: 'Municipal' } as Record<string, string>,
         published: 'Publicado:',
         lastReform: 'Última reforma:',
         viewOriginal: 'Ver documento original',
@@ -24,8 +23,7 @@ const content = {
         lastVerified: 'Verificado:',
     },
     en: {
-        tierState: 'State',
-        tierFederal: 'Federal',
+        tiers: { federal: 'Federal', state: 'State', municipal: 'Municipal' } as Record<string, string>,
         published: 'Published:',
         lastReform: 'Last amended:',
         viewOriginal: 'View original document',
@@ -35,8 +33,7 @@ const content = {
         lastVerified: 'Verified:',
     },
     nah: {
-        tierState: 'Altepetl',
-        tierFederal: 'Federal',
+        tiers: { federal: 'Federal', state: 'Altepetl', municipal: 'Calpulli' } as Record<string, string>,
         published: 'Tlanextīlli:',
         lastReform: 'Ōmopatlac:',
         viewOriginal: 'Xiquitta achto āmatl',
@@ -76,9 +73,11 @@ export function LawHeader({ law, version, onlyVersion = false }: LawHeaderProps)
                             <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20">
                                 {law.category}
                             </Badge>
-                            <Badge variant="outline" className="text-muted-foreground border-muted-foreground/20">
-                                {law.tier === 'state' ? t.tierState : t.tierFederal}
-                            </Badge>
+                            {t.tiers[law.tier] && (
+                                <Badge variant="outline" className="text-muted-foreground border-muted-foreground/20">
+                                    {t.tiers[law.tier]}
+                                </Badge>
+                            )}
                             {law.state && (
                                 <Badge variant="outline" className="text-muted-foreground border-muted-foreground/20">
                                     {law.state}

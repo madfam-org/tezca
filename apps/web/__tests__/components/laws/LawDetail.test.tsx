@@ -33,8 +33,8 @@ vi.mock('@/components/laws/TableOfContents', () => ({
 }));
 
 vi.mock('@/components/laws/ArticleViewer', () => ({
-    ArticleViewer: ({ articles, lawId, publicationDate }: { articles: unknown[]; lawId: string; publicationDate?: string | null }) => (
-        <div data-testid="article-viewer" data-article-count={articles.length} data-law-id={lawId} data-pub-date={publicationDate ?? ''} />
+    ArticleViewer: ({ articles, lawId, cited }: { articles: unknown[]; lawId: string; cited?: { version?: { publication_date: string | null } } }) => (
+        <div data-testid="article-viewer" data-article-count={articles.length} data-law-id={lawId} data-pub-date={cited?.version?.publication_date ?? ''} />
     ),
 }));
 

@@ -94,6 +94,18 @@ class Law(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def state_name(self):
+        """The state a state law belongs to, or None.
+
+        Some ids start with the name of the state (``jalisco_1``) and some with
+        its number (``12_nl_51697``), which names nothing to a reader.
+        """
+        if self.tier != "state":
+            return None
+        start = self.official_id.split("_")[0]
+        return self.state or (None if start.isdigit() else start.title())
+
     def __str__(self):
         return f"{self.official_id} - {self.short_name or self.name}"
 

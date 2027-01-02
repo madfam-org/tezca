@@ -61,6 +61,12 @@
     margin: 0 3px;
   }
 
+  .cover .notice {
+    font-size: 10pt;
+    margin: 0.6cm 1cm 0 1cm;
+    overflow-wrap: anywhere;
+  }
+
   /* Articles */
   .article {
     margin-bottom: 1.2cm;
@@ -97,13 +103,11 @@
       {% if category %}<span class="badge">{{ category }}</span>{% endif %}
       {% if state %}<span class="badge">{{ state }}</span>{% endif %}
     </div>
-    {% if publication_date %}
-    <div class="meta">Publicado: {{ publication_date }}</div>
-    {% endif %}
-    {% if status and status != "vigente" %}
+    {% if status == "abrogada" or status == "derogada" %}
     <div class="meta" style="color: #c00;">Estado: {{ status|upper }}</div>
     {% endif %}
     <div class="meta">{{ article_count }} artículos</div>
+    <p class="notice">{{ notice }}</p>
   </div>
 
   {% for article in articles %}

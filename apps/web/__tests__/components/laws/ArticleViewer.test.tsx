@@ -135,7 +135,7 @@ describe('ArticleViewer', () => {
                 activeArticle={null}
                 lawId="test-law"
                 lawName="Constitución Política"
-                publicationDate="2024-02-05"
+                cited={{ status: 'vigente', version: { publication_date: '2024-02-05' } }}
             />
         );
 
@@ -146,7 +146,7 @@ describe('ArticleViewer', () => {
             const clipboardText = mockWriteText.mock.calls[0][0];
             expect(clipboardText).toContain('Art. 1');
             expect(clipboardText).toContain('Constitución Política');
-            expect(clipboardText).toContain('DOF 05/02/2024');
+            expect(clipboardText).toContain('publicación 5 de febrero de 2024, vigente. Texto no oficial, tezca.mx/leyes/test-law');
         });
     });
 
@@ -157,8 +157,7 @@ describe('ArticleViewer', () => {
                 activeArticle={null}
                 lawId="test-law"
                 lawName="Ley de Prueba"
-                publicationDate="2024-01-01"
-                tier="federal"
+                cited={{ tier: 'federal', version: { publication_date: '2024-01-01' } }}
             />
         );
 

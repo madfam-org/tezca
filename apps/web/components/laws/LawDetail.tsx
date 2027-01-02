@@ -94,6 +94,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
     const [articlesDegraded, setArticlesDegraded] = useState(false);
     const articleIds = data?.articleIds ?? NO_IDS;
     const { laterPages, loadPage } = useLaterPages(lawId, articleIds);
+    const cited = useMemo(() => (data ? { ...data.law, version: data.version } : undefined), [data]);
     const listed = useMemo(() => articleIds.map((id) => ({ article_id: id })), [articleIds]);
 
     /** Show an article, on whatever page of the law it is. */
@@ -162,6 +163,8 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                     state: (raw.state as string | null) ?? null,
                     status: raw.status as string | undefined,
                     last_verified: raw.last_verified as string | null | undefined,
+                    law_type: raw.law_type as string | undefined,
+                    source_url: raw.source_url as string | null | undefined,
                 };
                 const allVersions = (lawData.versions ?? []) as LawVersion[];
                 if (articlesData.degraded) {
@@ -306,8 +309,7 @@ export function LawDetail({ lawId, head, served }: LawDetailProps) {
                             activeArticle={activeArticle}
                             lawId={lawId}
                             lawName={data.law.name}
-                            publicationDate={data.version.publication_date}
-                            tier={data.law.tier}
+                            cited={cited}
                         />
                     </div>
                     <KeyboardShortcuts

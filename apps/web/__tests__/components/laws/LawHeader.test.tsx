@@ -40,6 +40,12 @@ describe('LawHeader', () => {
         expect(screen.getByText('Ley de Prueba')).toBeInTheDocument();
     });
 
+    it.each([['municipal', 'Municipal'], ['state', 'Estatal']])('a %s law is not labelled federal', (tier, label) => {
+        renderWithProviders(<LawHeader law={{ ...mockLaw, tier }} version={mockVersion} />);
+        expect(screen.getByText(label)).toBeInTheDocument();
+        expect(screen.queryByText('Federal')).not.toBeInTheDocument();
+    });
+
     it('renders badges correctly', () => {
         renderWithProviders(<LawHeader law={mockLaw} version={mockVersion} />);
         expect(screen.getByText('Federal')).toBeInTheDocument();
