@@ -423,7 +423,7 @@ A law's text is too large for an inventory. The law page reads `/laws/<id>/artic
 ### Route Conventions
 
 - **API endpoints are English:** `/api/v1/laws/`, `/api/v1/search/`, `/api/v1/categories/`, `/api/v1/coverage/`, `/api/v1/contributions/`, `/api/v1/judicial/`, `/api/v1/trial/`, `/api/v1/billing/`, `/api/v1/chat/preguntar/`, `/api/v1/user/apikeys/`
-- **Web routes are Spanish:** `/leyes/`, `/busqueda/`, `/comparar/`, `/categorias/`, `/estados/`, `/cobertura/`, `/contribuir/`, `/convocatoria/`, `/jurisprudencia/`, `/desarrolladores/`, `/grafo/`, `/preguntar/` (chat UI, follow-up PR), `/precios/`, `/bienvenida/`, `/login/`, `/cuenta/apikeys/`, `/cuenta/billing/`
+- **Web routes are Spanish:** `/leyes/`, `/busqueda/`, `/comparar/`, `/categorias/`, `/estados/`, `/cobertura/`, `/contribuir/`, `/convocatoria/`, `/desarrolladores/`, `/grafo/`, `/preguntar/` (chat UI, follow-up PR), `/precios/`, `/bienvenida/`, `/login/`, `/cuenta/apikeys/`, `/cuenta/billing/`
 - 301 redirects exist from old English web routes (`/laws/` -> `/leyes/`)
 
 ### Domain Taxonomy

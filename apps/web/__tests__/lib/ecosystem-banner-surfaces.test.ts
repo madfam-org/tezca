@@ -39,10 +39,14 @@ function sourceFiles(): string[] {
     }).filter((file) => /\.(tsx|ts)$/.test(file));
 }
 
-/** Every page route of the app, as a URL path. Route groups `(name)` are not part of the URL. */
+/**
+ * Every page route of the app, as a URL path. Route groups `(name)` are not part
+ * of the URL, and a folder that starts with `_` is not a route at all.
+ */
 function pageRoutes(): string[] {
     return walk(APP)
         .filter((file) => /[\\/]page\.(tsx|ts|jsx|js)$/.test(file))
+        .filter((file) => !/(^|[\\/])_/.test(path.relative(APP, file)))
         .map((file) => {
             const segments = path
                 .relative(APP, path.dirname(file))
