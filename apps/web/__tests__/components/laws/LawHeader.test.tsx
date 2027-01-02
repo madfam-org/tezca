@@ -77,6 +77,23 @@ describe('LawHeader', () => {
         expect(screen.queryByText(/abrogada|derogada/)).not.toBeInTheDocument();
     });
 
+    const note = 'Texto original; no incorpora los cambios posteriores.';
+
+    it('shows the note of a law with one version, which has no version history', () => {
+        renderWithProviders(<LawHeader law={mockLaw} version={{ ...mockVersion, change_summary: note }} onlyVersion />);
+        expect(screen.getByText(note).closest('[lang="es"]')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['leaves the note to the version history when there is one', note, '2024-01-01', false],
+        ['does not repeat a reform the date line states', 'Texto consolidado. Última reforma DOF 01-04-2024.', '2024-04-01', true],
+    ])('%s', (_what, change_summary, publication_date, onlyVersion) => {
+        renderWithProviders(
+            <LawHeader law={mockLaw} version={{ ...mockVersion, publication_date, change_summary }} onlyVersion={onlyVersion} />,
+        );
+        expect(screen.queryByText(change_summary)).not.toBeInTheDocument();
+    });
+
     it('renders DOF link when provided', () => {
         renderWithProviders(<LawHeader law={mockLaw} version={mockVersion} />);
         const link = screen.getByText(/Ver documento original|View original document/).closest('a');

@@ -431,7 +431,7 @@ def law_search(request, law_id):
 @extend_schema(
     tags=["Laws"],
     summary="Get law articles",
-    description="Retrieve all articles for a law from the search index.",
+    description="Retrieve a law's articles in order, 500 a page (page, page_size).",
     responses={200: LawArticlesSchema, 500: ErrorSchema},
 )
 @api_view(["GET"])
@@ -462,8 +462,10 @@ def law_articles(request, law_id):
         total_count = count_res.get("count", 0)
 
         query = {"match_phrase": {"law_id": law.official_id}}
+        extra = {}
         if offset or total_count >= page_size:  # the law takes more than one page
-            query = page_query(es, INDEX_NAME, query, offset, page_size)
+            query, ids = page_query(es, INDEX_NAME, query, offset, page_size)
+            extra["article_ids"] = ids
 
         res = es.search(index=INDEX_NAME, query=query, size=MAX_ARTICLES_PER_LAW)
 
@@ -493,6 +495,7 @@ def law_articles(request, law_id):
                 "page": page,
                 "page_size": page_size,
                 "articles": articles,
+                **extra,
             }
         )
         response["Cache-Control"] = "public, max-age=3600"

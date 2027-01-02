@@ -159,6 +159,9 @@ describe('api — read endpoints', () => {
 
         await api.getLawArticles('cpeum');
         expect(fetchMock.mock.calls[0][0]).toMatch(/\/laws\/cpeum\/articles\/$/);
+
+        await api.getLawArticles('lft', 3);
+        expect(fetchMock.mock.calls[1][0]).toMatch(/\/laws\/lft\/articles\/\?page=3&page_size=500$/);
     });
 
     it('getLawStructure() returns the structure wrapper', async () => {

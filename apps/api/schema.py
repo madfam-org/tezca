@@ -57,7 +57,12 @@ class LawArticlesSchema(serializers.Serializer):
     law_id = serializers.CharField()
     law_name = serializers.CharField()
     total = serializers.IntegerField()
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
     articles = ArticleSchema(many=True)
+    # Every article id of the law, in order. Only when the law takes more than
+    # one page: page n holds the ids from (n - 1) * page_size.
+    article_ids = serializers.ListField(child=serializers.CharField(), required=False)
     degraded = serializers.BooleanField(required=False)
 
 
